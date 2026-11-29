@@ -82,6 +82,9 @@ final class ScreenOCRController {
         hotKey?.invalidate()
         hotKey = nil
         Self.log.info("OCR hotkey unregistered")
+        #if DEBUG
+        OCRCacheMonitor.shared.stop()
+        #endif
     }
 
     /// Persist + (re)register a new hotkey. On a registration failure the PREVIOUS

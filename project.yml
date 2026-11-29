@@ -170,6 +170,7 @@ targets:
       - path: Sources/PopBar/Capture/KeyCombo+Config.swift
       - path: Sources/PopBar/Capture/HotKeyTrigger.swift
       - path: Sources/PopBar/Capture/ModifierDoubleTapDetector.swift
+      - path: Sources/PopBar/Capture/OCRCache/OCRCacheModel.swift
       - path: Sources/Core/Backup/BackupManifest.swift
       - path: Sources/Core/Backup/BackupCrypto.swift
       - path: Sources/Core/Backup/BackupEntryRules.swift

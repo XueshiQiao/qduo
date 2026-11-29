@@ -7,6 +7,12 @@ if AgentCLI.shouldHandle(CommandLine.arguments) {
     exit(AgentCLI.run(CommandLine.arguments, env: .live))
 }
 
+// `<executable> --ocr-warm-helper` is the child process that repairs Vision's compile
+// cache for the running app (see `OCRWarmHelper`). Also no UI: recognize once, exit.
+if OCRWarmHelper.shouldRun(CommandLine.arguments) {
+    exit(OCRWarmHelper.run())
+}
+
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
