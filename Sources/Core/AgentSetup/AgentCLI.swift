@@ -95,6 +95,7 @@ enum AgentCLI {
         case "reload", "restart": return reload(&args, env, io, command: command)
         case "backups":       return backups(&args, env, io)
         case "rollback":      return rollback(&args, env, io)
+        case "wait":          return wait(&args, env, io)
         case "providers":     return providers(&args, env, io)
         case "languages":     return languages(&args, env, io)
         case "install-skill": return installSkill(&args, env, io)
@@ -127,6 +128,9 @@ enum AgentCLI {
                                      what changes and, when the user agrees, backs up the current
                                      config and puts <file> in place. The app does not restart.
                                      Waits for the user's answer [--strict] [--wait <seconds>]
+          wait                       apply or rollback stopped waiting before the user answered:
+                                     wait for the answer to the window that is still open, or get
+                                     the answer the user gave meanwhile [--wait <seconds>]
           reload                     Have the running app read a config edited in place. No restart.
                                      (`restart` is the old name and does the same.) [--force]
           backups                    List the versions apply and rollback kept, newest first
@@ -146,7 +150,9 @@ enum AgentCLI {
         Exit status: 0 done, 1 refused or failed, 2 the command was wrong.
 
         apply and rollback wait until the user answers the window the app shows, \(Int(AgentIPC.defaultWait)) s
-        unless --wait says otherwise; give the command a longer time limit than that.
+        unless --wait says otherwise; give the command a longer time limit than that. When the
+        time is up only the command stops waiting: the window stays open until the user answers
+        it, and what they answer takes effect. `cli wait` gets that answer.
         Inside an AI agent's sandbox, apply, rollback and reload work when the sandbox lets this
         process reach the notification service the running app listens on; when it does not,
         they change nothing and say to run them outside the sandbox.
@@ -260,6 +266,11 @@ enum AgentCLI {
             lines.append("Running:       no — a new config is read the next time the app starts")
         } else {
             lines.append("Running:       " + output.running.map { "\($0.name) \($0.version) (pid \($0.pid))" }.joined(separator: ", "))
+            if output.running.contains(where: { $0.openRequest == "asking" }) {
+                lines.append("               its window about a config change is open, not answered yet — `cli wait` waits for the answer")
+            } else if output.running.contains(where: { $0.openRequest == "answered" }) {
+                lines.append("               the user answered its window when no command was waiting — `cli wait` gets the answer")
+            }
         }
         if env.sandboxed {
             lines.append("Sandbox:       this command runs inside one" + (env.canReachApp ? "; talking to the running app is allowed" : ""))
@@ -394,8 +405,9 @@ enum AgentCLI {
     ///         none → the command line writes the file itself (nobody else is
     ///                writing it); the app reads it when it starts
     ///         else → send the config to one of them and wait: the app shows the
-    ///                user what changes, and on "Replace" backs up, writes and
+    ///                user what changes, and on "Change" backs up, writes and
     ///                brings itself in line with it, without restarting
+    ///                (`reportAnswer` turns the app's answer into this command's output)
     private static func replace(with data: Data, source: String, action: String, strict: Bool, force: Bool,
                                 wait: TimeInterval, _ env: AgentCLIEnvironment, _ io: Output) -> Int32 {
         let location = env.location
@@ -463,32 +475,70 @@ enum AgentCLI {
         let request = AgentIPC.ChangeRequest(requestID: UUID().uuidString, configPath: configPath, targetPID: target.pid,
                                              clientPID: env.pid, action: action, source: source, config: text,
                                              strict: strict, force: force)
-        switch env.ipc.change(request, wait: wait) {
+        return reportAnswer(env.ipc.change(request, wait: wait), target: target, action: action, source: source, wait: wait,
+                            strict: strict,
+                            checked: Checked(warnings: report.warnings, notes: report.notes, newWarnings: newWarnings,
+                                             newNotes: newNotes, alreadyThere: alreadyThere), env, io)
+    }
+
+    /// What the command line's own check of the file found, for the output.
+    /// `cli wait` did not check anything and has none.
+    private struct Checked {
+        var warnings: [ConfigIssue] = []
+        var notes: [ConfigIssue] = []
+        /// Only what this change brought in.
+        var newWarnings: [ConfigIssue] = []
+        var newNotes: [ConfigIssue] = []
+        var alreadyThere = 0
+    }
+
+    /// The running app's answer to a config handed to it, as the command's
+    /// output. Shared by `apply`, `rollback` and `wait`.
+    ///
+    ///     no answer in time → exit 1. The window stays open in the app; say so,
+    ///                         and that `cli wait` gets the answer.
+    ///     the app quit      → exit 1
+    ///     applied           → exit 0, with the backup and how to undo
+    ///     unchanged         → exit 0
+    ///     cancelled, busy, invalid, failed, nothing → exit 1, saying which
+    private static func reportAnswer(_ outcome: AgentIPC.ChangeOutcome, target: AgentIPC.Instance, action: String,
+                                     source: String, wait: TimeInterval, strict: Bool, checked: Checked,
+                                     _ env: AgentCLIEnvironment, _ io: Output) -> Int32 {
+        let location = env.location
+        let waitCommand = "\"\(env.cliPath)\" cli wait"
+        switch outcome {
         case .noAnswer:
-            return io.failure("the user did not answer the window \(target.name) showed within \(Int(wait)) s. The window was closed and nothing was changed. Tell the user that \(target.name) will show a window asking to replace the config, then run the command again (add --wait <seconds> to wait longer).")
+            return io.failure("the user has not answered the window \(target.name) is showing (waited \(Int(wait)) s). Nothing was changed so far. The window stays open until the user answers it, and what they answer then takes effect. Tell the user to look for \(target.name)'s window and click Change or Cancel, then run \(waitCommand) to get their answer. Do not run apply or rollback again for this.")
         case .appQuit:
             return io.failure("\(target.name) quit before the user answered. Nothing was changed.")
         case .answered(let reply):
+            // `wait` learns from the answer what had been asked.
+            let action = reply.action ?? action
+            let source = reply.source ?? source
+            let verb = action == "rollback" ? "Restored" : "Applied"
             switch reply.status {
             case .applied:
                 log.info("\(action): \(target.name) (pid \(target.pid)) put \(source) in place" + (reply.backup.map { ", previous version kept as \(URL(fileURLWithPath: $0).lastPathComponent)" } ?? ""))
+                let undo = reply.backup.map { "\"\(env.cliPath)\" cli rollback \(URL(fileURLWithPath: $0).lastPathComponent)" }
                 var message = "\(verb) \(source) to \(location.configURL.path): the user agreed in \(target.name)'s window."
                 if let backup = reply.backup { message += "\nThe previous version is kept as \(backup)." }
                 message += "\n\(target.name) (pid \(target.pid)) is using the new config now. It did not restart."
-                if let undo = undo(reply.backup) { message += "\nTo undo: \(undo)" }
+                if let undo { message += "\nTo undo: \(undo)" }
                 return finish(ChangeOutput(ok: true, action: action, config: location.configURL.path, source: source,
                                            backup: reply.backup, changed: true, reloaded: [reply.instance], running: true,
-                                           undo: undo(reply.backup), warnings: newWarnings, notes: newNotes,
-                                           alreadyThere: alreadyThere, message: message), io)
+                                           undo: undo, warnings: checked.newWarnings, notes: checked.newNotes,
+                                           alreadyThere: checked.alreadyThere, message: message), io)
             case .unchanged:
                 return finish(ChangeOutput(ok: true, action: action, config: location.configURL.path, source: source,
                                            backup: nil, changed: false, running: true, undo: nil,
-                                           warnings: report.warnings, notes: report.notes,
+                                           warnings: checked.warnings, notes: checked.notes,
                                            message: "The config is already exactly this; nothing to do."), io)
             case .cancelled:
                 return io.failure("the user declined the change in \(target.name)'s window. Nothing was changed. Ask the user what they want before trying again.")
             case .busy:
-                return io.failure("\(target.name) is already asking the user about another config change. Nothing was changed. Run the command again once the user has answered that window.")
+                return io.failure("\(target.name) is still showing its window about an earlier, different config change, and the user has not answered it. Nothing was changed. Ask the user to answer that window (\(waitCommand) waits for the answer), then run this command again.")
+            case .nothing:
+                return io.failure("there is nothing to wait for: \(target.name) is not showing a window about a config change, and no answer is waiting to be collected. `cli info` shows the config in use.")
             case .invalid:
                 let issues = reply.issues ?? []
                 let appReport = ConfigValidator.Report(issues: issues)
@@ -504,6 +554,33 @@ enum AgentCLI {
                 return io.failure("the user agreed, but \(target.name) could not put the config in place: \(reply.message ?? "unknown error"). Check the config with `cli info`.")
             }
         }
+    }
+
+    /// `wait`: an `apply` or `rollback` stopped waiting before the user
+    /// answered. The app's window is still open, or the user has answered it
+    /// meanwhile; either way the answer is in the running app, and this gets it.
+    ///
+    ///     ask which copies of the app are running
+    ///         one has its window open → wait for the answer, as apply does
+    ///         one has an answer nobody collected → print it
+    ///         neither → nothing to wait for
+    private static func wait(_ args: inout Arguments, _ env: AgentCLIEnvironment, _ io: Output) -> Int32 {
+        guard let wait = waitOption(&args, env) else { return io.usageError("--wait takes a number of seconds, 5 or more") }
+        if let extra = args.leftover() { return io.usageError("wait does not take \(extra)") }
+        guard env.canReachApp else { return io.failure(cannotReachApp("wait")) }
+        let configPath = AgentIPC.canonicalPath(env.location.resolvedURL)
+        let instances = env.ipc.ping(configPath: configPath)
+        if let refusal = unusableCopies(answered: instances, env) { return io.failure(refusal) }
+        guard let target = instances.first(where: { $0.openRequest != nil }) else {
+            return io.failure("there is nothing to wait for: " + (instances.isEmpty ? "\(Brand.name) is not running." : "\(Brand.name) is not showing a window about a config change, and no answer is waiting to be collected.") + " `cli info` shows the config in use.")
+        }
+        if target.openRequest == "asking", !io.json {
+            io.err("Waiting for the user to answer the window \(target.name) is showing (up to \(Int(wait)) s)…\n")
+        }
+        let request = AgentIPC.WaitRequest(requestID: UUID().uuidString, configPath: configPath,
+                                           targetPID: target.pid, clientPID: env.pid)
+        return reportAnswer(env.ipc.wait(request, wait: wait), target: target, action: "apply",
+                            source: "the config that was handed over", wait: wait, strict: false, checked: Checked(), env, io)
     }
 
     /// `reload` (and its old name, `restart`): the config file was edited in

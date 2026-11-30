@@ -754,7 +754,7 @@
 "aisetup.step2.desc" = "把复制的指令粘贴过去，接着用日常大白话说你想加什么动作、改什么设置，或者想了解什么。";
 "aisetup.step2.agents" = "可使用你喜欢的任意 AI 助手";
 "aisetup.step3.title" = "自动校验，你确认后备份并立刻生效";
-"aisetup.step3.desc" = "AI 改之前会先校验新配置。通过后 %@ 会弹出窗口列出改了哪些地方，你点「替换」，它先备份旧配置再换上，立刻生效，不用重启；改错了一句话就能退回。";
+"aisetup.step3.desc" = "AI 改之前会先校验新配置。通过后 %@ 会弹出窗口列出改了哪些地方，你点「修改」，它先备份旧配置再改，立刻生效，不用重启；改错了一句话就能退回。";
 "aisetup.install.hint" = "进阶可选：把内置 Skill 链接到本地 Agent 目录后，无需每次复制配置指令";
 "aisetup.install" = "安装 Skill 到本地 Agent";
 "aisetup.reveal" = "在访达中显示";
@@ -771,9 +771,9 @@
 "aisetup.ex.rollback.title" = "查看备份并回滚";
 
 /* The window that asks before a config from the command line replaces the current one */
-"configChange.title.apply" = "要替换 %@ 的配置吗？";
+"configChange.title.apply" = "要修改 %@ 的配置吗？";
 "configChange.title.rollback" = "要把 %@ 的配置换回这个备份吗？";
-"configChange.body" = "命令行（通常是你正在用的 AI 助手）送来了一份新配置。你点「替换」之后才会换上，换上后立刻生效，不用重启。";
+"configChange.body" = "命令行（通常是你正在用的 AI 助手）送来了一份新配置。你点确认之后才会改，改完立刻生效，不用重启。这个窗口会一直留着，等你回答。";
 "configChange.count" = "会改动 %d 处：";
 "configChange.quoted" = "「%@」";
 "configChange.inGroup" = "「%1$@」（在分组「%2$@」里）";
@@ -808,6 +808,7 @@
 "configChange.name.compareView" = "对比结果默认显示";
 "configChange.name.urlName" = "从其他 app 调用时用的动作名";
 "configChange.sensitive" = "标红的改动会改变文字或 API Key 发往哪里，或者在这台 Mac 上运行什么。请确认这是你想要的。";
-"configChange.backupNote" = "替换之前会先备份现在的配置，之后可以在 AI 助手里让它回滚。";
+"configChange.backupNote" = "修改之前会先备份现在的配置，之后可以在 AI 助手里让它回滚。";
 "configChange.cancel" = "取消";
-"configChange.replace" = "替换";
+"configChange.change" = "修改";
+"configChange.rollBack" = "换回";

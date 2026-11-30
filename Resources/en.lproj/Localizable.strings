@@ -755,7 +755,7 @@
 "aisetup.step2.desc" = "Paste the prompt and describe the actions or settings you want to add, change or ask about.";
 "aisetup.step2.agents" = "Use any AI agent you prefer";
 "aisetup.step3.title" = "Checked, confirmed by you, backed up, in effect at once";
-"aisetup.step3.desc" = "The AI checks the new config first. Then %@ shows a window listing what changes; when you click Replace it backs up the old config and puts the new one in place, in effect at once, without a restart. One sentence undoes a change.";
+"aisetup.step3.desc" = "The AI checks the new config first. Then %@ shows a window listing what changes; when you click Change it backs up the old config and puts the new one in place, in effect at once, without a restart. One sentence undoes a change.";
 "aisetup.install.hint" = "Optional: link the bundled Skill into local agent folders so you don't need the prompt each time";
 "aisetup.install" = "Install Skill to Local Agents";
 "aisetup.reveal" = "Reveal in Finder";
@@ -772,9 +772,9 @@
 "aisetup.ex.rollback.title" = "Backups and rollback";
 
 /* The window that asks before a config from the command line replaces the current one */
-"configChange.title.apply" = "Replace %@'s config?";
+"configChange.title.apply" = "Change %@'s config?";
 "configChange.title.rollback" = "Put this backup back as %@'s config?";
-"configChange.body" = "The command line (usually the AI assistant you are working with) sent a new config. It is put in place only when you click Replace, and takes effect at once, without a restart.";
+"configChange.body" = "The command line (usually the AI assistant you are working with) sent a new config. Nothing changes until you agree; then it takes effect at once, without a restart. This window stays until you answer.";
 "configChange.count" = "%d change(s):";
 "configChange.quoted" = "“%@”";
 "configChange.inGroup" = "“%1$@” (in the group “%2$@”)";
@@ -811,4 +811,5 @@
 "configChange.sensitive" = "The changes marked in red change where your text or an API key is sent, or what runs on this Mac. Make sure this is what you want.";
 "configChange.backupNote" = "The current config is backed up first; your AI assistant can roll back to it afterwards.";
 "configChange.cancel" = "Cancel";
-"configChange.replace" = "Replace";
+"configChange.change" = "Change";
+"configChange.rollBack" = "Roll Back";

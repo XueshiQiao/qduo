@@ -9,11 +9,15 @@ import Foundation
 ///     CLI sends ping          → every running app that reads this config file answers pong
 ///     CLI sends change        → to ONE of them, by pid: the whole new config
 ///     that app                → checks it, shows what would change, asks the user;
-///                               on "Replace": backs up, writes, brings itself in
+///                               on "Change": backs up, writes, brings itself in
 ///                               line with it (no restart), sends `changed`
 ///     that app sends result   → applied / cancelled / invalid / unchanged / busy / failed
 ///     any other running app   → on `changed`, reads the file again
-///     CLI sends cancel        → it stopped waiting; the app closes its window
+///     CLI sends stopped-waiting → its time was up. The window STAYS: it is the
+///                               user's to answer, however long that takes. The
+///                               app keeps the answer for whoever asks next.
+///     CLI sends wait          → `cli wait`: wait for the window that is still
+///                               open, or get the answer nobody was there to hear
 ///     CLI sends reload        → every app reads a file edited in place, answers reloaded
 ///
 /// Release and Debug builds read the same config file, so both answer a ping.
@@ -21,7 +25,7 @@ import Foundation
 /// file is a different one ignores it.
 ///
 /// A distributed notification is a broadcast any process can post, which is
-/// why the app asks the user before replacing anything, however the request
+/// why the app asks the user before changing anything, however the request
 /// looks. See `docs/agent-config-flow.html`.
 enum AgentIPC {
 
@@ -32,7 +36,8 @@ enum AgentIPC {
 
     /// How long the command line waits for the user to answer the app's
     /// window, unless `--wait` says otherwise. Under two minutes, the usual
-    /// limit an agent puts on one command.
+    /// limit an agent puts on one command. Only the command line stops
+    /// waiting then; the window stays until the user answers it.
     static let defaultWait: TimeInterval = 100
 
     enum Wire {
@@ -40,7 +45,8 @@ enum AgentIPC {
         static var pong: Notification.Name { name("pong") }
         static var change: Notification.Name { name("change") }
         static var changeResult: Notification.Name { name("change-result") }
-        static var cancel: Notification.Name { name("cancel") }
+        static var stoppedWaiting: Notification.Name { name("stopped-waiting") }
+        static var wait: Notification.Name { name("wait") }
         static var reload: Notification.Name { name("reload") }
         static var reloaded: Notification.Name { name("reloaded") }
         static var changed: Notification.Name { name("changed") }
@@ -50,7 +56,7 @@ enum AgentIPC {
         }
     }
 
-    /// `ping`, `reload`, `cancel`.
+    /// `ping`, `reload`, `stopped-waiting`.
     struct Request: Codable, Equatable {
         let requestID: String
         let configPath: String
@@ -69,6 +75,11 @@ enum AgentIPC {
         let windowVisible: Bool
         /// `AgentIPC.protocolVersion` of that copy; nil from one before it.
         var protocolVersion: Int? = nil
+        /// `asking`: its window about a config change is open, unanswered.
+        /// `answered`: the user answered one after the command line that asked
+        /// had stopped waiting, and nobody has collected the answer.
+        /// `cli wait` goes to the copy that reports either.
+        var openRequest: String? = nil
 
         /// Whether this copy takes a whole config in a `change` message.
         var takesChanges: Bool { (protocolVersion ?? 1) >= 2 }
@@ -76,13 +87,13 @@ enum AgentIPC {
 
     /// `change`: a whole new config for one running copy to put in place.
     struct ChangeRequest: Codable, Equatable {
-        let requestID: String
+        var requestID: String
         let configPath: String
         /// The copy that is to handle it; the others ignore the message.
         let targetPID: Int32
-        /// The command line process waiting for the answer. The app closes its
-        /// window when this process is gone.
-        let clientPID: Int32
+        /// The command line process waiting for the answer. When it is gone
+        /// by the time the user answers, the app keeps the answer for `cli wait`.
+        var clientPID: Int32
         /// `apply` or `rollback`, for the wording of the window.
         let action: String
         /// Where the config came from (a file path), shown to the user.
@@ -96,6 +107,15 @@ enum AgentIPC {
         var force = false
     }
 
+    /// `wait`: wait for the answer to the window one running copy still has
+    /// open, or collect an answer nobody was there to hear.
+    struct WaitRequest: Codable, Equatable {
+        let requestID: String
+        let configPath: String
+        let targetPID: Int32
+        let clientPID: Int32
+    }
+
     enum ChangeStatus: String, Codable {
         /// The user agreed; the config is in place and in effect.
         case applied
@@ -105,15 +125,17 @@ enum AgentIPC {
         case cancelled
         /// The app's own check refused the config; nothing was shown.
         case invalid
-        /// The app is already asking about another request.
+        /// The app's window about a DIFFERENT change is still open.
         case busy
+        /// `wait` only: no window is open and no answer is waiting.
+        case nothing
         /// The user agreed, but the backup or the write failed.
         case failed
     }
 
     /// `change-result`.
     struct ChangeReply: Codable, Equatable {
-        let requestID: String
+        var requestID: String
         let instance: Instance
         let status: ChangeStatus
         /// The copy kept of the config that was replaced.
@@ -122,6 +144,10 @@ enum AgentIPC {
         var issues: [ConfigIssue]? = nil
         /// `failed`: what went wrong.
         var message: String? = nil
+        /// What was asked (`apply` or `rollback`) and from which file, so that
+        /// `cli wait`, which did not send the request, can say what was answered.
+        var action: String? = nil
+        var source: String? = nil
     }
 
     /// `changed`: a running copy replaced the config; the others read it again.
@@ -172,6 +198,9 @@ protocol AgentIPCClient {
     func ping(configPath: String) -> [AgentIPC.Instance]
     /// Hand a whole config to one running copy and wait for its answer.
     func change(_ request: AgentIPC.ChangeRequest, wait: TimeInterval) -> AgentIPC.ChangeOutcome
+    /// Wait for the answer to a window that is still open in one running copy,
+    /// or collect an answer nobody was there to hear.
+    func wait(_ request: AgentIPC.WaitRequest, wait: TimeInterval) -> AgentIPC.ChangeOutcome
     /// Ask every running copy to read the config file again. Returns those
     /// that answered.
     func reload(configPath: String) -> [AgentIPC.Reply]
@@ -190,8 +219,8 @@ extension AgentIPC {
 
     enum ChangeOutcome: Equatable {
         case answered(ChangeReply)
-        /// Nobody answered the window in time. The request was cancelled: the
-        /// app closed its window and changed nothing.
+        /// The user has not answered the window yet. The command line stops
+        /// waiting; the window stays open, and `cli wait` picks it up again.
         case noAnswer
         /// The app quit while its window was open.
         case appQuit
@@ -222,27 +251,43 @@ struct LiveAgentIPCClient: AgentIPCClient {
     }
 
     func change(_ request: AgentIPC.ChangeRequest, wait: TimeInterval) -> AgentIPC.ChangeOutcome {
+        answer(to: request.requestID, from: request.targetPID, configPath: request.configPath, wait: wait) {
+            AgentIPC.post(AgentIPC.Wire.change, AgentIPC.userInfo(request))
+        }
+    }
+
+    func wait(_ request: AgentIPC.WaitRequest, wait: TimeInterval) -> AgentIPC.ChangeOutcome {
+        answer(to: request.requestID, from: request.targetPID, configPath: request.configPath, wait: wait) {
+            AgentIPC.post(AgentIPC.Wire.wait, AgentIPC.userInfo(request))
+        }
+    }
+
+    /// Send a request and wait for the `change-result` that carries its id.
+    /// When the time is up the app is told this process stopped waiting, so
+    /// that it keeps the user's answer for whoever asks next. Its window stays.
+    private func answer(to requestID: String, from targetPID: Int32, configPath: String, wait: TimeInterval,
+                        send: () -> Void) -> AgentIPC.ChangeOutcome {
         let center = DistributedNotificationCenter.default()
         var answer: AgentIPC.ChangeReply?
         let observer = center.addObserver(forName: AgentIPC.Wire.changeResult, object: nil, queue: nil) { note in
             guard let reply = AgentIPC.decode(AgentIPC.ChangeReply.self, note),
-                  reply.requestID == request.requestID else { return }
+                  reply.requestID == requestID else { return }
             answer = reply
         }
         defer { center.removeObserver(observer) }
-        AgentIPC.post(AgentIPC.Wire.change, AgentIPC.userInfo(request))
+        send()
         let deadline = Date().addingTimeInterval(wait)
         var nextAliveCheck = Date().addingTimeInterval(1)
         while answer == nil, Date() < deadline {
             _ = RunLoop.current.run(mode: .default, before: min(deadline, Date().addingTimeInterval(0.05)))
             if answer == nil, Date() >= nextAliveCheck {
-                if !isRunning(pid: request.targetPID) { return .appQuit }
+                if !isRunning(pid: targetPID) { return .appQuit }
                 nextAliveCheck = Date().addingTimeInterval(1)
             }
         }
         if let answer { return .answered(answer) }
-        AgentIPC.post(AgentIPC.Wire.cancel,
-                      AgentIPC.userInfo(AgentIPC.Request(requestID: request.requestID, configPath: request.configPath)))
+        AgentIPC.post(AgentIPC.Wire.stoppedWaiting,
+                      AgentIPC.userInfo(AgentIPC.Request(requestID: requestID, configPath: configPath)))
         return .noAnswer
     }
 

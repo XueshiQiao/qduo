@@ -1,14 +1,14 @@
 import SwiftUI
 import AppKit
 
-/// The window that asks before a config sent by the command line replaces the
-/// one in use (`AgentIPCServer`). It lists what would change
+/// The window that asks before a config sent by the command line takes the
+/// place of the one in use (`AgentIPCServer`). It lists what would change
 /// (`ConfigChangeSummary`), in the words the settings window uses
-/// (`ConfigChangeWording`), and has two answers, Replace and Cancel.
+/// (`ConfigChangeWording`), and has two answers, Change and Cancel.
 ///
 /// A window rather than a modal alert: the popup keeps working while it is
-/// open, and `AgentIPCServer` can close it when the command line that asked is
-/// gone. Closing it from its title bar is a Cancel.
+/// open. It stays until the user answers it, however long that takes; closing
+/// it from its title bar is a Cancel.
 final class ConfigChangeWindow: NSObject, NSWindowDelegate {
 
     private let summary: ConfigChangeSummary
@@ -17,8 +17,7 @@ final class ConfigChangeWindow: NSObject, NSWindowDelegate {
     private var onDecision: ((Bool) -> Void)?
     private var window: NSWindow?
 
-    /// `onDecision(true)` for Replace, `false` for Cancel; called once, and not
-    /// at all when `close()` took the window away.
+    /// `onDecision(true)` for Change, `false` for Cancel; called once.
     init(summary: ConfigChangeSummary, action: String, source: String, onDecision: @escaping (Bool) -> Void) {
         self.summary = summary
         self.action = action
@@ -26,10 +25,16 @@ final class ConfigChangeWindow: NSObject, NSWindowDelegate {
         self.onDecision = onDecision
     }
 
+    /// Show the window, or bring it forward again when it is already open.
     func show() {
+        if let window {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            return
+        }
         let view = ConfigChangeView(rows: ConfigChangeWording.rows(summary), hasSensitive: summary.hasSensitive,
-                                    isRollback: action == "rollback", source: source) { [weak self] replace in
-            self?.decide(replace)
+                                    isRollback: action == "rollback", source: source) { [weak self] change in
+            self?.decide(change)
         }
         let hosting = NSHostingController(rootView: view)
         // A panel that joins every Space, full-screen ones included: the user
@@ -51,19 +56,12 @@ final class ConfigChangeWindow: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
-    /// Take the window away without an answer.
-    func close() {
-        onDecision = nil
-        window?.close()
-        window = nil
-    }
-
-    private func decide(_ replace: Bool) {
+    private func decide(_ change: Bool) {
         let decision = onDecision
         onDecision = nil
         window?.close()
         window = nil
-        decision?(replace)
+        decision?(change)
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -404,12 +402,12 @@ private struct ConfigChangeView: View {
                 Spacer()
                 Button(L("configChange.cancel")) { decide(false) }
                     .keyboardShortcut(.cancelAction)
-                // Return replaces only when nothing in the list is marked:
+                // Return agrees only when nothing in the list is marked:
                 // a marked change has to be clicked on purpose.
                 if hasSensitive {
-                    Button(L("configChange.replace")) { decide(true) }
+                    Button(L(isRollback ? "configChange.rollBack" : "configChange.change")) { decide(true) }
                 } else {
-                    Button(L("configChange.replace")) { decide(true) }
+                    Button(L(isRollback ? "configChange.rollBack" : "configChange.change")) { decide(true) }
                         .keyboardShortcut(.defaultAction)
                 }
             }

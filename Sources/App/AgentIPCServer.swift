@@ -5,23 +5,34 @@ import AppKit
 ///
 ///     ping    → answer pong (pid, version, config path, what this copy understands)
 ///     change  → addressed to this copy:
-///               already asking about another one → answer busy
+///               the window is open about this very change (the agent ran the
+///                   command again) → that command line waits for the answer now
+///               the window is open about another change → answer busy
 ///               the config does not pass the check → answer invalid, show nothing
 ///               write out any change still waiting to be saved
 ///               nothing would change → answer unchanged
 ///               show what would change (`ConfigChangeWindow`) and wait:
-///                   "Replace" → back up the file, write the new one, bring the app
-///                               in line with it (`AppState.syncFromConfig`, no
-///                               restart), tell the other running copies, answer applied
-///                   "Cancel"  → answer cancelled
-///                   the command line gave up (`cancel`) or is gone → close the window
+///                   "Change" → back up the file, write the new one, bring the app
+///                              in line with it (`AppState.syncFromConfig`, no
+///                              restart), tell the other running copies, answer applied
+///                   "Cancel" → answer cancelled
+///     stopped-waiting → the command line's time was up. The window stays.
+///     wait    → `cli wait`: the window is still open → that command line waits now
+///               the user answered when nobody was waiting → that answer
+///               neither → answer nothing
 ///     reload  → read the file again (edited in place), bring the app in line
 ///               with it, answer reloaded
 ///     changed → another running copy replaced the file: read it again
 ///
+/// The window is the user's to answer and stays until they do: it is not
+/// closed when the command line stops waiting or is killed (an agent puts a
+/// time limit on a command; the user may be away for longer). An answer given
+/// when no command line was waiting takes effect all the same, and is kept
+/// here, in memory, for `cli wait`.
+///
 /// Every request names the config file it is about; one for a different file
 /// (a CLI run with `--config`) is ignored. A distributed notification can be
-/// posted by any process, so nothing is replaced without the user's answer.
+/// posted by any process, so nothing is changed without the user's answer.
 /// See `docs/agent-config-flow.html`.
 final class AgentIPCServer {
 
@@ -30,9 +41,13 @@ final class AgentIPCServer {
     private let appState: AppState
     private var observers: [NSObjectProtocol] = []
 
-    /// The change the user is being asked about, and the timer that notices
-    /// when the command line waiting for the answer is gone.
-    private var pending: (request: AgentIPC.ChangeRequest, data: Data, window: ConfigChangeWindow, watch: Timer)?
+    /// The change the user is being asked about. `waiting`: a command line
+    /// said it waits for the answer and has not said it stopped.
+    private var pending: (request: AgentIPC.ChangeRequest, data: Data, window: ConfigChangeWindow, waiting: Bool)?
+
+    /// The user's answer to the last window, and whether a command line was
+    /// there to hear it. One that nobody heard is what `cli wait` collects.
+    private var lastAnswer: (reply: AgentIPC.ChangeReply, heard: Bool)?
 
     init(appState: AppState) {
         self.appState = appState
@@ -48,7 +63,8 @@ final class AgentIPCServer {
         }
         on(AgentIPC.Wire.ping, AgentIPC.Request.self) { [weak self] in self?.ping($0) }
         on(AgentIPC.Wire.change, AgentIPC.ChangeRequest.self) { [weak self] in self?.change($0) }
-        on(AgentIPC.Wire.cancel, AgentIPC.Request.self) { [weak self] in self?.cancel($0) }
+        on(AgentIPC.Wire.stoppedWaiting, AgentIPC.Request.self) { [weak self] in self?.stoppedWaiting($0) }
+        on(AgentIPC.Wire.wait, AgentIPC.WaitRequest.self) { [weak self] in self?.wait($0) }
         on(AgentIPC.Wire.reload, AgentIPC.Request.self) { [weak self] in self?.reload($0) }
         on(AgentIPC.Wire.changed, AgentIPC.Changed.self) { [weak self] in self?.changedElsewhere($0) }
     }
@@ -70,7 +86,8 @@ final class AgentIPCServer {
                           version: Brand.version, build: Brand.build,
                           executable: Bundle.main.executableURL?.path ?? "",
                           configPath: configPath, windowVisible: settingsWindowVisible,
-                          protocolVersion: AgentIPC.protocolVersion)
+                          protocolVersion: AgentIPC.protocolVersion,
+                          openRequest: pending != nil ? "asking" : (lastAnswer?.heard == false ? "answered" : nil))
     }
 
     // MARK: - ping
@@ -83,24 +100,41 @@ final class AgentIPCServer {
 
     // MARK: - change
 
+    @discardableResult
     private func answer(_ request: AgentIPC.ChangeRequest, _ status: AgentIPC.ChangeStatus,
-                        backup: String? = nil, issues: [ConfigIssue]? = nil, message: String? = nil) {
+                        backup: String? = nil, issues: [ConfigIssue]? = nil, message: String? = nil) -> AgentIPC.ChangeReply {
         Self.log.info("\(request.action) from the command line (pid \(request.clientPID)): \(status.rawValue)")
-        AgentIPC.post(AgentIPC.Wire.changeResult,
-                      AgentIPC.userInfo(AgentIPC.ChangeReply(requestID: request.requestID, instance: instance(),
-                                                             status: status, backup: backup, issues: issues,
-                                                             message: message)))
+        let reply = AgentIPC.ChangeReply(requestID: request.requestID, instance: instance(), status: status,
+                                         backup: backup, issues: issues, message: message,
+                                         action: request.action, source: request.source)
+        AgentIPC.post(AgentIPC.Wire.changeResult, AgentIPC.userInfo(reply))
+        return reply
     }
 
     private func change(_ request: AgentIPC.ChangeRequest) {
         guard request.configPath == configPath, request.targetPID == pid else { return }
-        guard pending == nil else { return answer(request, .busy) }
+        if var open = pending {
+            // The window is still open. The same request again (an agent ran
+            // the command a second time): that command line waits for the
+            // answer now. A different one has to wait its turn.
+            guard open.request.action == request.action, open.request.config == request.config else {
+                answer(request, .busy)
+                return
+            }
+            open.request = request
+            open.waiting = true
+            pending = open
+            Self.log.info("\(request.action) from the command line (pid \(request.clientPID)): the window about it is already open")
+            open.window.show()
+            return
+        }
 
         let data = Data(request.config.utf8)
         let report = ConfigValidator.validate(data: data, env: .live)
         guard let new = try? JSONDecoder().decode(JSONValue.self, from: data), new.objectValue != nil,
               request.force || report.passes(strict: request.strict) else {
-            return answer(request, .invalid, issues: report.issues)
+            answer(request, .invalid, issues: report.issues)
+            return
         }
 
         // A change made in the settings window a moment ago may still be
@@ -108,57 +142,87 @@ final class AgentIPCServer {
         // made from and in what the window compares the new config against.
         ConfigStore.shared.flush()
         let summary = ConfigChangeSummary.between(ConfigStore.shared.document, new)
-        guard !summary.isEmpty else { return answer(request, .unchanged) }
+        guard !summary.isEmpty else {
+            answer(request, .unchanged)
+            return
+        }
 
-        let window = ConfigChangeWindow(summary: summary, action: request.action, source: request.source) { [weak self] replace in
-            self?.decided(replace: replace)
+        let window = ConfigChangeWindow(summary: summary, action: request.action, source: request.source) { [weak self] change in
+            self?.decided(change: change)
         }
-        // The window is only worth answering while a command line waits for
-        // the answer. One that was killed (an agent's time limit) cannot send
-        // `cancel`, so its process is watched.
-        let client = request.clientPID
-        let watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            guard kill(client, 0) != 0, errno != EPERM else { return }
-            self?.dismiss(why: "the command line that asked (pid \(client)) is gone")
-        }
-        pending = (request, data, window, watch)
-        Self.log.info("\(request.action) from the command line (pid \(client)): asking the user about \(summary.lines.count) change(s)")
+        pending = (request, data, window, true)
+        // An answer to an earlier window that nobody collected is about a
+        // config this one is no longer compared against.
+        lastAnswer = nil
+        Self.log.info("\(request.action) from the command line (pid \(request.clientPID)): asking the user about \(summary.lines.count) change(s)")
         window.show()
     }
 
-    private func decided(replace: Bool) {
+    private func decided(change: Bool) {
         guard let pending else { return }
-        pending.watch.invalidate()
         self.pending = nil
         let request = pending.request
-        guard replace else { return answer(request, .cancelled) }
-        do {
-            // Again: a setting changed while the window was open belongs in the backup.
-            ConfigStore.shared.flush()
-            let backup = try ConfigFiles.backUpCurrent(.live)
-            try ConfigStore.shared.replaceDocument(with: pending.data)
-            appState.syncFromConfig()
-            AgentIPC.post(AgentIPC.Wire.changed,
-                          AgentIPC.userInfo(AgentIPC.Changed(configPath: configPath, pid: pid)))
-            answer(request, .applied, backup: backup?.path)
-        } catch {
-            Self.log.error("could not put the new config in place: \(error)")
-            answer(request, .failed, message: error.localizedDescription)
+        // A command line that was killed (an agent's time limit) could not say
+        // it stopped waiting, so its process is looked at.
+        let heard = pending.waiting && (kill(request.clientPID, 0) == 0 || errno == EPERM)
+        let reply: AgentIPC.ChangeReply
+        if !change {
+            reply = answer(request, .cancelled)
+        } else {
+            do {
+                // Again: a setting changed while the window was open belongs in the backup.
+                ConfigStore.shared.flush()
+                let backup = try ConfigFiles.backUpCurrent(.live)
+                try ConfigStore.shared.replaceDocument(with: pending.data)
+                appState.syncFromConfig()
+                AgentIPC.post(AgentIPC.Wire.changed,
+                              AgentIPC.userInfo(AgentIPC.Changed(configPath: configPath, pid: pid)))
+                reply = answer(request, .applied, backup: backup?.path)
+            } catch {
+                Self.log.error("could not put the new config in place: \(error)")
+                reply = answer(request, .failed, message: error.localizedDescription)
+            }
+        }
+        lastAnswer = (reply, heard)
+        if !heard { Self.log.info("no command line was waiting for that answer — kept for `cli wait`") }
+    }
+
+    /// The command line's time was up. The window stays; the answer, when it
+    /// comes, is kept for `cli wait`.
+    private func stoppedWaiting(_ request: AgentIPC.Request) {
+        if var open = pending, open.request.requestID == request.requestID {
+            open.waiting = false
+            pending = open
+            Self.log.info("the command line stopped waiting; the window stays open")
+        } else if var last = lastAnswer, last.reply.requestID == request.requestID {
+            // The answer and the command line's time limit crossed.
+            last.heard = false
+            lastAnswer = last
         }
     }
 
-    /// Close the window without an answer: nobody is waiting for one.
-    private func dismiss(why: String) {
-        guard let pending else { return }
-        pending.watch.invalidate()
-        self.pending = nil
-        pending.window.close()
-        Self.log.info("closed the config change window without an answer: \(why)")
-    }
+    // MARK: - wait
 
-    private func cancel(_ request: AgentIPC.Request) {
-        guard let pending, pending.request.requestID == request.requestID else { return }
-        dismiss(why: "the command line stopped waiting")
+    private func wait(_ request: AgentIPC.WaitRequest) {
+        guard request.configPath == configPath, request.targetPID == pid else { return }
+        if var open = pending {
+            open.request.requestID = request.requestID
+            open.request.clientPID = request.clientPID
+            open.waiting = true
+            pending = open
+            Self.log.info("wait from the command line (pid \(request.clientPID)): the window is still open")
+            open.window.show()
+        } else if var last = lastAnswer, !last.heard {
+            last.reply.requestID = request.requestID
+            last.heard = true
+            lastAnswer = last
+            Self.log.info("wait from the command line (pid \(request.clientPID)): handing over the answer nobody heard (\(last.reply.status.rawValue))")
+            AgentIPC.post(AgentIPC.Wire.changeResult, AgentIPC.userInfo(last.reply))
+        } else {
+            AgentIPC.post(AgentIPC.Wire.changeResult,
+                          AgentIPC.userInfo(AgentIPC.ChangeReply(requestID: request.requestID, instance: instance(),
+                                                                 status: .nothing)))
+        }
     }
 
     // MARK: - reload

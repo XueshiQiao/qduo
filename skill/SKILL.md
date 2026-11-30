@@ -42,7 +42,8 @@ BIN="/Applications/QDuo.app/Contents/MacOS/QDuo"
 | `cli info` | Version, config path (and its real path if it is a symlink), schema path, number of actions, default model and whether its API key is saved, a check of the current config, backups, skill, running copies. |
 | `cli schema` | Prints the JSON Schema: every key, type, allowed value, range and what it means. |
 | `cli validate [<file>] [--strict]` | Checks a file (default: the current config). Errors = the app would not do what the file says. Warnings = probably a mistake. Notes = worth telling the user. Exit 1 when there are errors (or warnings with `--strict`). |
-| `cli apply <file> [--strict] [--wait <seconds>]` | Checks `<file>`; if it passes, hands it to the running app. The app shows the user a window listing what changes; on "Replace" it backs up the current config, puts `<file>` in place and uses it at once, without restarting. The command waits for the user's answer (100 s unless `--wait` says otherwise) and exits 1 when the user says no or does not answer. Refuses to run on the config file itself. |
+| `cli apply <file> [--strict] [--wait <seconds>]` | Checks `<file>`; if it passes, hands it to the running app. The app shows the user a window listing what changes; on "Change" it backs up the current config, puts `<file>` in place and uses it at once, without restarting. The command waits for the user's answer (100 s unless `--wait` says otherwise) and exits 1 when the user says no or has not answered yet. Refuses to run on the config file itself. |
+| `cli wait [--wait <seconds>]` | After `apply` or `rollback` stopped waiting before the user answered: waits for the answer to the window that is still open, or prints the answer the user gave meanwhile. Same output and exit status as the command it stands in for. |
 | `cli reload [--force]` | After editing the config in place: checks it and has the running app read it again, without restarting. Prefer `apply`. (`cli restart` is the old name and does the same.) |
 | `cli backups` | The versions `apply` and `rollback` kept, newest first. |
 | `cli rollback [<backup>] [--force] [--wait <seconds>]` | Puts a backup back (default: the newest = undo the last apply) the way `apply` does: the app asks the user, and keeps the current version as a new backup. |
@@ -59,13 +60,18 @@ Add `--json` to any command for machine-readable output. Exit status: 0 done,
 `apply` and `rollback` do not change anything by themselves. The running app
 shows the user a window with the list of changes, and the command waits for
 the answer. Before you run one, tell the user that QDuo will show a window
-asking to replace the config. Give the command a time limit longer than its
+asking to change the config. Give the command a time limit longer than its
 wait (run it with at least 120 seconds; with `--wait 300`, at least 320).
 
-- "Replace": exit 0. The new config is in effect; nothing restarted.
+- "Change": exit 0. The new config is in effect; nothing restarted.
 - "Cancel": exit 1, nothing changed. Ask the user what they want.
-- No answer in time: exit 1, the window is closed, nothing changed. Tell the
-  user and run it again.
+- No answer in time: exit 1, nothing changed so far. Only the command stopped
+  waiting. The window stays open until the user answers it, and what they
+  answer then takes effect. Tell the user to answer the window, then run
+  `cli wait` to get the answer. Do not run `apply` or `rollback` again for
+  this: after the user agreed, a second `rollback` would undo the first.
+- "is still showing its window about an earlier, different config change":
+  the user has an unanswered window. Ask them to answer it first.
 
 When QDuo is not running there is nobody to ask: the command line writes the
 file itself and the app reads it when it starts.

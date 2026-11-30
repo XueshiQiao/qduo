@@ -302,10 +302,24 @@ private final class FakeApp: AgentIPCClient {
     init(running: [AgentIPC.Instance] = []) { self.running = running }
 
     static func instance(pid: Int32, bundleID: String = "test.app", executable: String = "/x",
-                         protocolVersion: Int? = AgentIPC.protocolVersion) -> AgentIPC.Instance {
+                         protocolVersion: Int? = AgentIPC.protocolVersion, openRequest: String? = nil) -> AgentIPC.Instance {
         AgentIPC.Instance(pid: pid, bundleID: bundleID, name: "Test", version: "1", build: "1",
                           executable: executable, configPath: "/c", windowVisible: false,
-                          protocolVersion: protocolVersion)
+                          protocolVersion: protocolVersion, openRequest: openRequest)
+    }
+
+    /// What `cli wait` gets: the answer to a request this command line did
+    /// not send. nil = the window is still open and stays unanswered.
+    var waitAnswer: AgentIPC.ChangeReply?
+    private(set) var waitRequests: [AgentIPC.WaitRequest] = []
+
+    func wait(_ request: AgentIPC.WaitRequest, wait: TimeInterval) -> AgentIPC.ChangeOutcome {
+        calls.append("wait")
+        waitRequests.append(request)
+        waits.append(wait)
+        guard var reply = waitAnswer else { return .noAnswer }
+        reply.requestID = request.requestID
+        return .answered(reply)
     }
 
     func ping(configPath: String) -> [AgentIPC.Instance] { calls.append("ping"); return running }
@@ -442,8 +456,13 @@ final class AgentCLITests: XCTestCase {
         XCTAssertEqual(run(["apply", staged.path, "--wait", "30"], app), 1)
         XCTAssertEqual(app.waits, [30])
         XCTAssertEqual(current, old)
-        XCTAssertTrue(err.contains("did not answer"), err)
-        XCTAssertTrue(err.contains("within 30 s"), err)
+        XCTAssertTrue(err.contains("has not answered"), err)
+        XCTAssertTrue(err.contains("waited 30 s"), err)
+        // The window is the user's to answer: the command says it stays, and
+        // how to get the answer later.
+        XCTAssertTrue(err.contains("The window stays open"), err)
+        XCTAssertTrue(err.contains("\"\(cliPath)\" cli wait"), err)
+        XCTAssertTrue(err.contains("Do not run apply or rollback again"), err)
 
         app.outcome = .appQuit
         err = ""
@@ -461,12 +480,72 @@ final class AgentCLITests: XCTestCase {
         app.answer = .busy
         XCTAssertEqual(run(["apply", staged.path], app), 1)
         XCTAssertEqual(current, old)
-        XCTAssertTrue(err.contains("already asking"), err)
+        XCTAssertTrue(err.contains("still showing its window about an earlier, different config change"), err)
+        XCTAssertTrue(err.contains("cli wait"), err)
 
         app.answer = .failed
         err = ""
         XCTAssertEqual(run(["apply", staged.path], app), 1)
         XCTAssertTrue(err.contains("could not put the config in place"), err)
+    }
+
+    /// `apply` stopped waiting, the window stayed, the user agreed later:
+    /// `wait` gets that answer from the running app and reports it the way
+    /// `apply` would have.
+    func testWaitGetsTheAnswerTheUserGaveAfterTheCommandStoppedWaiting() throws {
+        _ = try write(new, "config.json")
+        let quiet = FakeApp.instance(pid: 10)
+        let answered = FakeApp.instance(pid: 11, openRequest: "answered")
+        let app = FakeApp(running: [quiet, answered])
+        app.waitAnswer = AgentIPC.ChangeReply(requestID: "the apply's", instance: answered, status: .applied,
+                                              backup: "/b/config-1.json", action: "apply", source: "/tmp/staged.json")
+
+        XCTAssertEqual(run(["wait"], app), 0, err)
+        XCTAssertEqual(app.waitRequests.map(\.targetPID), [11], "asks the copy that has the answer")
+        XCTAssertEqual(app.waitRequests.first?.clientPID, 4242)
+        XCTAssertTrue(out.contains("Applied /tmp/staged.json"), out)
+        XCTAssertTrue(out.contains("the user agreed"), out)
+        XCTAssertTrue(out.contains("/b/config-1.json"), out)
+        XCTAssertTrue(out.contains("cli rollback config-1.json"), out)
+
+        // The user said no; and a rollback is named as one.
+        app.waitAnswer = AgentIPC.ChangeReply(requestID: "x", instance: answered, status: .cancelled, action: "rollback", source: "/b/c.json")
+        XCTAssertEqual(run(["wait"], app), 1)
+        XCTAssertTrue(err.contains("declined"), err)
+        out = ""
+        app.waitAnswer = AgentIPC.ChangeReply(requestID: "x", instance: answered, status: .applied, action: "rollback", source: "/b/c.json")
+        XCTAssertEqual(run(["wait", "--json"], app), 0)
+        let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(out.utf8)) as? [String: Any])
+        XCTAssertEqual(json["action"] as? String, "rollback")
+        XCTAssertEqual(json["changed"] as? Bool, true)
+    }
+
+    func testWaitWhileTheWindowIsStillOpenAndWhenThereIsNothingToWaitFor() throws {
+        _ = try write(old, "config.json")
+        let app = FakeApp(running: [FakeApp.instance(pid: 10, openRequest: "asking")])
+        // Still nobody answers: the same message as from apply, the window stays.
+        XCTAssertEqual(run(["wait", "--wait", "20"], app), 1)
+        XCTAssertEqual(app.waits, [20])
+        XCTAssertTrue(err.contains("Waiting for the user"), err)
+        XCTAssertTrue(err.contains("The window stays open"), err)
+
+        // No window and no answer kept.
+        app.running = [FakeApp.instance(pid: 10)]
+        err = ""
+        XCTAssertEqual(run(["wait"], app), 1)
+        XCTAssertTrue(err.contains("nothing to wait for"), err)
+        XCTAssertEqual(app.waitRequests.count, 1, "the app is not asked when no copy has anything")
+
+        app.running = []
+        err = ""
+        XCTAssertEqual(run(["wait"], app), 1)
+        XCTAssertTrue(err.contains("is not running"), err)
+
+        // Where the sandbox forbids talking to the app.
+        err = ""
+        XCTAssertEqual(run(["wait"], app, canReachApp: false), 1)
+        XCTAssertTrue(err.contains("cli wait"), err)
+        XCTAssertEqual(run(["wait", "extra"], app), 2)
     }
 
     /// The app checks the config again with what it knows about this Mac, and
