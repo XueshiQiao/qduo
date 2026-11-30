@@ -15,15 +15,21 @@ final class ActionStore: ObservableObject {
 
     private static let path = "actions"
 
-    @Published private(set) var actions: [PopBarActionConfig]
+    @Published private(set) var actions: [PopBarActionConfig] = []
 
     init(config: ConfigStore = .shared) {
         self.config = config
+        syncFromConfig()
+    }
+
+    /// Bring the list in line with the config. Launch and a config replaced
+    /// while running both come through here, so the two cannot differ.
+    func syncFromConfig() {
         // Deliberately not `!decoded.isEmpty`: emptying the list is something a
         // person can mean, and seeding the defaults back over it would make that
         // impossible to do — the seven defaults would return on every launch.
         if let decoded = ConfigSeed.decodeActions(config.value(Self.path)) {
-            actions = decoded
+            if decoded != actions { actions = decoded }
         } else {
             // A local, not `actions`: FileLog takes its message as an autoclosure
             // and evaluates it later, so a property read inside one reports
@@ -33,7 +39,6 @@ final class ActionStore: ObservableObject {
             Self.log.info("no actions in the config — seeded \(seeded.count) default(s)")
             config.set(Self.path, ConfigSeed.encode(seeded))
         }
-
     }
 
     private let config: ConfigStore

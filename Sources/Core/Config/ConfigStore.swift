@@ -12,12 +12,16 @@ import Foundation
 /// **Secrets never go in here.** API keys stay in the Keychain (`LLMKeyStore`)
 /// precisely so this file is safe to commit.
 ///
-/// The file is read ONCE, at launch. Editing it by hand takes effect the next
-/// time the app starts — which is the deal, and it is worth what it saves. An app
-/// that follows the file live has two ways for a setting to change, and every
-/// setting with a side effect then needs its effect wired up twice: once for the
-/// settings window, once for the reload. Miss one and a hand edit quietly does
-/// nothing. Reading once means there is only ever one way in.
+/// The file is not watched: editing it by hand takes effect when the app is
+/// told to read it again (`cli reload`) or the next time it starts. A whole new
+/// config also arrives while the app runs — `cli apply`, once the user agreed
+/// to it (`replaceDocument`). Either way the app does not restart: every model
+/// that keeps settings has ONE function that brings it in line with the
+/// document (`syncFromConfig`), and launch, the settings window and a reload
+/// all go through it. An earlier version had a second, separate reload path,
+/// and a setting whose side effect was wired into only one of the two quietly
+/// did nothing — that is what the single function is for. See
+/// `docs/agent-config-flow.html`.
 ///
 /// The document is held as a `JSONValue` tree rather than a typed struct, so a
 /// key this build does not recognise is preserved rather than deleted on the next
@@ -40,7 +44,7 @@ final class ConfigStore: ObservableObject {
     @Published private(set) var document: JSONValue = .object([:])
 
     /// The path as configured — which may be a symlink into a dotfiles repo.
-    var fileURL: URL { Brand.configDirectory.appendingPathComponent("config.json") }
+    let fileURL: URL
 
     /// Where the bytes actually live. Everything that touches the file resolves
     /// this FIRST, because an atomic write to a symlink REPLACES THE SYMLINK with
@@ -68,7 +72,9 @@ final class ConfigStore: ObservableObject {
     /// second and an editor watching it would flicker.
     private static let saveDebounce: TimeInterval = 0.4
 
-    private init() {
+    /// `shared` is the app's; the tests make their own on a temporary file.
+    init(fileURL: URL = Brand.configDirectory.appendingPathComponent("config.json")) {
+        self.fileURL = fileURL
         load()
         writeSchema()
     }
@@ -167,6 +173,63 @@ final class ConfigStore: ObservableObject {
         } catch {
             Self.log.error("could not write \(url.path): \(error)")
         }
+    }
+
+    // MARK: - A whole new config while running
+
+    /// Put a whole new config in place: the file and the document in memory,
+    /// together. The caller has checked `data` and kept a backup of the file,
+    /// and afterwards has every settings model run its `syncFromConfig`.
+    ///
+    /// The bytes are written as they came, so a file an agent laid out its own
+    /// way is not reshuffled until the next setting changes. A change still
+    /// waiting to be saved is dropped: it belongs to the config being replaced
+    /// (the caller wrote it out first, see `flush`).
+    func replaceDocument(with data: Data) throws {
+        guard let decoded = try? JSONDecoder().decode(JSONValue.self, from: data),
+              decoded.objectValue != nil else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        saveWorkItem?.cancel()
+        saveWorkItem = nil
+        let url = resolvedFileURL
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        try data.write(to: url, options: .atomic)
+        lastKnownBytes = data
+        document = decoded
+        Self.log.info("replaced the config with a new one (\(data.count) bytes)")
+    }
+
+    enum Reload: Equatable {
+        /// The file says what the app already has.
+        case unchanged
+        /// The document in memory is now the file's.
+        case reloaded
+        /// The file is missing or is not a JSON object; the app keeps what it has.
+        case unreadable
+    }
+
+    /// Read the file again: it was edited by hand, or another running copy of
+    /// the app (Debug beside Release) replaced it. The file wins over a change
+    /// still waiting to be saved. Afterwards the caller has every settings
+    /// model run its `syncFromConfig`.
+    func reloadFromDisk() -> Reload {
+        guard let data = try? Data(contentsOf: resolvedFileURL),
+              let decoded = try? JSONDecoder().decode(JSONValue.self, from: data),
+              decoded.objectValue != nil else {
+            Self.log.warn("asked to read the config again, but it is missing or not valid JSON — keeping the current settings")
+            return .unreadable
+        }
+        saveWorkItem?.cancel()
+        saveWorkItem = nil
+        lastKnownBytes = data
+        guard decoded != document else { return .unchanged }
+        document = decoded
+        // A local: FileLog takes its message as an autoclosure.
+        let path = resolvedFileURL.path
+        Self.log.info("read the config again from \(path)")
+        return .reloaded
     }
 
     // MARK: - Restoring a backup

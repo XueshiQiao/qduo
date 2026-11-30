@@ -43,6 +43,9 @@ final class PopBarController {
     /// The popup hotkey (issue #4), registered while `popupHotKeyEnabled` is on.
     /// A key combination or a double tap of one modifier.
     private var popupHotKey: HotKeyRegistration?
+    /// The combo `popupHotKey` is registered for, so a changed config is told
+    /// from an unchanged one (`reconcilePopupHotKey`).
+    private var popupHotKeyTrigger: HotKeyTrigger?
     private var resolveTask: Task<Void, Never>?
     /// Bumped per trigger so a slow/canceled resolve can't act on the panel after
     /// a newer trigger has taken over — and per mouse-down, so a read still running
@@ -157,11 +160,13 @@ final class PopBarController {
     /// selection monitor — a key combination needs Screen Recording, not
     /// Accessibility, so it starts even when the selection popup is off. A double
     /// tap also needs Accessibility to be heard in other apps.
-    func startOCRIfEnabled() { ocr.startIfEnabled() }
+    func startOCRIfEnabled() { ocr.reconcile() }
 
-    /// Register the OCR hotkey now. Returns false if it is already taken.
+    /// Make the registered OCR hotkey match the config: off, or the recorded
+    /// one. Launch, the settings switch and a replaced config all come here.
+    /// Returns false when it is on and could not be registered (taken).
     @discardableResult
-    func startScreenOCR() -> Bool { ocr.start() }
+    func reconcileScreenOCR() -> Bool { ocr.reconcile() }
 
     /// Unregister the OCR hotkey.
     func stopScreenOCR() { ocr.stop() }
@@ -188,6 +193,7 @@ final class PopBarController {
         windows.closeAll()
         popupHotKey?.invalidate()
         popupHotKey = nil
+        popupHotKeyTrigger = nil
     }
 
     // MARK: - Popup hotkey (issue #4)
@@ -195,69 +201,61 @@ final class PopBarController {
     /// Register the popup hotkey if the user turned it on and recorded one (app
     /// launch). Needs no permission to register; reading the selection when it is
     /// pressed needs Accessibility, like every read.
-    func startPopupHotKeyIfEnabled() {
-        guard PopBarPreferences.popupHotKeyEnabled else { return }
-        _ = registerPopupHotKey()
-    }
+    func startPopupHotKeyIfEnabled() { reconcilePopupHotKey() }
 
     /// Whether the popup hotkey is registered right now. False while it is off,
     /// while none is recorded, and when the recorded combo is taken.
     var popupHotKeyIsRegistered: Bool { popupHotKey != nil }
 
-    /// Turn the popup hotkey on or off (already persisted by the caller). Returns
-    /// false when turning it on could not register the combo — or there is none
-    /// yet, which the settings page shows as "record one" rather than an error.
+    /// Make the registered popup hotkey match the config — off, or the recorded
+    /// combo — and the input monitor with it. The ONE place the hotkey is
+    /// registered or dropped: launch, the settings switch, recording a new
+    /// combo and a replaced config all come here.
+    ///
+    /// Returns false when it is on and nothing is registered: the combo is
+    /// taken, or none is recorded yet (which the settings page shows as
+    /// "record one" rather than as an error).
     @discardableResult
-    func setPopupHotKeyEnabled(_ on: Bool) -> Bool {
-        let ok: Bool
-        if on {
-            ok = registerPopupHotKey()
-            start()   // the monitor may be needed now (paused + hotkey)
-        } else {
+    func reconcilePopupHotKey() -> Bool {
+        let enabled = PopBarPreferences.popupHotKeyEnabled
+        let wanted = enabled ? PopBarPreferences.popupHotKey : nil
+        if wanted != popupHotKeyTrigger || (wanted != nil && popupHotKey == nil) {
             popupHotKey?.invalidate()
             popupHotKey = nil
-            ok = true
-            // Paused: nothing needs the monitor any more. Open windows stay.
-            if !wantsMonitor { monitor.stop() }
+            popupHotKeyTrigger = nil
+            if let wanted {
+                popupHotKey = HotKeyRegistrar.register(wanted) { [weak self] in self?.handlePopupHotKey() }
+                if popupHotKey != nil {
+                    popupHotKeyTrigger = wanted
+                    Self.log.info("popup hotkey registered: \(wanted.display)")
+                } else {
+                    Self.log.warn("failed to register popup hotkey \(wanted.display) — likely taken")
+                }
+            } else if enabled {
+                Self.log.info("popup hotkey on, but none recorded yet")
+            }
         }
-        return ok
+        // Paused, the monitor runs only for the hotkey: needed now, or no
+        // longer. Open windows stay.
+        if wantsMonitor { start() } else { monitor.stop() }
+        return !enabled || popupHotKey != nil
     }
 
-    /// Persist + re-register a new popup hotkey. Returns false (keeping the
-    /// previous one, registered and persisted) when the new one is taken.
+    /// Record a new popup hotkey. Returns false — keeping the previous one,
+    /// registered and in the config — when the new one is taken.
     @discardableResult
     func setPopupHotKey(_ trigger: HotKeyTrigger) -> Bool {
-        guard PopBarPreferences.popupHotKeyEnabled else {
-            PopBarPreferences.popupHotKey = trigger
+        let previous = PopBarPreferences.popupHotKey
+        PopBarPreferences.popupHotKey = trigger
+        guard PopBarPreferences.popupHotKeyEnabled else { return true }
+        if reconcilePopupHotKey() {
+            Self.log.info("popup hotkey set: \(trigger.display)")
             return true
         }
-        let previous = popupHotKey
-        previous?.invalidate()
-        guard let registered = HotKeyRegistrar.register(trigger, onFired: { [weak self] in self?.handlePopupHotKey() }) else {
-            Self.log.warn("popup hotkey \(trigger.display) is taken — keeping the previous one")
-            popupHotKey = nil
-            _ = registerPopupHotKey()
-            return false
-        }
-        popupHotKey = registered
-        PopBarPreferences.popupHotKey = trigger
-        Self.log.info("popup hotkey set: \(trigger.display)")
-        return true
-    }
-
-    private func registerPopupHotKey() -> Bool {
-        if popupHotKey != nil { return true }
-        guard let trigger = PopBarPreferences.popupHotKey else {
-            Self.log.info("popup hotkey on, but none recorded yet")
-            return false
-        }
-        popupHotKey = HotKeyRegistrar.register(trigger) { [weak self] in self?.handlePopupHotKey() }
-        guard popupHotKey != nil else {
-            Self.log.warn("failed to register popup hotkey \(trigger.display) — likely taken")
-            return false
-        }
-        Self.log.info("popup hotkey registered: \(trigger.display)")
-        return true
+        Self.log.warn("popup hotkey \(trigger.display) is taken — keeping the previous one")
+        PopBarPreferences.popupHotKey = previous
+        reconcilePopupHotKey()
+        return false
     }
 
     private func handlePopupHotKey() {

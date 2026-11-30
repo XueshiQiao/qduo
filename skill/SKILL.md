@@ -13,9 +13,10 @@ and so on. Actions can be folded into **groups** (a second ring).
 
 Every setting lives in one JSON file, **`~/.config/qduo/config.json`**, with a
 JSON Schema beside it (`config.schema.json`) that documents every key. The app
-reads the file **once, at launch**. The app's executable has a built-in command
-line that checks a config, backs up the old one, puts the new one in place and
-restarts the running app so it takes effect.
+does not watch the file. The app's executable has a built-in command line that
+checks a config and hands it to the running app; the app shows the user what
+would change and, when the user agrees, backs up the old config, puts the new
+one in place and uses it at once. **The app does not restart.**
 
 Read [`references/actions.md`](references/actions.md) before adding or changing
 actions: one example per kind, groups, outputs, per-action models.
@@ -41,10 +42,10 @@ BIN="/Applications/QDuo.app/Contents/MacOS/QDuo"
 | `cli info` | Version, config path (and its real path if it is a symlink), schema path, number of actions, default model and whether its API key is saved, a check of the current config, backups, skill, running copies. |
 | `cli schema` | Prints the JSON Schema: every key, type, allowed value, range and what it means. |
 | `cli validate [<file>] [--strict]` | Checks a file (default: the current config). Errors = the app would not do what the file says. Warnings = probably a mistake. Notes = worth telling the user. Exit 1 when there are errors (or warnings with `--strict`). |
-| `cli apply <file> [--strict]` | Checks `<file>`; if it passes, backs up the current config, writes `<file>` in its place, and restarts every running copy of the app so the change takes effect. Refuses to run on the config file itself. |
-| `cli restart [--force]` | After editing the config in place: checks it and restarts the running app. Prefer `apply`. |
+| `cli apply <file> [--strict] [--wait <seconds>]` | Checks `<file>`; if it passes, hands it to the running app. The app shows the user a window listing what changes; on "Replace" it backs up the current config, puts `<file>` in place and uses it at once, without restarting. The command waits for the user's answer (100 s unless `--wait` says otherwise) and exits 1 when the user says no or does not answer. Refuses to run on the config file itself. |
+| `cli reload [--force]` | After editing the config in place: checks it and has the running app read it again, without restarting. Prefer `apply`. (`cli restart` is the old name and does the same.) |
 | `cli backups` | The versions `apply` and `rollback` kept, newest first. |
-| `cli rollback [<backup>] [--force]` | Puts a backup back (default: the newest = undo the last apply), keeping the current version as a new backup, then restarts. |
+| `cli rollback [<backup>] [--force] [--wait <seconds>]` | Puts a backup back (default: the newest = undo the last apply) the way `apply` does: the app asks the user, and keeps the current version as a new backup. |
 | `cli providers` | Model providers: ids, display names, default model and address, accepted thinking values, whether an API key is saved. |
 | `cli languages` | Target languages of the free Bilibili translation engine. |
 | `cli install-skill [--agent <name>]` | Installs this skill to `~/.agents/skills/qduo` and links it for local agents. |
@@ -53,19 +54,41 @@ BIN="/Applications/QDuo.app/Contents/MacOS/QDuo"
 Add `--json` to any command for machine-readable output. Exit status: 0 done,
 1 refused or failed (the message says why), 2 the command line was wrong.
 
+### The user confirms every change
+
+`apply` and `rollback` do not change anything by themselves. The running app
+shows the user a window with the list of changes, and the command waits for
+the answer. Before you run one, tell the user that QDuo will show a window
+asking to replace the config. Give the command a time limit longer than its
+wait (run it with at least 120 seconds; with `--wait 300`, at least 320).
+
+- "Replace": exit 0. The new config is in effect; nothing restarted.
+- "Cancel": exit 1, nothing changed. Ask the user what they want.
+- No answer in time: exit 1, the window is closed, nothing changed. Tell the
+  user and run it again.
+
+When QDuo is not running there is nobody to ask: the command line writes the
+file itself and the app reads it when it starts.
+
 ### Sandboxes
 
-If your shell commands run in a sandbox (Codex does by default; Cursor and
-Claude Code can), reading works there: this file, the config, the schema, and
-`info`, `validate`, `schema`, `backups`, `providers`, `languages`, `prompt`.
-Inside a sandbox `info` cannot see the running app or the Keychain and says so.
+If your shell commands run in a sandbox (Codex and WorkBuddy do by default;
+Cursor and Claude Code can), reading works there: this file, the config, the
+schema, and `info`, `validate`, `schema`, `backups`, `providers`, `languages`,
+`prompt`. Inside a sandbox `info` does not ask about installed apps or saved
+API keys, and says so.
 
-`apply`, `rollback`, `restart` and `install-skill` write files outside your
-workspace and signal the running app, which a sandbox forbids. Inside one they
-refuse with a message and change nothing. Run them outside the sandbox: in
-Codex request escalated permissions for that one command; elsewhere ask the
-user to approve running it unsandboxed. Do not try to get around it by
-editing `config.json` directly.
+`apply`, `rollback` and `reload` write no file themselves: they talk to the
+running app over macOS distributed notifications. Just run them.
+
+- A sandbox that allows that (WorkBuddy's): they work inside it.
+- A sandbox that forbids it (Codex's default): they change nothing and say so.
+  Run that one command outside the sandbox: in Codex request escalated
+  permissions for it; elsewhere ask the user to approve running it unsandboxed.
+
+`info` tells you which it is ("Sandbox:" and "Running:" lines). Do not try to
+get around a sandbox by editing `config.json` directly. `install-skill` writes
+into the agents' skills folders and needs to run outside a sandbox.
 
 ## Workflow
 
@@ -105,15 +128,15 @@ cp ~/.config/qduo/config.json /tmp/qduo-config.json
 ```
 
 If `validate` reports errors, fix the temporary file and run it again — the
-real config has not been touched. If `apply` says the app had just saved a
-change made in its settings window, read the config again and redo the edit
-on the new version.
+real config has not been touched. `apply` then waits while the user reads the
+list of changes in QDuo's window: say so before you run it, and read its
+answer — "declined" and "did not answer" both mean nothing changed.
 
 **4. Report.** Tell the user what changed (action names, hotkeys, settings),
 where the previous version was kept (`apply` prints it), how to undo
-(`"$BIN" cli rollback`), and every **note** about script actions. If the app was
-not running, say that the change takes effect when it starts. Delete the
-temporary file.
+(`"$BIN" cli rollback`), and every **note** about script actions. The change is
+in effect as soon as the user agreed; if the app was not running, say that it
+takes effect when it starts. Delete the temporary file.
 
 ## Rules
 

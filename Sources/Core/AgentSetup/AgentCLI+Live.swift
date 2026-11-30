@@ -63,12 +63,14 @@ extension AgentCLIEnvironment {
     static var live: AgentCLIEnvironment {
         var env = AgentCLIEnvironment()
         env.sandboxed = AgentSandbox.isActive
+        env.canReachApp = AgentSandbox.canReachNotificationService
         env.validation = .live(sandboxed: env.sandboxed)
         // Release is the base id, Debug the base id + ".debug" (project.yml).
         // Both read the same config file.
         var ipc = LiveAgentIPCClient()
         ipc.processes = {
-            // NSRunningApplication sees nothing in a sandbox; the CLI does not ask there.
+            // Some sandboxes hide every running app from NSRunningApplication;
+            // the copies that answer a ping are still found.
             [Brand.baseID, Brand.baseID + ".debug"].flatMap { id in
                 NSRunningApplication.runningApplications(withBundleIdentifier: id)
                     .filter { !$0.isTerminated && $0.processIdentifier != getpid() }

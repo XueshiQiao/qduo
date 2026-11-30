@@ -269,9 +269,17 @@ final class SpeechSettingsStore: ObservableObject {
     @Published private(set) var keyedProviders: Set<String> = []
 
     private init() {
-        readers = (ConfigStore.shared.value(P.readers)?.arrayValue ?? []).compactMap(SpeechReader.init(json:))
+        syncFromConfig()
+    }
+
+    /// Bring the readers in line with the config. Launch and a config replaced
+    /// while running both come through here, so the two cannot differ.
+    func syncFromConfig() {
+        let readers = (ConfigStore.shared.value(P.readers)?.arrayValue ?? []).compactMap(SpeechReader.init(json:))
         let stored = ConfigStore.shared.string(P.defaultReader, default: SpeechReader.systemID)
-        defaultReaderID = readers.contains { $0.id == stored } ? stored : SpeechReader.systemID
+        let defaultID = readers.contains { $0.id == stored } ? stored : SpeechReader.systemID
+        if readers != self.readers { self.readers = readers }
+        if defaultID != defaultReaderID { defaultReaderID = defaultID }
         refreshKeys()
     }
 

@@ -6,86 +6,65 @@ import AppKit
 /// long-lived `PopBarController`.
 final class PopBarStore: ObservableObject {
 
-    @Published var autoExpandHeight: Bool
-    @Published var resultFontSize: Double
-    @Published var readingHighlight: ReadingHighlightStyle
-    @Published var style: PopBarStyle
-    @Published var wheelOuterRadius: Double
-    @Published var wheelInnerRadius: Double
-    @Published var wheelShowIcons: Bool
-    @Published var wheelShowLabels: Bool
-    @Published var wheelAutoHideOnExit: Bool
-    @Published var wheelDonutDividers: Bool
-    @Published var wheelLiquidDividers: Bool
-    @Published var wheelSubSeam: Double
-    @Published var wheelSubThickness: Double
-    @Published var wheelSubItemWidth: Double
-    @Published var capsuleIconSize: Double
-    @Published var capsuleLabelSize: Double
-    @Published var capsuleBorder: Bool
-    @Published private(set) var isTrusted: Bool
+    // Every value below that mirrors a setting is filled in by `loadValues()`,
+    // and only there — at launch and again when the config is replaced. The
+    // initial values here are never shown; a value `loadValues()` forgot would
+    // be wrong from the first launch on, where it gets noticed.
+    @Published var autoExpandHeight = false
+    @Published var resultFontSize: Double = 0
+    @Published var readingHighlight: ReadingHighlightStyle = .pill
+    @Published var style: PopBarStyle = .capsule
+    @Published var wheelOuterRadius: Double = 0
+    @Published var wheelInnerRadius: Double = 0
+    @Published var wheelShowIcons = false
+    @Published var wheelShowLabels = false
+    @Published var wheelAutoHideOnExit = false
+    @Published var wheelDonutDividers = false
+    @Published var wheelLiquidDividers = false
+    @Published var wheelSubSeam: Double = 0
+    @Published var wheelSubThickness: Double = 0
+    @Published var wheelSubItemWidth: Double = 0
+    @Published var capsuleIconSize: Double = 0
+    @Published var capsuleLabelSize: Double = 0
+    @Published var capsuleBorder = false
+    @Published private(set) var isTrusted = false
     /// False while paused. See `PopBarPreferences.popupEnabled`.
-    @Published private(set) var popupEnabled: Bool
-    @Published private(set) var simulateCopy: Bool
-    @Published private(set) var ignoreAddressBars: Bool
-    @Published private(set) var excludedApps: [String]
-    @Published private(set) var terminalApps: [String]
-    @Published private(set) var copyFirstApps: [String]
+    @Published private(set) var popupEnabled = true
+    @Published private(set) var simulateCopy = false
+    @Published private(set) var ignoreAddressBars = false
+    @Published private(set) var excludedApps: [String] = []
+    @Published private(set) var terminalApps: [String] = []
+    @Published private(set) var copyFirstApps: [String] = []
 
     // Popup hotkey (issue #4)
-    @Published private(set) var popupHotKeyEnabled: Bool
+    @Published private(set) var popupHotKeyEnabled = false
     /// Nil until one is recorded — there is no default shortcut.
     @Published private(set) var popupHotKey: HotKeyTrigger?
     /// Whether the popup hotkey is actually registered right now (false while
     /// off, while none is recorded, or when the combo is taken).
-    @Published private(set) var popupHotKeyRegistered: Bool
+    @Published private(set) var popupHotKeyRegistered = false
 
     // Screenshot OCR
-    @Published var screenOCREnabled: Bool
-    @Published var screenOCRAutoCopy: Bool
-    @Published var screenOCRHotKey: HotKeyTrigger
-    @Published private(set) var isScreenRecordingAuthorized: Bool
+    @Published var screenOCREnabled = false
+    @Published var screenOCRAutoCopy = false
+    @Published var screenOCRHotKey: HotKeyTrigger = .combo(.defaultScreenOCR)
+    @Published private(set) var isScreenRecordingAuthorized = false
     /// Whether the OCR hotkey is actually registered right now — can be false even when
     /// `screenOCREnabled` is true (e.g. the stored combo was taken at launch).
-    @Published private(set) var screenOCRRegistered: Bool
+    @Published private(set) var screenOCRRegistered = false
 
     private let controller: PopBarController
 
     init(controller: PopBarController) {
         self.controller = controller
-        self.autoExpandHeight = PopBarPreferences.autoExpandHeight
-        self.resultFontSize = PopBarPreferences.resultFontSize
-        self.readingHighlight = PopBarPreferences.readingHighlight
-        self.style = PopBarPreferences.style
-        let ring = PopBarPreferences.ring(PopBarPreferences.style)
-        self.wheelOuterRadius = ring.outerRadius
-        self.wheelInnerRadius = ring.innerRadius
-        self.wheelShowIcons = ring.showIcons
-        self.wheelShowLabels = ring.showLabels
-        self.wheelAutoHideOnExit = ring.autoHideOnExit
-        self.wheelDonutDividers = PopBarPreferences.wheelDonutDividers
-        self.wheelLiquidDividers = PopBarPreferences.wheelLiquidDividers
-        self.wheelSubSeam = ring.subSeam
-        self.wheelSubThickness = ring.subThickness
-        self.wheelSubItemWidth = ring.subItemWidth
-        self.capsuleIconSize = PopBarPreferences.capsuleIconSize
-        self.capsuleLabelSize = PopBarPreferences.capsuleLabelSize
-        self.capsuleBorder = PopBarPreferences.capsuleBorder
-        self.isTrusted = AccessibilityAuthorizer.isTrusted
-        self.popupEnabled = PopBarPreferences.popupEnabled
-        self.simulateCopy = PopBarPreferences.simulateCopy
-        self.ignoreAddressBars = PopBarPreferences.ignoreAddressBars
-        self.excludedApps = PopBarPreferences.excludedApps
-        self.terminalApps = PopBarPreferences.terminalApps
-        self.copyFirstApps = PopBarPreferences.copyFirstApps
-        self.popupHotKeyEnabled = PopBarPreferences.popupHotKeyEnabled
-        self.popupHotKey = PopBarPreferences.popupHotKey
-        self.popupHotKeyRegistered = controller.popupHotKeyIsRegistered
-        self.screenOCREnabled = PopBarPreferences.screenOCREnabled
-        self.screenOCRAutoCopy = PopBarPreferences.screenOCRAutoCopy
-        self.screenOCRHotKey = PopBarPreferences.screenOCRHotKey
-        self.isScreenRecordingAuthorized = ScreenRecordingAuthorizer.isAuthorized
-        self.screenOCRRegistered = controller.screenOCRIsRegistered
+        loadValues()
+        // Nothing to start or stop yet: `AppState.activate` starts the monitor
+        // and registers the hotkeys right after this, from the same settings.
+        popupEnabled = PopBarPreferences.popupEnabled
+        isTrusted = AccessibilityAuthorizer.isTrusted
+        isScreenRecordingAuthorized = ScreenRecordingAuthorizer.isAuthorized
+        popupHotKeyRegistered = controller.popupHotKeyIsRegistered
+        screenOCRRegistered = controller.screenOCRIsRegistered
         // Deferred a turn: pausing closes every popup window, and the request
         // arrives from inside one of them while it is still handling the tap.
         // Already paused is possible — the OCR popup and the sample popup
@@ -96,6 +75,79 @@ final class PopBarStore: ObservableObject {
                 if self.popupEnabled { self.setPopupEnabled(false) } else { self.controller.stop() }
             }
         }
+    }
+
+    // MARK: - In line with the config
+
+    /// Read every setting this model mirrors out of the config. The ONE list of
+    /// them: the initializer and `syncFromConfig()` both call it. `popupEnabled`
+    /// is not here — changing it starts or stops the monitor (`syncPause`).
+    private func loadValues() {
+        func set<T: Equatable>(_ keyPath: ReferenceWritableKeyPath<PopBarStore, T>, _ value: T) {
+            // Only what differs, so a reload that changed nothing here does not
+            // make the settings window redraw.
+            if self[keyPath: keyPath] != value { self[keyPath: keyPath] = value }
+        }
+        set(\.autoExpandHeight, PopBarPreferences.autoExpandHeight)
+        set(\.resultFontSize, PopBarPreferences.resultFontSize)
+        set(\.readingHighlight, PopBarPreferences.readingHighlight)
+        set(\.style, PopBarPreferences.style)
+        // Each ring style has its own knobs: these are the SELECTED style's.
+        let ring = PopBarPreferences.ring(PopBarPreferences.style)
+        set(\.wheelOuterRadius, ring.outerRadius)
+        set(\.wheelInnerRadius, ring.innerRadius)
+        set(\.wheelShowIcons, ring.showIcons)
+        set(\.wheelShowLabels, ring.showLabels)
+        set(\.wheelAutoHideOnExit, ring.autoHideOnExit)
+        set(\.wheelSubSeam, ring.subSeam)
+        set(\.wheelSubThickness, ring.subThickness)
+        set(\.wheelSubItemWidth, ring.subItemWidth)
+        set(\.wheelDonutDividers, PopBarPreferences.wheelDonutDividers)
+        set(\.wheelLiquidDividers, PopBarPreferences.wheelLiquidDividers)
+        set(\.capsuleIconSize, PopBarPreferences.capsuleIconSize)
+        set(\.capsuleLabelSize, PopBarPreferences.capsuleLabelSize)
+        set(\.capsuleBorder, PopBarPreferences.capsuleBorder)
+        set(\.simulateCopy, PopBarPreferences.simulateCopy)
+        set(\.ignoreAddressBars, PopBarPreferences.ignoreAddressBars)
+        set(\.excludedApps, PopBarPreferences.excludedApps)
+        set(\.terminalApps, PopBarPreferences.terminalApps)
+        set(\.copyFirstApps, PopBarPreferences.copyFirstApps)
+        set(\.popupHotKeyEnabled, PopBarPreferences.popupHotKeyEnabled)
+        set(\.popupHotKey, PopBarPreferences.popupHotKey)
+        set(\.screenOCREnabled, PopBarPreferences.screenOCREnabled)
+        set(\.screenOCRAutoCopy, PopBarPreferences.screenOCRAutoCopy)
+        set(\.screenOCRHotKey, PopBarPreferences.screenOCRHotKey)
+    }
+
+    /// Bring this model, the popups on screen and what is registered with the
+    /// system in line with the config, after the whole config was replaced
+    /// (`cli apply`, `cli reload`). Nothing restarts.
+    ///
+    /// The steps that register or start something are the same ones the
+    /// settings window and the launch use: `syncPause`, and the controller's
+    /// `reconcilePopupHotKey` / `reconcileScreenOCR`.
+    func syncFromConfig() {
+        loadValues()
+        // A popup that is already open follows; none is opened.
+        controller.setAutoExpandHeight(autoExpandHeight)
+        controller.setResultFontSize(resultFontSize)
+        controller.updateShowingWheel()
+        controller.updateShowingCapsule()
+        syncPause()
+        controller.reconcilePopupHotKey()
+        popupHotKeyRegistered = controller.popupHotKeyIsRegistered
+        controller.reconcileScreenOCR()
+        screenOCRRegistered = controller.screenOCRIsRegistered
+    }
+
+    /// Pause or resume to match the config. Pausing closes anything showing and
+    /// stops the popup opening on a selection (the popup hotkey, if on, still
+    /// works); resuming starts again if permitted.
+    private func syncPause() {
+        let on = PopBarPreferences.popupEnabled
+        guard on != popupEnabled else { return }
+        popupEnabled = on
+        if on { controller.start() } else { controller.stop() }
     }
 
     /// Toggle whether the result panel auto-grows its height to fit content.
@@ -276,10 +328,8 @@ final class PopBarStore: ObservableObject {
     /// showing and stops the popup opening on a selection (the popup hotkey, if
     /// on, still works); resuming starts again if permitted.
     func setPopupEnabled(_ on: Bool) {
-        guard on != popupEnabled else { return }
-        popupEnabled = on
         PopBarPreferences.popupEnabled = on
-        if on { controller.start() } else { controller.stop() }
+        syncPause()
     }
 
     // MARK: - Popup hotkey (issue #4)
@@ -291,7 +341,7 @@ final class PopBarStore: ObservableObject {
         let wasUsable = popupHotKeyRegistered
         popupHotKeyEnabled = on
         PopBarPreferences.popupHotKeyEnabled = on
-        let ok = controller.setPopupHotKeyEnabled(on)
+        let ok = controller.reconcilePopupHotKey()
         popupHotKeyRegistered = controller.popupHotKeyIsRegistered
         pauseIfHotKeyJustBecameUsable(wasUsable: wasUsable)
         // No combo recorded yet is not a failure — the page asks for one.
@@ -382,13 +432,7 @@ final class PopBarStore: ObservableObject {
     func setScreenOCREnabled(_ on: Bool) -> Bool {
         screenOCREnabled = on
         PopBarPreferences.screenOCREnabled = on
-        let ok: Bool
-        if on {
-            ok = controller.startScreenOCR()
-        } else {
-            controller.stopScreenOCR()
-            ok = true
-        }
+        let ok = controller.reconcileScreenOCR()
         screenOCRRegistered = controller.screenOCRIsRegistered
         return ok
     }

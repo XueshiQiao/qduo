@@ -53,8 +53,17 @@ enum Preferences {
             // and the file should show that it was made.
             config.setNull(P.language)
         }
-        LocalizationOverride.apply(code: code)
         Analytics.trackPreferenceChanged(key: "language", value: code ?? "system")
+        syncLanguageFromConfig(alwaysAnnounce: true)
+    }
+
+    /// Bring the interface language in line with the config, and tell the live
+    /// surfaces to rebuild when it changed. The language picker and a config
+    /// replaced while running (`AppState.syncFromConfig`) both come here.
+    static func syncLanguageFromConfig(alwaysAnnounce: Bool = false) {
+        let before = LocalizationOverride.activeCode
+        LocalizationOverride.apply(code: languageOverride)
+        guard alwaysAnnounce || LocalizationOverride.activeCode != before else { return }
         NotificationCenter.default.post(name: .appLanguageChanged, object: nil)
     }
 

@@ -141,7 +141,7 @@ Everything is in `~/.config/qduo/config.json`, with a JSON Schema beside it so e
 
 ### Let an AI agent set it up
 
-Open the AI Setup page in Settings, copy the prompt, send it to Claude Code, Codex, Cursor or another AI agent on this Mac and say what you want in plain words — "add an action that translates into Japanese", "put my searches in a group". The prompt tells the agent where the guide that comes with QDuo (an Agent Skill) is, so there is nothing to install first; to let your agents know QDuo without the prompt, install the guide from the same page. The agent uses QDuo's built-in command line to check the new settings before writing them; the old settings are backed up, QDuo restarts by itself to read the new ones, and one command undoes a change. Your API keys stay in the Keychain, out of the agent's reach.
+Open the AI Setup page in Settings, copy the prompt, send it to Claude Code, Codex, Cursor or another AI agent on this Mac and say what you want in plain words — "add an action that translates into Japanese", "put my searches in a group". The prompt tells the agent where the guide that comes with QDuo (an Agent Skill) is, so there is nothing to install first; to let your agents know QDuo without the prompt, install the guide from the same page. The agent uses QDuo's built-in command line to check the new settings and hand them to QDuo; QDuo shows a window listing what changes, and when you click Replace it backs up the old settings and puts the new ones in place, in effect at once and without a restart. One command undoes a change. Your API keys stay in the Keychain, out of the agent's reach.
 
 The command line is inside the app: `/Applications/QDuo.app/Contents/MacOS/QDuo cli help`.
 

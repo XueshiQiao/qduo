@@ -33,23 +33,32 @@ final class LLMSettingsStore: ObservableObject {
 
     private var config: ConfigStore { .shared }
 
-    @Published private(set) var provider: String
-    @Published private(set) var model: String
-    @Published private(set) var apiURL: String
-    @Published private(set) var reasoningEffort: String
+    @Published private(set) var provider = ""
+    @Published private(set) var model = ""
+    @Published private(set) var apiURL = ""
+    @Published private(set) var reasoningEffort = ""
+
     /// The custom provider's own address and standard.
-    @Published private(set) var customURL: String
-    @Published private(set) var customFormat: APIFormat
+    @Published private(set) var customURL = ""
+    @Published private(set) var customFormat: APIFormat = .openAI
     /// The custom provider's model: it has no default to fall back on, so the
     /// one chosen is kept for when it is picked again.
-    @Published private(set) var customModel: String
+    @Published private(set) var customModel = ""
+
     /// Providers that currently have a key stored (drives the settings UI).
     @Published private(set) var keyedProviders: Set<String> = []
+
     /// Sends a provider's id when its key is saved or cleared, so a model list
     /// fetched with the old key is fetched again.
     let keyChanged = PassthroughSubject<String, Never>()
 
     init() {
+        syncFromConfig()
+    }
+
+    /// Bring every value in line with the config. Launch and a config replaced
+    /// while running both come through here, so the two cannot differ.
+    func syncFromConfig() {
         let config = ConfigStore.shared
         let provider = config.string(P.provider, default: "deepseek")
         let defaults = LLMConfig.providerDefaults(provider)
@@ -59,17 +68,22 @@ final class LLMSettingsStore: ObservableObject {
         // A file that names custom as the provider but has no custom block
         // (written by hand): the top-level address and model are its own.
         let handWrittenCustom = provider == LLMConfig.custom && config.value(P.customURL) == nil
-        self.provider = provider
-        self.model = model
-        self.apiURL = apiURL
-        self.customURL = handWrittenCustom
+        let customURL = handWrittenCustom
             ? apiURL : config.string(P.customURL, default: LLMConfig.providerDefaults(LLMConfig.custom).apiURL)
-        self.customFormat = customFormat
-        self.customModel = handWrittenCustom ? model : config.string(P.customModel, default: "")
+        let customModel = handWrittenCustom ? model : config.string(P.customModel, default: "")
         // Clamped because the file is hand-editable: a thinking level a provider
         // does not support would otherwise be sent straight to its API.
-        self.reasoningEffort = LLMConfig.clampThinking(config.string(P.thinking, default: "none"), for: provider,
-                                                       format: provider == LLMConfig.custom ? customFormat : nil)
+        let effort = LLMConfig.clampThinking(config.string(P.thinking, default: "none"), for: provider,
+                                             format: provider == LLMConfig.custom ? customFormat : nil)
+        // Only what differs is assigned, so a reload that changed nothing here
+        // does not make every view that watches the models redraw.
+        if self.provider != provider { self.provider = provider }
+        if self.model != model { self.model = model }
+        if self.apiURL != apiURL { self.apiURL = apiURL }
+        if self.customURL != customURL { self.customURL = customURL }
+        if self.customFormat != customFormat { self.customFormat = customFormat }
+        if self.customModel != customModel { self.customModel = customModel }
+        if self.reasoningEffort != effort { self.reasoningEffort = effort }
         refreshKeyedProviders()
     }
 
@@ -188,7 +202,8 @@ final class LLMSettingsStore: ObservableObject {
     // MARK: - Internals
 
     private func refreshKeyedProviders() {
-        keyedProviders = keys.keyedProviders()
+        let keyed = keys.keyedProviders()
+        if keyed != keyedProviders { keyedProviders = keyed }
     }
 
     private func persist() {

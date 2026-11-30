@@ -41,7 +41,7 @@ enum AgentPrompt {
             请按这个顺序做：
             1. 先完整读一遍 "\(paths.skillFile)"，需要时再读同一目录下 references/ 里的文档。
             2. 运行 \(cli) info 查看当前状态，再读配置文件和它旁边的 config.schema.json。
-            3. 把改好的完整配置写到一个临时文件，先用 \(cli) validate <临时文件> 检查，没有错误后再用 \(cli) apply <临时文件> 写入。apply 会先备份旧配置，再重启正在运行的 \(Brand.name) 让新配置生效；改错了用 \(cli) rollback 退回上一版。如果你的命令在沙箱里运行：读文件、info、validate 在沙箱里就能做；apply、rollback、restart 要写配置文件并重启 App，必须在沙箱外运行，请为这几条命令申请在沙箱外运行。
+            3. 把改好的完整配置写到一个临时文件，先用 \(cli) validate <临时文件> 检查，没有错误后再用 \(cli) apply <临时文件> 交给 \(Brand.name)。apply 自己不改配置：正在运行的 \(Brand.name) 会弹出一个窗口列出改了哪些地方，我点「替换」之后它才备份旧配置、换上新配置，立刻生效，不用重启。apply 会等我点完才结束（默认最多等 100 秒），所以运行它之前先告诉我去看 \(Brand.name) 弹出的窗口，并且给这条命令至少 120 秒的时限。改错了用 \(cli) rollback 退回上一版，它同样会让我确认。如果你的命令在沙箱里运行：读文件、info、validate、apply、rollback 都直接运行；只有当 apply 或 rollback 提示沙箱不允许时，才为那一条命令申请在沙箱外运行。
             4. 不要向我要 API Key，也不要读写钥匙串；需要 Key 时请提醒我到 \(Brand.name) 设置里的「AI 模型」页面自己填写。
             5. 只改我要求的部分，其他动作和设置保持原样。改完告诉我改了什么、备份在哪里、怎么撤销。
             6. 如果下面「我的需求」写了内容，就照着做；如果是空的，先读一遍我现在的配置，简单介绍一下我有哪些动作，再问我想改什么。
@@ -60,7 +60,7 @@ enum AgentPrompt {
             Work in this order:
             1. Read "\(paths.skillFile)" in full first, and the files in its references/ folder when you need them.
             2. Run \(cli) info to see the current state, then read the config file and the config.schema.json beside it.
-            3. Write the complete edited config to a temporary file, check it with \(cli) validate <temp file>, and once it has no errors put it in place with \(cli) apply <temp file>. apply backs up the old config and restarts the running \(Brand.name) so the new one takes effect; \(cli) rollback undoes it. If your commands run in a sandbox: reading files, info and validate work inside it; apply, rollback and restart write the config and restart the app, so request to run those outside the sandbox.
+            3. Write the complete edited config to a temporary file, check it with \(cli) validate <temp file>, and once it has no errors hand it to \(Brand.name) with \(cli) apply <temp file>. apply changes nothing by itself: the running \(Brand.name) shows a window listing what would change, and only when I click Replace does it back up the old config and put the new one in place, in effect at once, without restarting. apply waits for my answer (up to 100 seconds by default), so tell me to look at \(Brand.name)'s window before you run it, and give the command a time limit of at least 120 seconds. \(cli) rollback undoes a change and asks me the same way. If your commands run in a sandbox: run reading files, info, validate, apply and rollback as they are; only when apply or rollback says the sandbox does not allow it, request to run that one command outside the sandbox.
             4. Never ask me for an API key and never touch the Keychain; if a key is needed, tell me to enter it myself on the AI Models page of \(Brand.name)'s settings.
             5. Change only what I ask for and keep every other action and setting as it is. Afterwards tell me what changed, where the backup is and how to undo it.
             6. If "My request" below is filled in, do it; if it is empty, read my current config, briefly describe the actions I have, and ask what I want to change.

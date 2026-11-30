@@ -18,6 +18,9 @@ final class ScreenOCRController {
     private let windows: PopBarWindowManager
     private let actionStore: ActionStore
     private var hotKey: HotKeyRegistration?
+    /// What `hotKey` is registered for, so a changed config is told from an
+    /// unchanged one (`reconcile`).
+    private var registeredTrigger: HotKeyTrigger?
     /// Guards against putting up a second overlay while one is already on screen.
     private var capturing = false
     /// Held for the duration of one capture so the overlay controller (which owns the
@@ -46,28 +49,30 @@ final class ScreenOCRController {
 
     // MARK: - Lifecycle (call on main)
 
-    /// Register the hotkey only if the user opted in (used at app launch).
-    func startIfEnabled() {
-        guard PopBarPreferences.screenOCREnabled else {
-            Self.log.info("OCR disabled — not registering hotkey")
-            return
-        }
-        _ = start()
-    }
-
-    /// Register the global hotkey from prefs. Returns false if registration failed
-    /// (a combo is already taken system-wide, or that double-tap modifier is
-    /// already in use here) so the caller can surface it.
+    /// Make the registered hotkey match the config: off, or the recorded one.
+    /// The ONE place the hotkey is registered or dropped — launch, the settings
+    /// switch, recording a new hotkey and a replaced config all come here.
+    ///
+    /// Returns false when the feature is on and the hotkey could not be
+    /// registered (a combo is already taken system-wide, or that double-tap
+    /// modifier is already in use here), so the caller can surface it.
     @discardableResult
-    func start() -> Bool {
-        if hotKey != nil { return true }
-        let trigger = PopBarPreferences.screenOCRHotKey
-        hotKey = HotKeyRegistrar.register(trigger) { [weak self] in self?.triggerCapture() }
+    func reconcile() -> Bool {
+        guard PopBarPreferences.screenOCREnabled else {
+            if hotKey != nil { stop() }
+            return true
+        }
+        let wanted = PopBarPreferences.screenOCRHotKey
+        if hotKey != nil, registeredTrigger == wanted { return true }
+        hotKey?.invalidate()
+        hotKey = HotKeyRegistrar.register(wanted) { [weak self] in self?.triggerCapture() }
         guard hotKey != nil else {
-            Self.log.warn("failed to register OCR hotkey \(trigger.display) — likely taken")
+            registeredTrigger = nil
+            Self.log.warn("failed to register OCR hotkey \(wanted.display) — likely taken")
             return false
         }
-        Self.log.info("OCR hotkey registered: \(trigger.display)")
+        registeredTrigger = wanted
+        Self.log.info("OCR hotkey registered: \(wanted.display)")
         TextRecognizer.warmUp()
         return true
     }
@@ -81,34 +86,27 @@ final class ScreenOCRController {
         progressHint = nil
         hotKey?.invalidate()
         hotKey = nil
+        registeredTrigger = nil
         Self.log.info("OCR hotkey unregistered")
         #if DEBUG
         OCRCacheMonitor.shared.stop()
         #endif
     }
 
-    /// Persist + (re)register a new hotkey. On a registration failure the PREVIOUS
-    /// hotkey is kept registered (never leaves the user with no working hotkey) and
-    /// the new one is NOT persisted. Returns false in that case.
+    /// Record a new hotkey. When it cannot be registered the PREVIOUS one is
+    /// put back, in the config and with the system (never leaves the user with
+    /// no working hotkey). Returns false in that case.
     @discardableResult
     func setHotKey(_ trigger: HotKeyTrigger) -> Bool {
-        guard PopBarPreferences.screenOCREnabled else {
-            // Nothing registered yet — just store it; `start()` will use it when enabled.
-            PopBarPreferences.screenOCRHotKey = trigger
-            return true
-        }
-        hotKey?.invalidate()
-        hotKey = HotKeyRegistrar.register(trigger) { [weak self] in self?.triggerCapture() }
-        if hotKey == nil {
-            Self.log.warn("failed to register new OCR hotkey \(trigger.display) — reverting to previous")
-            let previous = PopBarPreferences.screenOCRHotKey
-            hotKey = HotKeyRegistrar.register(previous) { [weak self] in self?.triggerCapture() }
-            return false
-        }
+        let previous = PopBarPreferences.screenOCRHotKey
         PopBarPreferences.screenOCRHotKey = trigger
-        Self.log.info("OCR hotkey re-registered: \(trigger.display)")
-        TextRecognizer.warmUp()
-        return true
+        // Off: nothing is registered — `reconcile()` uses it when switched on.
+        guard PopBarPreferences.screenOCREnabled else { return true }
+        if reconcile() { return true }
+        Self.log.warn("failed to register new OCR hotkey \(trigger.display) — reverting to previous")
+        PopBarPreferences.screenOCRHotKey = previous
+        reconcile()
+        return false
     }
 
     // MARK: - Capture → OCR → capsule

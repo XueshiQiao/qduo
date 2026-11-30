@@ -120,8 +120,10 @@ struct MainView: View {
         }
         .frame(minWidth: 760, minHeight: 540)
         // Re-key the whole tree on an in-app language change so every label
-        // re-reads. `selection` lives on the store, so it survives the rebuild.
-        .id(appState.languageRevision)
+        // re-reads, and when the config was replaced while running so every
+        // page re-reads its settings. `selection` lives on the store, so it
+        // survives the rebuild.
+        .id("\(appState.languageRevision)-\(appState.configRevision)")
     }
 
     @ViewBuilder

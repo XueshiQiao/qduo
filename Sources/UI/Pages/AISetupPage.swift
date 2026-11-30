@@ -11,7 +11,7 @@ import AppKit
 ///         icon · title · AI-NATIVE badge · one line on what it does
 ///         1  copy the setup prompt                         [Copy Setup Prompt]
 ///         2  paste it into an AI agent and say what you want   (agent names)
-///         3  it is checked, backed up and applied by a restart
+///         3  it is checked, confirmed by the user, backed up and in effect at once
 ///         ───────────────────────────────────────────────────────────
 ///         optional: install the skill for local agents   Install · Reveal in Finder
 ///     reference examples, two per row; clicking one copies its whole prompt

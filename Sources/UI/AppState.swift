@@ -45,6 +45,11 @@ final class AppState: ObservableObject {
 
     private var languageObserver: NSObjectProtocol?
 
+    /// Bumped when the whole config was replaced while running, so the settings
+    /// window is rebuilt: several pages copy a setting into their own state
+    /// when they appear, and would go on showing the old value.
+    @Published private(set) var configRevision = 0
+
     /// Opens the onboarding guide. Set by `MenuBarController`, which owns the
     /// windows; Settings → General calls it.
     var showOnboarding: () -> Void = {}
@@ -86,6 +91,27 @@ final class AppState: ObservableObject {
 
     deinit {
         if let languageObserver { NotificationCenter.default.removeObserver(languageObserver) }
+    }
+
+    // MARK: - A config replaced while running
+
+    /// The whole config was replaced while the app runs (`cli apply`,
+    /// `cli rollback`, `cli reload`): bring everything that keeps settings in
+    /// line with it. Nothing restarts.
+    ///
+    /// Each line is that model's ONE way of reading its settings — the same
+    /// function its initializer runs at launch — so a reload leaves the app
+    /// where a restart with the same config would. See
+    /// `docs/agent-config-flow.html`.
+    func syncFromConfig() {
+        PopBarPreferences.migrateRingSections()
+        Preferences.syncLanguageFromConfig()
+        actions.syncFromConfig()
+        llm.settings.syncFromConfig()
+        SpeechSettingsStore.shared.syncFromConfig()
+        store.syncFromConfig()
+        HistoryStore.shared.applyRetention()
+        configRevision &+= 1
     }
 
     // MARK: - Lifecycle

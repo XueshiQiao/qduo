@@ -185,6 +185,8 @@ targets:
       - path: Sources/Core/AgentSetup/SkillInstaller.swift
       - path: Sources/Core/AgentSetup/AgentPrompt.swift
       - path: Sources/Core/AgentSetup/AgentCLI.swift
+      - path: Sources/Core/AgentSetup/ConfigChangeSummary.swift
+      - path: Sources/Core/AgentSetup/ConfigChangeNames.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.xueshi.qduo.tests

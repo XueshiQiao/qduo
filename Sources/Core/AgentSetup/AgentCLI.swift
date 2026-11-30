@@ -25,13 +25,18 @@ struct AgentCLIEnvironment {
     var cliPath: String = Bundle.main.executableURL?.path ?? CommandLine.arguments.first ?? ""
     var skillDirectory: URL = BundledSkill.directory()
     var home: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
-    /// How long `apply` waits for a running app to come back after a restart.
-    var restartWait: TimeInterval = 15
-    var pause: (TimeInterval) -> Void = { Thread.sleep(forTimeInterval: $0) }
+    /// How long `apply` waits for the user to answer the running app's window.
+    var confirmWait: TimeInterval = AgentIPC.defaultWait
     var now: () -> Date = Date.init
-    /// Running inside an agent's sandbox (`AgentSandbox`): the running app
-    /// cannot be seen or told anything, and the config cannot be written.
+    /// This process, which the running app watches while its window is open.
+    var pid: Int32 = getpid()
+    /// Running inside an agent's sandbox (`AgentSandbox.isActive`): what the
+    /// command line asks about this Mac (installed apps, saved keys) is not
+    /// answered truthfully there, so it does not ask.
     var sandboxed: Bool = false
+    /// Whether the running app can be talked to. False where a sandbox forbids
+    /// the notification service (`AgentSandbox.canReachNotificationService`).
+    var canReachApp: Bool = true
 }
 
 /// `<App> cli <command>`: the command line an AI agent (or a person) uses to
@@ -82,16 +87,12 @@ enum AgentCLI {
             return 0
         }
 
-        if env.sandboxed, sandboxRefused.contains(command) {
-            return io.failure(sandboxRefusal(command, env))
-        }
-
         switch command {
         case "info":          return info(&args, env, io)
         case "schema":        return schema(&args, env, io)
         case "validate":      return validate(&args, env, io)
         case "apply":         return apply(&args, env, io)
-        case "restart":       return restart(&args, env, io)
+        case "reload", "restart": return reload(&args, env, io, command: command)
         case "backups":       return backups(&args, env, io)
         case "rollback":      return rollback(&args, env, io)
         case "providers":     return providers(&args, env, io)
@@ -103,16 +104,12 @@ enum AgentCLI {
         }
     }
 
-    /// The commands that write files or talk to the running app.
-    static let sandboxRefused: Set<String> = ["apply", "restart", "rollback", "install-skill"]
-
-    /// Agents act on this text, so it says what to do: run the same command
-    /// again, outside the sandbox. Codex calls that "escalated permissions".
-    static func sandboxRefusal(_ command: String, _ env: AgentCLIEnvironment) -> String {
-        let what = command == "install-skill"
-            ? "it writes into the agents' skills folders under \(env.home.path)"
-            : "it writes \(env.location.configURL.path) and restarts the running \(Brand.name)"
-        return "`cli \(command)` has to run outside the sandbox: \(what), which the sandbox this command runs in does not allow. "
+    /// What a command that needs the running app says where a sandbox forbids
+    /// talking to it. Agents act on this text, so it says what to do: run the
+    /// same command again, outside the sandbox. Codex calls that "escalated
+    /// permissions".
+    static func cannotReachApp(_ command: String) -> String {
+        "`cli \(command)` hands its work to the running \(Brand.name) over macOS distributed notifications, and the sandbox this command runs in does not allow reaching that service (\(AgentSandbox.notificationService)). "
             + "Nothing was changed. Run the same command again with the sandbox turned off for it "
             + "(in Codex: request escalated permissions; in other agents: ask the user to approve running it outside the sandbox)."
     }
@@ -126,11 +123,15 @@ enum AgentCLI {
           info                       Paths, versions, the running app, a check of the current config
           schema                     Print the JSON Schema of the config file
           validate [<file>]          Check a config file (default: the current one) [--strict]
-          apply <file>               Check <file>, back up the current config, put <file> in place
-                                     and restart the running app so it takes effect [--strict]
-          restart                    Restart the running app to read a config edited in place [--force]
+          apply <file>               Check <file> and hand it to the running app, which shows the user
+                                     what changes and, when the user agrees, backs up the current
+                                     config and puts <file> in place. The app does not restart.
+                                     Waits for the user's answer [--strict] [--wait <seconds>]
+          reload                     Have the running app read a config edited in place. No restart.
+                                     (`restart` is the old name and does the same.) [--force]
           backups                    List the versions apply and rollback kept, newest first
-          rollback [<backup>]        Put a backup back (default: the newest), then restart [--force]
+          rollback [<backup>]        Put a backup back (default: the newest), the way apply does
+                                     [--force] [--wait <seconds>]
           providers                  Model providers: ids, default models, thinking values, key saved?
           languages                  Target languages of the Bilibili translation engine
           install-skill [--agent <name>]...
@@ -144,8 +145,11 @@ enum AgentCLI {
 
         Exit status: 0 done, 1 refused or failed, 2 the command was wrong.
 
-        Inside an AI agent's sandbox, info, validate and the other read-only commands work;
-        apply, restart, rollback and install-skill refuse and ask to be run outside it.
+        apply and rollback wait until the user answers the window the app shows, \(Int(AgentIPC.defaultWait)) s
+        unless --wait says otherwise; give the command a longer time limit than that.
+        Inside an AI agent's sandbox, apply, rollback and reload work when the sandbox lets this
+        process reach the notification service the running app listens on; when it does not,
+        they change nothing and say to run them outside the sandbox.
 
         """
     }
@@ -171,8 +175,11 @@ enum AgentCLI {
             let linkedAgents: [String]
         }
         let app: App
-        /// The command ran in a sandbox, so `running` is unknown, not empty.
+        /// The command ran in a sandbox.
         let sandboxed: Bool
+        /// False where the sandbox forbids talking to the running app; then
+        /// `running` is unknown, not empty.
+        let canReachApp: Bool
         let config: Config
         let model: Model?
         let skill: Skill
@@ -198,6 +205,7 @@ enum AgentCLI {
         let output = InfoOutput(
             app: .init(name: Brand.name, version: Brand.version, build: Brand.build, bundleID: Brand.bundleID, cliPath: env.cliPath),
             sandboxed: env.sandboxed,
+            canReachApp: env.canReachApp,
             config: .init(path: location.configURL.path, resolvedPath: location.resolvedURL.path,
                           schemaPath: location.schemaURL.path, backupDirectory: location.backupDirectory.path,
                           exists: data != nil, actions: actions.count, actionsIncludingGroups: total,
@@ -211,7 +219,7 @@ enum AgentCLI {
                          installed: FileManager.default.fileExists(atPath: installed.appendingPathComponent("SKILL.md").path),
                          current: SkillInstaller.installedCopyIsCurrent(source: env.skillDirectory, home: env.home),
                          linkedAgents: SkillInstaller.linkedAgents(home: env.home, name: skillName).map(\.rawValue)),
-            running: env.sandboxed ? [] : env.ipc.ping(configPath: AgentIPC.canonicalPath(location.resolvedURL)))
+            running: env.canReachApp ? env.ipc.ping(configPath: AgentIPC.canonicalPath(location.resolvedURL)) : [])
 
         if io.json { return io.emit(output) }
         var lines = ["\(output.app.name) \(output.app.version) (build \(output.app.build)) — \(output.app.bundleID)",
@@ -237,17 +245,24 @@ enum AgentCLI {
         let installedText = output.skill.installed ? (output.skill.current ? "installed, current" : "installed, OUTDATED — run `cli install-skill`") : "not installed"
         let agents = SkillInstaller.linkedAgents(home: env.home, name: skillName).map(\.displayName)
         lines.append("               \(installedText)" + (agents.isEmpty ? "" : "; linked into \(agents.joined(separator: ", "))"))
-        let silent = env.sandboxed ? [] : env.ipc.runningProcesses().filter { p in !output.running.contains { $0.pid == p.pid } }
-        if env.sandboxed {
-            lines.append("Running:       unknown — this command runs inside a sandbox, which hides the running app and the Keychain;")
-            lines.append("               apply, rollback, restart and install-skill have to run outside it")
+        let silent = env.canReachApp ? env.ipc.runningProcesses().filter { p in !output.running.contains { $0.pid == p.pid } } : []
+        let outdated = output.running.filter { !$0.takesChanges }
+        if !env.canReachApp {
+            lines.append("Running:       unknown — the sandbox this command runs in does not allow talking to the running app;")
+            lines.append("               apply, rollback and reload have to run outside it")
         } else if !silent.isEmpty {
             lines.append("Running:       " + silent.map { "\($0.bundleID) (pid \($0.pid))" }.joined(separator: ", ")
                          + " — NOT answering (an older version?); apply refuses until it is quit")
+        } else if !outdated.isEmpty {
+            lines.append("Running:       " + outdated.map { "\($0.name) \($0.version) (pid \($0.pid))" }.joined(separator: ", ")
+                         + " — an older version that cannot take a config from this command line; apply refuses until it is updated or quit")
         } else if output.running.isEmpty {
             lines.append("Running:       no — a new config is read the next time the app starts")
         } else {
             lines.append("Running:       " + output.running.map { "\($0.name) \($0.version) (pid \($0.pid))" }.joined(separator: ", "))
+        }
+        if env.sandboxed {
+            lines.append("Sandbox:       this command runs inside one" + (env.canReachApp ? "; talking to the running app is allowed" : ""))
         }
         io.out(lines.joined(separator: "\n") + "\n")
         return 0
@@ -300,7 +315,7 @@ enum AgentCLI {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    // MARK: - apply / rollback / restart
+    // MARK: - apply / rollback / reload
 
     struct ChangeOutput: Codable {
         let ok: Bool
@@ -309,8 +324,12 @@ enum AgentCLI {
         let source: String?
         let backup: String?
         let changed: Bool
-        let restarted: [AgentIPC.Instance]
-        let notRestarted: [AgentIPC.Instance]
+        /// The running copies that are using the config now. They did not restart.
+        var reloaded: [AgentIPC.Instance] = []
+        /// Always empty: the app no longer restarts to read a config. Kept so
+        /// a script written against the earlier output still finds the keys.
+        var restarted: [AgentIPC.Instance] = []
+        var notRestarted: [AgentIPC.Instance] = []
         let running: Bool
         let undo: String?
         /// Only what this change brought in; issues the replaced config already
@@ -323,19 +342,21 @@ enum AgentCLI {
 
     private static func apply(_ args: inout Arguments, _ env: AgentCLIEnvironment, _ io: Output) -> Int32 {
         let strict = args.flag("--strict")
+        guard let wait = waitOption(&args, env) else { return io.usageError("--wait takes a number of seconds, 5 or more") }
         guard let file = args.next() else { return io.usageError("apply needs the file to put in place: cli apply <file>") }
         if let extra = args.leftover() { return io.usageError("apply does not take \(extra)") }
         let url = fileURL(file)
         if AgentIPC.canonicalPath(url) == AgentIPC.canonicalPath(env.location.resolvedURL) {
-            return io.failure("\(url.path) IS the config file. Write the edit to a temporary file and apply that, or, having edited the config in place, run `cli restart`.")
+            return io.failure("\(url.path) IS the config file. Write the edit to a temporary file and apply that, or, having edited the config in place, run `cli reload`.")
         }
         guard let data = try? Data(contentsOf: url) else { return io.failure("cannot read \(url.path)") }
-        return replace(with: data, source: url.path, action: "apply", strict: strict, force: false, env, io)
+        return replace(with: data, source: url.path, action: "apply", strict: strict, force: false, wait: wait, env, io)
     }
 
     private static func rollback(_ args: inout Arguments, _ env: AgentCLIEnvironment, _ io: Output) -> Int32 {
         let force = args.flag("--force")
         _ = args.flag("--latest")
+        guard let wait = waitOption(&args, env) else { return io.usageError("--wait takes a number of seconds, 5 or more") }
         let name = args.next()
         if let extra = args.leftover() { return io.usageError("rollback does not take \(extra)") }
         let url: URL
@@ -351,20 +372,32 @@ enum AgentCLI {
             url = URL(fileURLWithPath: newest.path)
         }
         guard let data = try? Data(contentsOf: url) else { return io.failure("cannot read \(url.path)") }
-        return replace(with: data, source: url.path, action: "rollback", strict: false, force: force, env, io)
+        return replace(with: data, source: url.path, action: "rollback", strict: false, force: force, wait: wait, env, io)
     }
 
-    /// The transaction `apply` and `rollback` share.
+    /// `--wait <seconds>`: how long to wait for the user's answer. nil when
+    /// what follows `--wait` is not a usable number.
+    private static func waitOption(_ args: inout Arguments, _ env: AgentCLIEnvironment) -> TimeInterval? {
+        guard let text = args.value("--wait") else { return env.confirmWait }
+        guard let seconds = TimeInterval(text), seconds >= 5 else { return nil }
+        return seconds
+    }
+
+    /// What `apply` and `rollback` share. The command line checks the file and
+    /// hands it over; the running app is the one that changes anything.
     ///
     ///     check the new file → errors (and, with strict, warnings) → refuse, change nothing
     ///     the new file is the current one → nothing to do
-    ///     ask each running app to write any pending change, then stop writing
-    ///     the file changed in that step (the user just changed a setting)
-    ///         → let the app write again, refuse: read the config again and redo the edit
-    ///     back up the current file → write the new one (on failure, let the app write again)
-    ///     ask the app to restart, and wait for it to come back
+    ///     the sandbox forbids talking to the app → change nothing, say to run outside it
+    ///     ask which copies of the app are running
+    ///         one is running but silent, or too old to take a config → refuse
+    ///         none → the command line writes the file itself (nobody else is
+    ///                writing it); the app reads it when it starts
+    ///         else → send the config to one of them and wait: the app shows the
+    ///                user what changes, and on "Replace" backs up, writes and
+    ///                brings itself in line with it, without restarting
     private static func replace(with data: Data, source: String, action: String, strict: Bool, force: Bool,
-                                _ env: AgentCLIEnvironment, _ io: Output) -> Int32 {
+                                wait: TimeInterval, _ env: AgentCLIEnvironment, _ io: Output) -> Int32 {
         let location = env.location
         let report = ConfigValidator.validate(data: data, env: env.validation)
         if !force, !report.passes(strict: strict) {
@@ -387,96 +420,130 @@ enum AgentCLI {
         let alreadyThere = report.warnings.count + report.notes.count - newWarnings.count - newNotes.count
         if sameSettings(before, data) {
             return finish(ChangeOutput(ok: true, action: action, config: location.configURL.path, source: source,
-                                       backup: nil, changed: false, restarted: [], notRestarted: [],
-                                       running: !env.ipc.ping(configPath: configPath).isEmpty, undo: nil,
+                                       backup: nil, changed: false,
+                                       running: env.canReachApp && !env.ipc.ping(configPath: configPath).isEmpty, undo: nil,
                                        warnings: report.warnings, notes: report.notes,
                                        message: "The config is already exactly this; nothing to do."), io)
         }
 
-        let (requestID, instances) = env.ipc.prepare(configPath: configPath, flush: true)
-        if let refusal = silentCopies(answered: instances, env) {
-            if !instances.isEmpty { env.ipc.abort(requestID: requestID, configPath: configPath) }
-            return io.failure(refusal)
-        }
-        // Compared as settings, not bytes: the app's flush rewrites a file it
-        // did not write itself in its own layout (sorted keys), which is not a
-        // change anyone made.
-        if !instances.isEmpty, !sameSettings(ConfigFiles.read(location), before) {
-            env.ipc.abort(requestID: requestID, configPath: configPath)
-            return io.failure("the app had just saved a change made in its settings window, so the config is not what your edit started from. Read the config again, redo the edit on the new version and apply again.")
-        }
+        guard env.canReachApp else { return io.failure(cannotReachApp(action)) }
+        let instances = env.ipc.ping(configPath: configPath)
+        if let refusal = unusableCopies(answered: instances, env) { return io.failure(refusal) }
 
-        let backup: URL?
-        do {
-            backup = try ConfigFiles.backUpCurrent(location, now: env.now())
-            try ConfigFiles.write(data, to: location)
-        } catch {
-            if !instances.isEmpty { env.ipc.abort(requestID: requestID, configPath: configPath) }
-            return io.failure("could not write \(location.resolvedURL.path): \(error.localizedDescription)")
+        func undo(_ backup: String?) -> String? {
+            backup.map { "\"\(env.cliPath)\" cli rollback \(URL(fileURLWithPath: $0).lastPathComponent)" }
         }
-        log.info("\(action): wrote \(location.resolvedURL.path) from \(source)" + (backup.map { ", previous version kept as \($0.lastPathComponent)" } ?? ""))
+        let verb = action == "rollback" ? "Restored" : "Applied"
 
-        var restarted: [AgentIPC.Instance] = []
-        var notRestarted: [AgentIPC.Instance] = []
-        if !instances.isEmpty {
-            env.ipc.commit(requestID: requestID, configPath: configPath)
-            (restarted, notRestarted) = waitForRestart(of: instances, configPath: configPath, env)
-        }
-
-        let undo = backup.map { "\"\(env.cliPath)\" cli rollback \($0.lastPathComponent)" }
-        var message = "\(action == "rollback" ? "Restored" : "Applied") \(source) to \(location.configURL.path)."
-        if let backup { message += "\nThe previous version is kept as \(backup.path)." }
-        if instances.isEmpty {
+        guard let target = instances.first(where: { $0.executable == env.cliPath }) ?? instances.first else {
+            // Nobody is running, so nobody else writes the file and there is
+            // nobody to ask: the command line puts it in place itself.
+            let backup: URL?
+            do {
+                backup = try ConfigFiles.backUpCurrent(location, now: env.now())
+                try ConfigFiles.write(data, to: location)
+            } catch {
+                return io.failure("\(Brand.name) is not running, so the command line has to write \(location.resolvedURL.path) itself, and could not: \(error.localizedDescription) Nothing was changed. If this command runs inside a sandbox, ask the user to open \(Brand.name) and run the command again — the running app takes the config and writes it.")
+            }
+            log.info("\(action): wrote \(location.resolvedURL.path) from \(source)" + (backup.map { ", previous version kept as \($0.lastPathComponent)" } ?? ""))
+            var message = "\(verb) \(source) to \(location.configURL.path)."
+            if let backup { message += "\nThe previous version is kept as \(backup.path)." }
             message += "\n\(Brand.name) is not running; it reads the new config the next time it starts."
-        } else {
-            if !restarted.isEmpty {
-                message += "\nRestarted " + restarted.map { "\($0.name) (now pid \($0.pid))" }.joined(separator: ", ") + " — the new config is in effect."
-            }
-            if !notRestarted.isEmpty {
-                message += "\n" + notRestarted.map(\.name).joined(separator: ", ") + " did not come back within \(Int(env.restartWait)) s. Ask the user to open it again; it reads the new config when it starts."
+            if let undo = undo(backup?.path) { message += "\nTo undo: \(undo)" }
+            return finish(ChangeOutput(ok: true, action: action, config: location.configURL.path, source: source,
+                                       backup: backup?.path, changed: true, running: false, undo: undo(backup?.path),
+                                       warnings: newWarnings, notes: newNotes, alreadyThere: alreadyThere,
+                                       message: message), io)
+        }
+
+        guard let text = String(data: data, encoding: .utf8) else { return io.failure("\(source) is not UTF-8 text") }
+        if !io.json {
+            io.err("Waiting for the user to answer the window \(target.name) is showing (up to \(Int(wait)) s)…\n")
+        }
+        let request = AgentIPC.ChangeRequest(requestID: UUID().uuidString, configPath: configPath, targetPID: target.pid,
+                                             clientPID: env.pid, action: action, source: source, config: text,
+                                             strict: strict, force: force)
+        switch env.ipc.change(request, wait: wait) {
+        case .noAnswer:
+            return io.failure("the user did not answer the window \(target.name) showed within \(Int(wait)) s. The window was closed and nothing was changed. Tell the user that \(target.name) will show a window asking to replace the config, then run the command again (add --wait <seconds> to wait longer).")
+        case .appQuit:
+            return io.failure("\(target.name) quit before the user answered. Nothing was changed.")
+        case .answered(let reply):
+            switch reply.status {
+            case .applied:
+                log.info("\(action): \(target.name) (pid \(target.pid)) put \(source) in place" + (reply.backup.map { ", previous version kept as \(URL(fileURLWithPath: $0).lastPathComponent)" } ?? ""))
+                var message = "\(verb) \(source) to \(location.configURL.path): the user agreed in \(target.name)'s window."
+                if let backup = reply.backup { message += "\nThe previous version is kept as \(backup)." }
+                message += "\n\(target.name) (pid \(target.pid)) is using the new config now. It did not restart."
+                if let undo = undo(reply.backup) { message += "\nTo undo: \(undo)" }
+                return finish(ChangeOutput(ok: true, action: action, config: location.configURL.path, source: source,
+                                           backup: reply.backup, changed: true, reloaded: [reply.instance], running: true,
+                                           undo: undo(reply.backup), warnings: newWarnings, notes: newNotes,
+                                           alreadyThere: alreadyThere, message: message), io)
+            case .unchanged:
+                return finish(ChangeOutput(ok: true, action: action, config: location.configURL.path, source: source,
+                                           backup: nil, changed: false, running: true, undo: nil,
+                                           warnings: report.warnings, notes: report.notes,
+                                           message: "The config is already exactly this; nothing to do."), io)
+            case .cancelled:
+                return io.failure("the user declined the change in \(target.name)'s window. Nothing was changed. Ask the user what they want before trying again.")
+            case .busy:
+                return io.failure("\(target.name) is already asking the user about another config change. Nothing was changed. Run the command again once the user has answered that window.")
+            case .invalid:
+                let issues = reply.issues ?? []
+                let appReport = ConfigValidator.Report(issues: issues)
+                if io.json {
+                    _ = io.emit(ValidateOutput(file: source, ok: false, strict: strict, errors: appReport.errors,
+                                               warnings: appReport.warnings, notes: appReport.notes))
+                } else {
+                    io.out(describe(appReport, file: source, strict: strict))
+                    io.out("\(target.name) checked the file again and refused it. Nothing was changed.\n")
+                }
+                return 1
+            case .failed:
+                return io.failure("the user agreed, but \(target.name) could not put the config in place: \(reply.message ?? "unknown error"). Check the config with `cli info`.")
             }
         }
-        if let undo { message += "\nTo undo: \(undo)" }
-        let output = ChangeOutput(ok: notRestarted.isEmpty, action: action, config: location.configURL.path, source: source,
-                                  backup: backup?.path, changed: true, restarted: restarted, notRestarted: notRestarted,
-                                  running: !instances.isEmpty, undo: undo, warnings: newWarnings, notes: newNotes,
-                                  alreadyThere: alreadyThere, message: message)
-        return finish(output, io)
     }
 
-    private static func restart(_ args: inout Arguments, _ env: AgentCLIEnvironment, _ io: Output) -> Int32 {
+    /// `reload` (and its old name, `restart`): the config file was edited in
+    /// place; have every running copy read it again. Nothing restarts.
+    private static func reload(_ args: inout Arguments, _ env: AgentCLIEnvironment, _ io: Output, command: String) -> Int32 {
         let force = args.flag("--force")
-        if let extra = args.leftover() { return io.usageError("restart does not take \(extra)") }
+        if let extra = args.leftover() { return io.usageError("\(command) does not take \(extra)") }
         let location = env.location
         guard let data = ConfigFiles.read(location) else { return io.failure("there is no config file at \(location.resolvedURL.path)") }
         let report = ConfigValidator.validate(data: data, env: env.validation)
         if !force, !report.errors.isEmpty {
             io.out(describe(report, file: location.resolvedURL.path, strict: false))
-            io.out("Not restarted: fix the errors first (or add --force).\n")
+            io.out("Not reloaded: fix the errors first (or add --force).\n")
             return 1
         }
+        guard env.canReachApp else { return io.failure(cannotReachApp(command)) }
         let configPath = AgentIPC.canonicalPath(location.resolvedURL)
-        // No flush: the file on disk was edited by hand and is what should win.
-        let (requestID, instances) = env.ipc.prepare(configPath: configPath, flush: false)
-        if let refusal = silentCopies(answered: instances, env) {
-            if !instances.isEmpty { env.ipc.abort(requestID: requestID, configPath: configPath) }
-            return io.failure(refusal)
-        }
-        guard !instances.isEmpty else {
-            return finish(ChangeOutput(ok: true, action: "restart", config: location.configURL.path, source: nil, backup: nil,
-                                       changed: false, restarted: [], notRestarted: [], running: false, undo: nil,
+        let replies = env.ipc.reload(configPath: configPath)
+        if let refusal = unusableCopies(answered: replies.map(\.instance), env) { return io.failure(refusal) }
+        guard !replies.isEmpty else {
+            return finish(ChangeOutput(ok: true, action: command, config: location.configURL.path, source: nil, backup: nil,
+                                       changed: false, running: false, undo: nil,
                                        warnings: report.warnings, notes: report.notes,
                                        message: "\(Brand.name) is not running; it reads the config the next time it starts."), io)
         }
-        env.ipc.commit(requestID: requestID, configPath: configPath)
-        let (restarted, notRestarted) = waitForRestart(of: instances, configPath: configPath, env)
-        var message = restarted.isEmpty ? "" : "Restarted " + restarted.map { "\($0.name) (now pid \($0.pid))" }.joined(separator: ", ") + "."
-        if !notRestarted.isEmpty {
-            message += (message.isEmpty ? "" : "\n") + notRestarted.map(\.name).joined(separator: ", ") + " did not come back within \(Int(env.restartWait)) s. Ask the user to open it again."
+        let done = replies.filter { $0.readable != false }.map(\.instance)
+        let refused = replies.filter { $0.readable == false }.map(\.instance)
+        var lines: [String] = []
+        if !done.isEmpty {
+            lines.append(done.map { "\($0.name) (pid \($0.pid))" }.joined(separator: ", ")
+                         + " read the config again and is using it now. Nothing restarted.")
         }
-        return finish(ChangeOutput(ok: notRestarted.isEmpty, action: "restart", config: location.configURL.path, source: nil,
-                                   backup: nil, changed: false, restarted: restarted, notRestarted: notRestarted, running: true,
-                                   undo: nil, warnings: report.warnings, notes: report.notes, message: message), io)
+        if !refused.isEmpty {
+            lines.append(refused.map { "\($0.name) (pid \($0.pid))" }.joined(separator: ", ")
+                         + " could not read the file as a config and kept the settings it had.")
+        }
+        return finish(ChangeOutput(ok: refused.isEmpty, action: command, config: location.configURL.path, source: nil,
+                                   backup: nil, changed: false, reloaded: done, running: true, undo: nil,
+                                   warnings: report.warnings, notes: report.notes,
+                                   message: lines.joined(separator: "\n")), io)
     }
 
     /// The same JSON document, however it is laid out. Two missing files are
@@ -489,32 +556,18 @@ enum AgentCLI {
         return x == y
     }
 
-    /// A copy of the app that is running but did not answer — an older
-    /// version, from before the command line. Replacing the file under it is
-    /// not safe: it would write its old settings back on its next save.
-    private static func silentCopies(answered: [AgentIPC.Instance], _ env: AgentCLIEnvironment) -> String? {
+    /// A copy of the app that cannot take a config from this command line:
+    /// one that is running but did not answer (from before there was a command
+    /// line), or one that answers but expects the command line to write the
+    /// file itself (from before the app did that). Writing the file under
+    /// either is not safe: it would write its old settings back on its next save.
+    private static func unusableCopies(answered: [AgentIPC.Instance], _ env: AgentCLIEnvironment) -> String? {
         let silent = env.ipc.runningProcesses().filter { p in !answered.contains { $0.pid == p.pid } }
-        guard !silent.isEmpty else { return nil }
-        let list = silent.map { "\($0.bundleID) (pid \($0.pid))" }.joined(separator: ", ")
-        return "\(list) is running but did not answer — probably a version from before this command line. Nothing was changed. Ask the user to quit it (or update it) and run the command again."
-    }
-
-    /// Waits for each old process to exit and a new one of the same build to
-    /// answer. Returns the new instances, and the old ones that did not come back.
-    private static func waitForRestart(of old: [AgentIPC.Instance], configPath: String,
-                                       _ env: AgentCLIEnvironment) -> ([AgentIPC.Instance], [AgentIPC.Instance]) {
-        let deadline = env.now().addingTimeInterval(env.restartWait)
-        while old.contains(where: { env.ipc.isRunning(pid: $0.pid) }), env.now() < deadline {
-            env.pause(0.2)
-        }
-        var back: [AgentIPC.Instance] = []
-        repeat {
-            back = env.ipc.ping(configPath: configPath).filter { new in !old.contains { $0.pid == new.pid } }
-            if old.allSatisfy({ o in back.contains { $0.bundleID == o.bundleID } }) { break }
-            env.pause(0.3)
-        } while env.now() < deadline
-        let missing = old.filter { o in !back.contains { $0.bundleID == o.bundleID } }
-        return (back, missing)
+            .map { "\($0.bundleID) (pid \($0.pid))" }
+        let outdated = answered.filter { !$0.takesChanges }.map { "\($0.name) \($0.version) (pid \($0.pid))" }
+        guard !silent.isEmpty || !outdated.isEmpty else { return nil }
+        let list = (silent + outdated).joined(separator: ", ")
+        return "\(list) is running, and is an older version that cannot take a config from this command line. Nothing was changed. Ask the user to quit it (or update it) and run the command again."
     }
 
     private static func finish(_ output: ChangeOutput, _ io: Output) -> Int32 {
@@ -607,7 +660,8 @@ enum AgentCLI {
             io.out(lines.joined(separator: "\n") + "\n")
             return 0
         } catch {
-            return io.failure(error.localizedDescription)
+            return io.failure(error.localizedDescription
+                              + (env.sandboxed ? " This command runs inside a sandbox, which may be what stopped it: run it again outside the sandbox." : ""))
         }
     }
 
