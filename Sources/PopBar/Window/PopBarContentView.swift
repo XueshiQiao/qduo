@@ -323,12 +323,15 @@ struct PopBarContentView: View {
                             // code fence or half-written list during streaming degrades
                             // gracefully instead of crashing. The copy button still
                             // copies the RAW `text`, not this rendered view.
-                            Markdown(text)
+                            // A single line break between two lines of prose is a
+                            // new paragraph on screen (ResultParagraphs).
+                            Markdown(ResultParagraphs.splittingLines(text))
                                 .markdownTheme(Theme.popBar(baseSize: model.resultFontSize))
-                                // A single line break in the result is a line
-                                // break on screen. Markdown's own rule joins such
-                                // lines with a space, which turned a translation
-                                // that kept the original's lines into one block.
+                                // Any other single line break (in a list item,
+                                // say) is a line break on screen. Markdown's own
+                                // rule joins such lines with a space, which turned
+                                // a translation that kept the original's lines
+                                // into one block.
                                 .markdownSoftBreakMode(.lineBreak)
                                 // The result is untrusted LLM output. MarkdownUI's
                                 // default provider would auto-fetch any `![](http…)`
@@ -512,7 +515,7 @@ private extension Theme {
         .paragraph { configuration in
             configuration.label
                 .relativeLineSpacing(.em(ResultTextStyle.lineSpacingEm))
-                .markdownMargin(top: 0, bottom: 6)
+                .markdownMargin(top: .zero, bottom: .em(ResultTextStyle.paragraphSpacingEm))
         }
         .heading1 { configuration in
             configuration.label
@@ -758,14 +761,22 @@ struct ChromeButton: View {
 
 /// How result text is set, shared by the text result and the reading window so
 /// the two stay alike: ink a little softer than pure black/white, and roomier
-/// lines — about 1.45× the font size, the usual range for short UI reading
+/// lines — about 1.4× the font size, the usual range for short UI reading
 /// (articles run 1.6–1.8×; system UI text ~1.25×). Dense black text on glass
 /// read as bold; 1.6× (tried first) looked too loose for a popup.
+///
+/// Paragraphs are set clearly further apart than lines. With lines at 1.45×
+/// and paragraphs only 6 pt apart, a new paragraph looked like one more line
+/// (2026-12-06), so lines came in a little and paragraphs went out.
 enum ResultTextStyle {
     static let inkOpacity = 0.88
     /// Extra space between lines, as a fraction of the font size (the fonts'
-    /// own line height is about 1.18×).
-    static let lineSpacingEm = 0.27
+    /// own line height is about 1.18×). Was 0.27 until 2026-12-06.
+    static let lineSpacingEm = 0.22
+    /// Space between paragraphs of the Markdown result, as a fraction of the
+    /// font size: about 10 pt at the default 13 pt, against about 3 pt between
+    /// lines. Was a fixed 6 pt until 2026-12-06.
+    static let paragraphSpacingEm = 0.75
     /// Space around the panel's content. The toolbar buttons are 24×22 with an
     /// ~11 pt glyph, so they already sit ~6 pt inside this.
     static let insets = EdgeInsets(top: 6, leading: 8, bottom: 10, trailing: 8)
