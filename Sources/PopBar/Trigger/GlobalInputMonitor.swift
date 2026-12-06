@@ -3,7 +3,7 @@ import AppKit
 /// The trigger layer's engine. Installs a single **global** `NSEvent` monitor,
 /// normalizes events, broadcasts them to the gesture recognizers, and reports:
 ///  - `onTrigger` — a selection gesture completed (after a short debounce);
-///  - `onDismiss` — a mouse-down / drag / scroll / key-down happened elsewhere
+///  - `onDismiss` — a mouse-down (any button) / drag / scroll / key-down happened elsewhere
 ///    (used to close an open popup).
 ///
 /// Deliberately **global-only**. A global monitor observes events delivered to
@@ -57,6 +57,7 @@ final class GlobalInputMonitor {
         guard globalMonitor == nil else { return }
         let mask: NSEvent.EventTypeMask = [
             .leftMouseDown, .leftMouseDragged, .leftMouseUp, .scrollWheel, .keyDown,
+            .rightMouseDown, .otherMouseDown,
         ]
         globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
             self?.handle(event)
@@ -100,13 +101,20 @@ final class GlobalInputMonitor {
         case .leftMouseUp:      input = .mouseUp(event); lastMouseUpLocation = screenLocation(event)
         case .scrollWheel:      input = .scroll(event)
         case .keyDown:          input = .keyDown(event)
+        case .rightMouseDown, .otherMouseDown:
+            // A right-click opens a menu where the popup is, so it closes the
+            // popup like a left press (issue #36). A selection that has not
+            // popped up yet must not appear over that menu either.
+            input = .otherMouseDown(event)
+            pendingTrigger?.cancel()
+            pendingTrigger = nil
         default:                return
         }
 
         // Any of these, happening in another app, may close an open popup (the
         // controller decides: a drag only counts once it is clearly a drag).
         switch input {
-        case .mouseDown, .mouseDragged, .scroll, .keyDown: onDismiss?(input)
+        case .mouseDown, .mouseDragged, .scroll, .keyDown, .otherMouseDown: onDismiss?(input)
         default: break
         }
 

@@ -53,4 +53,13 @@ final class SelectionGestureTests: XCTestCase {
         XCTAssertEqual(fired(DragSelectGesture(), [down(1), drag, drag, drag, up()]), [4])
         XCTAssertEqual(fired(DragSelectGesture(), [down(1), drag, up()]), [])
     }
+
+    /// A right-click only closes the popup (issue #36): it never finishes a
+    /// selection, and a double-click right after it still does.
+    func testARightClickIsNotASelection() {
+        let right = InputEvent.otherMouseDown(mouse(.rightMouseDown))
+        XCTAssertEqual(fired(DoubleClickGesture(), [right, down(1), up(), down(2), up()]), [4])
+        XCTAssertEqual(fired(DragSelectGesture(), [right, down(1), drag, drag, drag, up()]), [5])
+        XCTAssertEqual(fired(DragSelectGesture(), [right]), [])
+    }
 }

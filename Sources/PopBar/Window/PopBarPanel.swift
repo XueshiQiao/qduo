@@ -77,7 +77,7 @@ private final class FirstMouseHostingView<Content: View>: NSHostingView<Content>
 
 /// The floating capsule window.
 ///
-/// The recipe (`.nonactivatingPanel` + `.floating` level + `canJoinAllSpaces` +
+/// The recipe (`.nonactivatingPanel` + a high level + `canJoinAllSpaces` +
 /// `orderFront` rather than `makeKeyAndOrderFront`) is the bit every PopClip-
 /// style tool converges on: it floats above everything, follows you across
 /// Spaces, and — critically — does NOT steal focus from the app that owns the
@@ -86,22 +86,34 @@ private final class FirstMouseHostingView<Content: View>: NSHostingView<Content>
 /// Main-thread only by convention (callers always invoke it on main).
 final class PopBarPanel {
 
-    /// How high the popup floats: `.floating`, the ordinary level for a utility
-    /// panel that belongs above document windows and below the system's own
-    /// transient UI.
+    /// How high the popup floats: one step below `.popUpMenu` (100).
     ///
-    /// It was briefly two steps above `.popUpMenu` (101 -> 103), to clear a
-    /// sibling clipboard app whose preview panel sat at `.popUpMenu + 1`. That
-    /// worked and cost too much: `.popUpMenu` is also where AppKit puts
-    /// contextual menus, so a right-click while the popup was up opened its menu
-    /// BEHIND the popup — and no level beats the one without beating the other.
-    /// The other app is the one out of place, and gets lowered there instead.
+    /// The highest level that still keeps every menu on top. A selection in a
+    /// launcher's search field is a selection like any other, and at
+    /// `.floating` (3) the popup opened UNDER the launcher (issue #36).
+    /// Measured on macOS 27: Raycast's window 8, Spotlight's 23 (owned by the
+    /// Siri process), Notification Center banners 21, the menu bar 24. PopClip
+    /// sits at 990.
     ///
-    /// Measured while deciding, because these values are not guessable:
-    /// `.normal` 0, `.floating` 3, `.modalPanel` 8, `.mainMenu` 24,
-    /// `.statusBar` 25, `.popUpMenu` 101. App-modal alerts sit far BELOW a
+    /// Why not higher, like PopClip: `.popUpMenu` (101) is where AppKit puts
+    /// contextual menus and menu-bar menus. The popup was once at 103 (to clear
+    /// a sibling clipboard app whose preview panel sits at `.popUpMenu + 1`),
+    /// and a right-click while the popup was up opened its menu BEHIND the
+    /// popup. PopClip gets away with 990 because its bar never outlives a click;
+    /// ours stays up with a result, or pinned. The other app is the one out of
+    /// place, and gets lowered there instead.
+    ///
+    /// Not a setting: nobody can pick a number here without knowing these
+    /// levels, and every useful choice lies between 24 and 100 anyway.
+    ///
+    /// Every window the popup opens or that must come in front of a pinned
+    /// popup (quick look, web preview, the system translator, the config
+    /// confirmation) uses this level too; at a lower one it would open behind.
+    ///
+    /// Other values, measured: `.normal` 0, `.floating` 3, `.modalPanel` 8,
+    /// `.mainMenu` 24, `.statusBar` 25. App-modal alerts sit far BELOW a
     /// floating panel, not above it.
-    static let level = NSWindow.Level.floating
+    static let level = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue - 1)
 
     let model = PopBarPanelModel()
 

@@ -425,6 +425,10 @@ final class PopBarController {
             // A selection still being read belongs to the gesture before this
             // press: drop it, or its popup would open while the button is down.
             resolveGeneration &+= 1
+        case .otherMouseDown:
+            // A right-click (issue #36): the selection still being read would
+            // open its popup over the menu this click is opening. Drop it.
+            resolveGeneration &+= 1
         case .mouseDragged:
             // Only the drag's start closes anything, and only once per press.
             dragsSincePress += 1

@@ -8,6 +8,9 @@ enum InputEvent {
     case mouseUp(NSEvent)
     case scroll(NSEvent)
     case keyDown(NSEvent)
+    /// The right or middle button went down. Never part of a selection gesture;
+    /// it only closes the popup, as a left press does.
+    case otherMouseDown(NSEvent)
 }
 
 /// Recognizes when "the user just selected text" from a stream of input events.

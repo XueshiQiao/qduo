@@ -609,7 +609,8 @@ private final class TranslationHost: NSObject, NSWindowDelegate {
         panel.titlebarAppearsTransparent = true
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
-        panel.level = .floating
+        // The popup's level: at a lower one the popup that opened it would cover it.
+        panel.level = PopBarPanel.level
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.contentView = NSHostingView(rootView: HostView(model: model, host: self))
         panel.delegate = self

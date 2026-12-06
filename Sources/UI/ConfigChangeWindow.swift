@@ -45,7 +45,8 @@ final class ConfigChangeWindow: NSObject, NSWindowDelegate {
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
-        window.level = .floating
+        // The popup's level: at a lower one a pinned popup would cover it.
+        window.level = PopBarPanel.level
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.delegate = self
         window.center()
