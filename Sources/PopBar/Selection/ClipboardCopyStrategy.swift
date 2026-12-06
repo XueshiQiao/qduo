@@ -145,9 +145,14 @@ final class ClipboardCopyStrategy: SelectionStrategy {
         // Before restoring, grab the rich pasteboard (+ focused element) for
         // LinkResolver — the copied HTML/RTF carries the anchor's href, and it's gone
         // once we restore the user's original clipboard.
+        // The HTML is kept whether or not links are resolved: it is also where
+        // an AI action's text gets the selection's links from (LinkedText).
         var capturedHTML: Data?
         var capturedRTF: Data?
         var capturedElement: AXUIElement?
+        if !context.resolvesLinks, captured != nil {
+            capturedHTML = await MainActor.run { NSPasteboard.general.data(forType: .html) }
+        }
         if context.resolvesLinks, captured != nil {
             (capturedHTML, capturedRTF, capturedElement) = await MainActor.run { () -> (Data?, Data?, AXUIElement?) in
                 let pb = NSPasteboard.general

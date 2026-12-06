@@ -86,6 +86,9 @@ final class CopyOnSelectStrategy: SelectionStrategy {
             result.focusedElement = elem
             result.htmlData = html
             result.rtfData = rtf
+        } else {
+            // Kept for an AI action's links (LinkedText).
+            result.htmlData = await MainActor.run { NSPasteboard.general.data(forType: .html) }
         }
         return result
     }

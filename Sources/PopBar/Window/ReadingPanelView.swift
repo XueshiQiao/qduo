@@ -32,7 +32,7 @@ struct ReadingPanelView: View {
                 .padding(.leading, 4)
             Spacer()
             ReadingPlaybackButtons(playback: playback)
-            CopyButton { model.onCopyResult?(playback.text) }
+            CopyButton { model.onCopyResult?(playback.text, false) }
             ChromeButton(symbol: "xmark", help: L("popbar.close")) { model.onClose?() }
         }
     }

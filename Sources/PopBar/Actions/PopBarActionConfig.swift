@@ -365,6 +365,11 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
 
 /// Default system prompts + the seed action set (localized titles at seed time;
 /// thereafter they are user-editable free text).
+///
+/// Translate and Explain ask for the key phrases in bold (2026-12-06): the result
+/// is skimmed, and the panel draws Markdown. A bold request merely appended after
+/// "Output ONLY the translation" was ignored by the model in every trial; a
+/// separate rule with an example was followed in every paragraph.
 enum DefaultActions {
 
     static let translatePrompt = """
@@ -372,7 +377,12 @@ enum DefaultActions {
     Chinese, translate it into natural English; otherwise translate it into natural \
     Simplified Chinese. Keep the layout of the original: every line break and blank \
     line stays where it is, so paragraphs and list items are neither merged nor split. \
-    Output ONLY the translation, with no quotes, labels, or explanation.
+    Output only the translation — no quotes, labels, or explanation.
+
+    Bold rule (always apply): the translation is displayed as Markdown, and the \
+    reader skims it. In EACH paragraph, wrap the single most important phrase — at \
+    most two — in **double asterisks**, e.g. 这些发现**不影响 NIST 的后量子标准**。\
+    A paragraph without a bold phrase is a mistake.
     """
 
     static let polishPrompt = """
@@ -384,7 +394,8 @@ enum DefaultActions {
     static let explainPrompt = """
     You are a concise explainer. Explain the meaning of the user's selected text (and \
     any notable terms or context) in 2-4 sentences. Respond in the same language as \
-    the text. Output ONLY the explanation.
+    the text. Output ONLY the explanation, and in it wrap the one or two key terms \
+    or conclusions in Markdown bold, like **this**.
     """
 
     static func seed() -> [PopBarActionConfig] {

@@ -102,9 +102,11 @@ final class PopBarPanelModel: ObservableObject {
     var onPlainHover: (() -> Void)?
     /// Fired when the pointer leaves the ring (wheel styles) and auto-hide is on.
     var onExitRing: (() -> Void)?
-    var onCopyResult: ((String) -> Void)?
+    /// Copy a result. `markdown`: the text was shown as Markdown, so the copy
+    /// leaves out the marks (ResultExport).
+    var onCopyResult: ((_ text: String, _ markdown: Bool) -> Void)?
     /// Put the result in place of the selection (the Replace button).
-    var onReplaceResult: ((String) -> Void)?
+    var onReplaceResult: ((_ text: String, _ markdown: Bool) -> Void)?
     /// Whether the selection this popup acts on can be replaced — decides whether
     /// the Replace button is offered at all (see `SelectionSource.canReplace`).
     @Published var canReplace = false
@@ -257,6 +259,11 @@ struct PopBarContentView: View {
 
     // MARK: - Result
 
+    /// Whether Copy and Replace treat the result as Markdown and leave its marks
+    /// out. Not for a compared result: that is a rewrite of the user's own text
+    /// and goes back exactly as written.
+    private var resultIsMarkdown: Bool { model.comparison == nil }
+
     private func resultPanel(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             // Unified chrome toolbar: pin · copy · close all share one button style.
@@ -281,10 +288,10 @@ struct PopBarContentView: View {
                 if model.canReplace, model.resultIsFinalOutput, !text.isEmpty,
                    model.comparison?.isUnchanged != true {
                     ChromeButton(symbol: "arrow.2.squarepath", help: L("popbar.replace.result")) {
-                        model.onReplaceResult?(text)
+                        model.onReplaceResult?(text, resultIsMarkdown)
                     }
                 }
-                CopyButton { model.onCopyResult?(text) }
+                CopyButton { model.onCopyResult?(text, resultIsMarkdown) }
                 ChromeButton(symbol: "xmark", help: L("popbar.close")) {
                     model.onClose?()
                 }
@@ -340,6 +347,15 @@ struct PopBarContentView: View {
                                 // SSRF) just by being displayed. Render nothing for
                                 // images instead.
                                 .markdownImageProvider(NoRemoteImageProvider())
+                                // A link opens in the browser — only a web page.
+                                // The result is untrusted LLM output, so a link to
+                                // a file or another app's scheme does nothing.
+                                .environment(\.openURL, OpenURLAction { url in
+                                    guard let scheme = url.scheme?.lowercased(),
+                                          scheme == "http" || scheme == "https" else { return .discarded }
+                                    NSWorkspace.shared.open(url)
+                                    return .handled
+                                })
                                 .textSelection(.enabled)
                         }
                         // Anchor used to keep the view pinned to the bottom as text grows.
@@ -510,7 +526,9 @@ private extension Theme {
             FontStyle(.italic)
         }
         .link {
-            ForegroundColor(.accentColor)
+            // Like a link on the page the text came from: the text's own ink,
+            // underlined (links kept from the selection — LinkedText).
+            UnderlineStyle(.single)
         }
         .paragraph { configuration in
             configuration.label
@@ -543,7 +561,11 @@ private extension Theme {
         }
         .listItem { configuration in
             configuration.label
-                .markdownMargin(top: .em(0.12))
+                // Between list items: more than between the lines of one item,
+                // less than between paragraphs. At 0.12 em items sat closer
+                // together than lines did, and a list read as one block
+                // (2026-12-06).
+                .markdownMargin(top: .em(ResultTextStyle.listItemSpacingEm))
         }
         .blockquote { configuration in
             HStack(spacing: 0) {
@@ -769,7 +791,9 @@ struct ChromeButton: View {
 /// and paragraphs only 6 pt apart, a new paragraph looked like one more line
 /// (2026-12-06), so lines came in a little and paragraphs went out.
 enum ResultTextStyle {
-    static let inkOpacity = 0.88
+    /// Was 0.88 until 2026-12-06: grey text on grey glass read as faint and
+    /// tired the eyes over a long translation.
+    static let inkOpacity = 0.92
     /// Extra space between lines, as a fraction of the font size (the fonts'
     /// own line height is about 1.18×). Was 0.27 until 2026-12-06.
     static let lineSpacingEm = 0.22
@@ -777,6 +801,9 @@ enum ResultTextStyle {
     /// font size: about 10 pt at the default 13 pt, against about 3 pt between
     /// lines. Was a fixed 6 pt until 2026-12-06.
     static let paragraphSpacingEm = 0.75
+    /// Space between list items, as a fraction of the font size: about 6 pt
+    /// at 14 pt, between the line gap (3 pt) and the paragraph gap (10 pt).
+    static let listItemSpacingEm = 0.45
     /// Space around the panel's content. The toolbar buttons are 24×22 with an
     /// ~11 pt glyph, so they already sit ~6 pt inside this.
     static let insets = EdgeInsets(top: 6, leading: 8, bottom: 10, trailing: 8)

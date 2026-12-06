@@ -80,21 +80,23 @@ final class PopBarWindowManager {
     /// click growing the same selection). No hide/reposition → no flicker, so the
     /// window's anchor is left untouched (it stays where it was placed).
     func refreshTransientSelection(text: String, url: URL?, source: SelectionSource?, element: AXUIElement? = nil,
-                                   origin: HistoryOrigin? = nil) {
+                                   origin: HistoryOrigin? = nil, linked: LinkedText? = nil) {
         guard transient.isShowingActions else { return }
-        transient.refreshSelection(text: text, url: url, source: source, element: element, origin: origin)
+        transient.refreshSelection(text: text, url: url, source: source, element: element, origin: origin,
+                                   linked: linked)
     }
 
     /// Show (or recycle) the transient window for a new selection. Works regardless
     /// of how many pinned windows exist.
     func showTransient(text: String, url: URL?, source: SelectionSource? = nil, element: AXUIElement? = nil,
-                       anchor: CGPoint, actions: [PopBarActionConfig], origin: HistoryOrigin? = nil) {
+                       anchor: CGPoint, actions: [PopBarActionConfig], origin: HistoryOrigin? = nil,
+                       linked: LinkedText? = nil) {
         // The stacking nudge is worked out from the capsule's geometry (bottom-center a
         // little above the anchor). The wheel is centred ON its anchor instead, and
         // should stay on the pointer, so it is never nudged.
         let placed = PopBarPreferences.style.isWheel ? anchor : offsetAwayFromPinned(anchor)
         transient.show(text: text, url: url, source: source, element: element, anchor: placed, actions: actions,
-                       origin: origin)
+                       origin: origin, linked: linked)
     }
 
     /// Show the transient window for text that came with a request to run one
@@ -186,8 +188,12 @@ final class PopBarWindowManager {
             self?.dismissTransient()
         }
         // Copying never closes a window — pinned, un-pinned or transient.
-        session.panel.model.onCopyResult = { [weak session] text in session?.copyResult(text) }
-        session.panel.model.onReplaceResult = { [weak session] text in session?.replaceResult(text) }
+        session.panel.model.onCopyResult = { [weak session] text, markdown in
+            session?.copyResult(text, markdown: markdown)
+        }
+        session.panel.model.onReplaceResult = { [weak session] text, markdown in
+            session?.replaceResult(text, markdown: markdown)
+        }
         session.panel.model.onClose = { [weak self] in self?.dismissTransient() }
         session.panel.model.onTogglePin = { [weak self] in self?.pinTransient() }
         // A `.none` outcome (e.g. the Copy action) closes the transient.
@@ -221,10 +227,12 @@ final class PopBarWindowManager {
     private func rewireAsPinned(_ session: PopBarSession) {
         session.panel.model.onAction = { [weak session] action in session?.runAction(action) }
         // Copying keeps the window open, as it does everywhere.
-        session.panel.model.onCopyResult = { [weak session] text in
-            session?.copyResult(text)
+        session.panel.model.onCopyResult = { [weak session] text, markdown in
+            session?.copyResult(text, markdown: markdown)
         }
-        session.panel.model.onReplaceResult = { [weak session] text in session?.replaceResult(text) }
+        session.panel.model.onReplaceResult = { [weak session] text, markdown in
+            session?.replaceResult(text, markdown: markdown)
+        }
         session.panel.model.onClose = { [weak self, weak session] in
             guard let session else { return }
             self?.closePinned(session)

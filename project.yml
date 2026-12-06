@@ -149,6 +149,8 @@ targets:
       - path: Sources/PopBar/Actions/BilibiliTranslator.swift
       - path: Sources/PopBar/Actions/TextDiff.swift
       - path: Sources/PopBar/Window/ResultParagraphs.swift
+      - path: Sources/PopBar/Selection/LinkedText.swift
+      - path: Sources/PopBar/Window/ResultExport.swift
       - path: Sources/UI/Onboarding/OnboardingProgress.swift
       - path: Sources/PopBar/Selection/OwnWindowHit.swift
       - path: Sources/Core/Speech/TTSEngine.swift
@@ -188,6 +190,10 @@ targets:
       - path: Sources/Core/AgentSetup/AgentCLI.swift
       - path: Sources/Core/AgentSetup/ConfigChangeSummary.swift
       - path: Sources/Core/AgentSetup/ConfigChangeNames.swift
+    # ResultExport uses the Markdown parser MarkdownUI brings along (cmark).
+    dependencies:
+      - package: MarkdownUI
+        product: MarkdownUI
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.xueshi.qduo.tests

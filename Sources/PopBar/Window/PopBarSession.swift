@@ -30,6 +30,10 @@ final class PopBarSession {
     /// `LinkResolver` (nil if none / no web-preview action on the wheel). Consumed by
     /// the web-preview action when tapped.
     private(set) var url: URL?
+    /// The selection with the links it had on the page, when it was copied out
+    /// of a browser. An AI action whose result shows in the panel is sent this
+    /// instead of `text`, so the result can keep the links.
+    private(set) var linked: LinkedText?
     /// Where this window's selection came from — what a result is put back into
     /// by Replace. nil for the settings preview's sample text.
     private(set) var source: SelectionSource?
@@ -75,8 +79,9 @@ final class PopBarSession {
     /// used for an in-place refresh (double→triple-click growing the same
     /// selection). The window doesn't move, so its placement is untouched.
     func refreshSelection(text: String, url: URL?, source: SelectionSource?, element: AXUIElement? = nil,
-                          origin: HistoryOrigin? = nil) {
+                          origin: HistoryOrigin? = nil, linked: LinkedText? = nil) {
         self.text = text
+        self.linked = linked
         self.origin = origin
         self.url = url
         self.source = source
@@ -91,8 +96,9 @@ final class PopBarSession {
     /// in-flight action in THIS window so its stale tokens can't bleed into the new
     /// popup.
     func show(text: String, url: URL?, source: SelectionSource?, element: AXUIElement? = nil, anchor: CGPoint,
-              actions: [PopBarActionConfig], origin: HistoryOrigin? = nil) {
+              actions: [PopBarActionConfig], origin: HistoryOrigin? = nil, linked: LinkedText? = nil) {
         self.text = text
+        self.linked = linked
         self.origin = origin
         historyTicket = nil
         self.url = url
@@ -215,9 +221,16 @@ final class PopBarSession {
         let service = self.llm
         panel.applyPhase(.result(""))
         let streamed = StreamedText()
+        // Only a result read in the panel keeps the selection's links: one that is
+        // written into a document, copied or compared gets the plain text, as before.
+        let linked = action.outputMode == .panel ? self.linked : nil
+        var sent = action
+        if let linked, !linked.urls.isEmpty { sent.prompt += LinkedText.promptNote }
+        let sentText = linked?.markdown ?? text
         actionTask = Task { [weak self] in
-            let outcome = await ActionRegistry.runStreaming(action, on: text, url: url, service: service, config: config,
-                                                             sourcePID: sourcePID) { displayed in
+            let raw = await ActionRegistry.runStreaming(sent, on: sentText, url: url, service: service, config: config,
+                                                        sourcePID: sourcePID) { reply in
+                let displayed = linked?.resolve(reply) ?? reply
                 streamed.text = displayed
                 // Every delta hops to main and bails if a newer popup OR a newer
                 // action on this same capsule took over, so stale tokens never leak.
@@ -226,6 +239,8 @@ final class PopBarSession {
                     self.panel.updateResultText(displayed)
                 }
             }
+            var outcome = raw
+            if let linked, case .output(let reply) = raw { outcome = .output(linked.resolve(reply)) }
             let cancelled = Task.isCancelled
             await MainActor.run {
                 // Recorded before the staleness check: a stopped stream keeps
@@ -427,9 +442,11 @@ final class PopBarSession {
     }
 
     /// The Replace button on a result.
-    func replaceResult(_ output: String) {
+    /// `markdown`: the result was shown as Markdown — the plain text is written,
+    /// without its marks (ResultExport).
+    func replaceResult(_ output: String, markdown: Bool = false) {
         guard let source, source.canReplace else { return }
-        write(output, mode: .replace, source: source)
+        write(markdown ? ResultExport(markdown: output).plain : output, mode: .replace, source: source)
     }
 
     private func write(_ output: String, mode: ReplaceWriter.Mode, source: SelectionSource) {
@@ -461,9 +478,21 @@ final class PopBarSession {
     }
 
     /// Copy this window's current result to the pasteboard (the chrome copy button).
-    func copyResult(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+    /// `markdown`: the result was shown as Markdown. Then the pasteboard gets
+    /// two versions — plain text without the marks, and HTML with the bold and
+    /// the links — and the app it is pasted into picks one (ResultExport).
+    func copyResult(_ text: String, markdown: Bool = false) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        if markdown {
+            let export = ResultExport(markdown: text)
+            let item = NSPasteboardItem()
+            item.setString(export.plain, forType: .string)
+            if !export.html.isEmpty { item.setString(export.html, forType: .html) }
+            pasteboard.writeObjects([item])
+        } else {
+            pasteboard.setString(text, forType: .string)
+        }
         markDelivered(.copied)
     }
 }

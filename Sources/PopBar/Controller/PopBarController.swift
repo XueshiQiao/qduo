@@ -387,6 +387,8 @@ final class PopBarController {
                                       pointerIsOnSelection: !isHotKey)
                 url = LinkResolver.resolve(probe).url
             }
+            // The selection with its links, when the app copied HTML (a browser).
+            let linked = result.flatMap { r in r.htmlData.flatMap { LinkedText.fromHTML($0, plain: r.text) } }
             // Where the text came from, for putting a result back in its place.
             // Read here, off the main thread, like the link: it is one or two AX
             // calls against the app that owns the selection.
@@ -406,11 +408,11 @@ final class PopBarController {
                     // selection location for the NEXT re-trigger's proximity check.
                     self.lastAnchor = loc
                     self.windows.refreshTransientSelection(text: result.text, url: url, source: source, element: focused,
-                                                           origin: origin)
+                                                           origin: origin, linked: linked)
                 } else {
                     self.lastAnchor = loc
                     self.windows.showTransient(text: result.text, url: url, source: source, element: focused, anchor: loc,
-                                               actions: self.actionStore.actions, origin: origin)
+                                               actions: self.actionStore.actions, origin: origin, linked: linked)
                 }
             }
         }

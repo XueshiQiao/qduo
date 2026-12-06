@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>结果页怎样读起来不累：几种处理方式对比</title>
+<style>
+  :root { --page:#e9e9ec; --ink:#1d1d1f; --sub:#6e6e73; }
+  body { margin:0; background:var(--page); font-family:-apple-system,"PingFang SC",sans-serif; color:var(--ink); }
+  header { max-width:1700px; margin:0 auto; padding:28px 32px 8px; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  header p { margin:4px 0; color:var(--sub); font-size:14px; line-height:1.6; }
+  .grid { max-width:1700px; margin:0 auto; padding:16px 32px 48px; display:grid; grid-template-columns:repeat(4, 400px); gap:24px; justify-content:center; }
+  .col h2 { font-size:15px; margin:0 0 4px; }
+  .col .what { font-size:12.5px; color:var(--sub); line-height:1.55; margin:0 0 12px; min-height:78px; }
+  .panel { width:400px; box-sizing:border-box; border-radius:14px; padding:8px 8px 10px;
+           background:rgba(246,246,248,.92); border:1px solid rgba(0,0,0,.08);
+           box-shadow:0 10px 30px rgba(0,0,0,.12); }
+  .bar { height:22px; margin-bottom:6px; display:flex; justify-content:space-between; color:#999; font-size:12px; }
+  .panel p { margin:0; }
+  /* 现在的样子：13pt，行高约 1.4 倍，字色 88% 不透明 */
+  .now p { font-size:13px; line-height:1.4; color:rgba(0,0,0,.80); margin-bottom:9.75px; }
+  /* 只调排版：14pt，中文行高 1.7 倍，字色更实，段距 0.9em */
+  .type p { font-size:14px; line-height:1.7; color:rgba(0,0,0,.90); margin-bottom:.9em; letter-spacing:.01em; }
+  .type { background:rgba(252,252,253,.96); }
+  .panel a { color:inherit; text-decoration:underline; text-decoration-color:rgba(0,0,0,.35); text-underline-offset:3px; }
+  .panel b { font-weight:600; color:#000; }
+  .noise { color:#c0392b; background:rgba(192,57,43,.10); border-radius:3px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>结果页怎样读起来不累：几种处理方式对比</h1>
+  <p>文字取自你截图里那篇文章的前三段翻译。四栏从左到右一步步叠加：最左边是现在的样子，往右每一栏都在前一栏的基础上多做一件事。</p>
+  <p>最左边一栏里标红的「（在新窗口中打开）」是网页给读屏软件准备的隐藏文字，选中时被一起复制了，模型照着翻译了出来。右边三栏都把这几个字去掉了。</p>
+</header>
+<div class="grid">
+
+  <div class="col">
+    <h2>现在的样子</h2>
+    <p class="what">13 号字，行高约 1.4 倍，字是灰的。中文是方块字，一行塞得很满，1.4 倍对中文偏挤；字色和底色又都是灰的，对比度低，读久了累。</p>
+    <div class="panel now">
+      <div class="bar"><span>📌</span><span>⟳ ⧉ ✕</span></div>
+      <p>近几个月来，OpenAI 和 Anthropic 的研究人员在测试未发布的模型时，分别发现了保护互联网的部分密码学存在的弱点。这些弱点存在于底层数学之中，且一直存在。这些发现不影响 NIST 的后量子标准，对公众也不构成直接威胁。</p>
+      <p>我们已及时向美国政府报告了这些弱点，并自那时起一直与其密切合作，包括就披露哪些内容以及何时披露进行密切磋商，同时强调需要以负责任且迅速的方式推进。政府在 12 月 2 日的公告中提到了这些发现<span class="noise">（在新窗口中打开）</span>。</p>
+      <p>我们坚决支持政府加快向后量子密码学迁移的呼吁<span class="noise">（在新窗口中打开）</span>——新标准依赖不同的数学原理，不存在相同的弱点。这些弱点也与 Anthropic 近期关于格密码学的论文无关<span class="noise">（在新窗口中打开）</span>。</p>
+    </div>
+  </div>
+
+  <div class="col">
+    <h2>① 只调排版</h2>
+    <p class="what">字号 13 → 14，中文的行高放宽到 1.7 倍（英文结果仍用 1.4 倍），字色更黑，底色更亮，去掉「（在新窗口中打开）」。不用改模型的提示词，最省事。</p>
+    <div class="panel type">
+      <div class="bar"><span>📌</span><span>⟳ ⧉ ✕</span></div>
+      <p>近几个月来，OpenAI 和 Anthropic 的研究人员在测试未发布的模型时，分别发现了保护互联网的部分密码学存在的弱点。这些弱点存在于底层数学之中，且一直存在。这些发现不影响 NIST 的后量子标准，对公众也不构成直接威胁。</p>
+      <p>我们已及时向美国政府报告了这些弱点，并自那时起一直与其密切合作，包括就披露哪些内容以及何时披露进行密切磋商，同时强调需要以负责任且迅速的方式推进。政府在 12 月 2 日的公告中提到了这些发现。</p>
+      <p>我们坚决支持政府加快向后量子密码学迁移的呼吁——新标准依赖不同的数学原理，不存在相同的弱点。这些弱点也与 Anthropic 近期关于格密码学的论文无关。</p>
+    </div>
+  </div>
+
+  <div class="col">
+    <h2>② 再保留原文的链接</h2>
+    <p class="what">选中网页文字时，把网页里的链接和加粗一起取出来交给模型，翻译结果里对应的词也带下划线，可以点开。和右边原文看起来是一个样子。</p>
+    <div class="panel type">
+      <div class="bar"><span>📌</span><span>⟳ ⧉ ✕</span></div>
+      <p>近几个月来，OpenAI 和 Anthropic 的研究人员在测试未发布的模型时，分别发现了保护互联网的部分密码学存在的弱点。这些弱点存在于底层数学之中，且一直存在。这些发现不影响 NIST 的后量子标准，对公众也不构成直接威胁。</p>
+      <p>我们已及时向美国政府报告了这些弱点，并自那时起一直与其密切合作，包括就披露哪些内容以及何时披露进行密切磋商，同时强调需要以负责任且迅速的方式推进。政府在<a href="#">12 月 2 日的公告</a>中提到了这些发现。</p>
+      <p>我们坚决支持<a href="#">政府加快向后量子密码学迁移的呼吁</a>——新标准依赖不同的数学原理，不存在相同的弱点。这些弱点也与 <a href="#">Anthropic 近期关于格密码学的论文</a>无关。</p>
+    </div>
+  </div>
+
+  <div class="col">
+    <h2>③ 再让模型标出重点</h2>
+    <p class="what">提示词里让模型给每段最关键的一两个词组加粗（人名、机构、数字、结论）。扫一眼就能抓住每段在说什么。缺点是加粗由模型判断，偶尔会标得不准；「复制」和「替换」时要把加粗符号去掉。</p>
+    <div class="panel type">
+      <div class="bar"><span>📌</span><span>⟳ ⧉ ✕</span></div>
+      <p>近几个月来，OpenAI 和 Anthropic 的研究人员在测试未发布的模型时，分别发现了<b>保护互联网的部分密码学存在的弱点</b>。这些弱点存在于底层数学之中，且一直存在。这些发现<b>不影响 NIST 的后量子标准</b>，对公众也不构成直接威胁。</p>
+      <p>我们已<b>及时向美国政府报告</b>了这些弱点，并自那时起一直与其密切合作，包括就披露哪些内容以及何时披露进行密切磋商，同时强调需要以负责任且迅速的方式推进。政府在<a href="#">12 月 2 日的公告</a>中提到了这些发现。</p>
+      <p>我们坚决支持<a href="#">政府加快向后量子密码学迁移的呼吁</a>——新标准依赖<b>不同的数学原理</b>，不存在相同的弱点。这些弱点也与 <a href="#">Anthropic 近期关于格密码学的论文</a>无关。</p>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
