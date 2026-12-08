@@ -109,7 +109,7 @@ struct ModelsPage: View {
                             .foregroundStyle(line.color)
                             .multilineTextAlignment(.trailing)
                             .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: 360, alignment: .trailing)
+                            .frame(maxWidth: 400, alignment: .trailing)
                             .textSelection(.enabled)
                     }
                 }
@@ -157,7 +157,17 @@ struct ModelsPage: View {
             return [(r.problem?.localizedText ?? "", .red)]
         }
         let model = testedModel
-        var lines: [(String, Color)] = [(String(format: L("models.test.ok"), model, r.latency ?? 0), .green)]
+        let primary: String
+        if let ttft = r.firstTokenLatency, let total = r.latency {
+            if let tps = r.tokensPerSecond {
+                primary = String(format: L("models.test.ok.metrics"), ttft, total, tps)
+            } else {
+                primary = String(format: L("models.test.ok.ttft"), ttft, total)
+            }
+        } else {
+            primary = String(format: L("models.test.ok"), model, r.latency ?? 0)
+        }
+        var lines: [(String, Color)] = [(primary, .green)]
         if r.modelListed == false {
             lines.append((String(format: L("models.test.notListed"), model), .secondary))
         }

@@ -131,6 +131,8 @@
 "models.test.label" = "连接测试";
 "models.test.testing" = "正在测试…";
 "models.test.ok" = "可以用 · %1$@ 用了 %2$.1f 秒回复";
+"models.test.ok.metrics" = "可以用 · 首字 %1$.2f 秒 · 共 %2$.2f 秒 · %3$.1f tok/s";
+"models.test.ok.ttft" = "可以用 · 首字 %1$.2f 秒 · 共 %2$.2f 秒";
 "models.test.notListed" = "%@ 不在服务商的模型列表里，但能正常回复。";
 "models.test.listFailed" = "没能获取模型列表（%@），但模型能正常回复。";
 "models.test.footer" = "「测试」会给模型发一次很短的请求，消耗很少的额度。";

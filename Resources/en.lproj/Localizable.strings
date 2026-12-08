@@ -132,6 +132,8 @@
 "models.test.label" = "Connection";
 "models.test.testing" = "Testing…";
 "models.test.ok" = "Works · %1$@ answered in %2$.1f s";
+"models.test.ok.metrics" = "Works · TTFT %1$.2f s · Total %2$.2f s · %3$.1f tok/s";
+"models.test.ok.ttft" = "Works · TTFT %1$.2f s · Total %2$.2f s";
 "models.test.notListed" = "%@ is not in the provider's model list, but it answers.";
 "models.test.listFailed" = "The model list could not be fetched (%@), but the model answers.";
 "models.test.footer" = "Test sends one very short request to the model, which costs a few tokens.";
