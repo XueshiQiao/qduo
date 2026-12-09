@@ -107,9 +107,70 @@ struct WheelLayout: Equatable {
 /// stage B) that leans toward the pointer; see `Donut/`.
 enum WheelSkin: Equatable { case liquid, donut(dividers: Bool) }
 
+/// Hands its content the animated value of `progress` on every frame. SwiftUI
+/// interpolates `animatableData` of a view that is `Animatable` and re-runs its body
+/// per frame, so a whole layout can be worked out from one animated number.
+struct AppearDriver<Content: View>: View, Animatable {
+    var progress: Double
+    let content: (Double) -> Content
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+    var body: some View { content(progress) }
+}
+
 /// One equal slice of the ring as an annular sector. Used BOTH to fill the wedge
 /// and (critically) as its `.contentShape`, so the WHOLE wedge hit-tests — never
 /// just the icon (the user's standing rule about clickable areas).
+/// How much of the Liquid ring the clockwise-sweep entrance shows, as an opacity
+/// for every angle — so the shown part has soft ends instead of straight cuts.
+///
+///     a = degrees clockwise from twelve o'clock (0…360)
+///     the start edge (twelve o'clock):  fades in from clear over `startFeather`°
+///     the leading end (`head`):         fades out to clear over the `feather`° behind it
+///     at the end of the sweep the leading end goes on past twelve o'clock and fills
+///     in the start fade, so at t = 1 every angle is fully shown
+///
+/// Example, t = 0.5: head = 0.5 × (360 + 48 + 36) = 222°; at a = 10° the ring is
+/// ~19% shown (inside the start fade), at a = 150° fully, at a = 200° ~44%,
+/// past 222° not at all.
+struct SweepReveal {
+    static let feather = 48.0
+    static let startFeather = 36.0
+    /// Degrees past twelve o'clock where the leading fade reaches clear.
+    let head: Double
+
+    init(t: Double) { head = t * (360 + Self.feather + Self.startFeather) }
+
+    /// 0…1: how much of the ring shows `a`° clockwise from twelve o'clock.
+    func alpha(_ a: Double) -> Double {
+        let firstLap = Self.smooth(a / Self.startFeather) * Self.smooth((head - a) / Self.feather)
+        let secondLap = Self.smooth((head - 360 - a) / Self.feather)
+        return max(firstLap, secondLap)
+    }
+
+    /// How far round the icons are: the middle of the leading fade, as a 0…1
+    /// fraction of the ring.
+    var iconProgress: Double { (head - Self.feather / 2) / 360 }
+
+    /// A full-turn gradient from twelve o'clock clockwise, `color` at the opacity
+    /// `value(a)` gives for every 4°.
+    func gradient(color: Color = .white, _ value: (Double) -> Double) -> AngularGradient {
+        let stops = (0...90).map { i -> Gradient.Stop in
+            let a = Double(i) * 4
+            return .init(color: color.opacity(min(max(value(a), 0), 1)), location: a / 360)
+        }
+        return AngularGradient(gradient: Gradient(stops: stops), center: .center,
+                               startAngle: .degrees(-90), endAngle: .degrees(270))
+    }
+
+    private static func smooth(_ x: Double) -> Double {
+        let c = min(max(x, 0), 1)
+        return c * c * (3 - 2 * c)
+    }
+}
+
 struct RingSector: Shape {
     var startAngle: Angle
     var endAngle: Angle
@@ -177,6 +238,14 @@ struct WheelActionsView: View {
     var autoHideOnExit: Bool = false
     /// Liquid skin only: hairline dividers between slices (user setting, off by default).
     var liquidDividers: Bool = false
+    /// Liquid skin only: how the ring comes in when it pops up.
+    var appear: WheelAppear = .none
+    /// How fast the entrance plays: 1 = normal, 0.1 = ten times slower, 1.25 a
+    /// little faster.
+    var appearSpeed: Double = 1
+    /// Changes on every show (see `PopBarPanelModel.appearToken`), so the entrance
+    /// plays again even when this view stays on screen between popups.
+    var appearToken: Int = 0
     /// 3D skin only: draw the ring inside this view instead of in a click-through
     /// window under it. Only for the settings-page preview, where clicks do nothing
     /// and the ring has to scroll and clip with the page.
@@ -253,6 +322,9 @@ struct WheelActionsView: View {
     /// Whether the pointer is on the wheel at all (cleared only by a genuine exit),
     /// so the donut can settle back to flat once it has gone.
     @State private var pointerOnWheel = false
+    /// The entrance, 0 → 1 (`appear`). Animated as a whole; everything that moves
+    /// with it is worked out from this one number per frame (`AppearDriver`).
+    @State private var appearT: Double = 1
 
     var body: some View {
         let d = canvas
@@ -295,6 +367,30 @@ struct WheelActionsView: View {
             hitRegion?.outerRadius = 0
             // The 3D ring's rising side is drawn ~2pt past the flat edge at full tilt.
             hitRegion?.drawnOverhang = isDonut ? 4 : 0
+            playAppear()
+        }
+        .onChange(of: appearToken) { _ in playAppear() }
+    }
+
+    /// Start the entrance from nothing. The ring is set to "not there yet" at once,
+    /// with no animation, and only a moment later told to come in — by then the
+    /// window is on screen, so the first frames of the motion are not spent behind
+    /// a window that has not been ordered front yet (`PopBarPanel.show`).
+    private func playAppear() {
+        guard skin == .liquid, appear != .none else { appearT = 1; return }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { appearT = 0 }
+        let style = appear
+        // Normal speed: the sweep takes 0.67 s, the spin's spring responds in 0.61 s.
+        // (These were 0.5 s / 0.46 s; the user found that too fast and picked three
+        // quarters of that speed as normal.)
+        let slow = 1 / min(max(appearSpeed, 0.1), 1.25)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
+            withAnimation(style == .spin ? .spring(response: 0.613 * slow, dampingFraction: 0.8)
+                                         : .timingCurve(0.25, 0.6, 0.3, 1, duration: 0.667 * slow)) {
+                appearT = 1
+            }
         }
     }
 
@@ -713,38 +809,106 @@ struct WheelActionsView: View {
     /// glyphs on the dark ring in dark mode. Matches the locked mockup
     /// `docs/popbar-wheel-liquid.html` (which previewed both variants).
     private var liquidVisuals: some View {
-        let d = canvas
-        let o = layout.outerRadius, ir = layout.innerRadius
-        return ZStack {
-            // NO drop shadow: a blurred ellipse behind a circular ring peeked out
-            // unevenly and read as an irregular dark outline around the wheel.
-            liquidMaterial
+        AppearDriver(progress: appearT) { t in liquidVisuals(t) }
+    }
 
-            // Dark mode: the macOS 26 Liquid Glass samples whatever sits behind the
-            // popup, so over dark content the ring goes near-black and the glyphs lose
-            // all contrast (the reported bug). A controlled dark scrim on the band
-            // pins the ring to a predictable dark glass — light glyphs then read on ANY
-            // backdrop, not just the one the glass happened to sample. Light mode keeps
-            // the bright glass untouched. Masked to the annulus so the hollow centre
-            // stays clear.
-            if isDark {
-                Annulus(innerRadius: ir, outerRadius: o)
-                    .fill(Color.black.opacity(0.34), style: FillStyle(eoFill: true))
-                    .frame(width: o * 2, height: o * 2)
+    /// The Liquid ring `t` of the way through its entrance (1 = at rest, exactly
+    /// the ring as it always was).
+    ///
+    ///     sweep:  the whole ring is there from the start, but faded out by a soft
+    ///             mask that opens clockwise from the first slice's edge (twelve
+    ///             o'clock). Neither end of the shown part has an edge: both fade to
+    ///             clear (see `SweepReveal`), so there is no straight cut, no line,
+    ///             no rim along a cut. A band of light rides the leading end; a
+    ///             slice's icon and name come in, from a blur, as the end passes
+    ///             its middle
+    ///     spin:   the ring's radii grow to size while the dividers and icons turn
+    ///             in from half a turn back; each icon turns the other way so it
+    ///             stays upright, and they come in one after another
+    ///
+    /// The glass's SHAPE is always the full ring, so the glass only ever draws its
+    /// rim along the ring's own inner and outer circles; the sweep only fades it.
+    private func liquidVisuals(_ t: Double) -> some View {
+        let d = canvas
+        let rest = appear == .none || t == 1   // the spin's spring overshoots past 1 on purpose: that is its settle
+        let sweep = !rest && appear == .sweep, spin = !rest && appear == .spin
+        let grow: CGFloat = spin ? CGFloat(0.55 + 0.45 * t) : 1
+        let o = layout.outerRadius * grow, ir = layout.innerRadius * grow
+        let reveal = SweepReveal(t: min(max(t, 0), 1))
+        let turn = spin ? -150 * (1 - t) : 0
+        let band = AnyShape(RingShape(innerRadius: ir, outerRadius: o))
+        return ZStack {
+            ZStack {
+                // NO drop shadow: a blurred ellipse behind a circular ring peeked out
+                // unevenly and read as an irregular dark outline around the wheel.
+                if !(sweep && t < 0.004) { liquidMaterial(in: band, side: o * 2) }
+
+                // Dark mode: the macOS 26 Liquid Glass samples whatever sits behind the
+                // popup, so over dark content the ring goes near-black and the glyphs lose
+                // all contrast (the reported bug). A controlled dark scrim on the band
+                // pins the ring to a predictable dark glass — light glyphs then read on ANY
+                // backdrop, not just the one the glass happened to sample. Light mode keeps
+                // the bright glass untouched. Masked to the annulus so the hollow centre
+                // stays clear.
+                if isDark {
+                    Annulus(innerRadius: ir, outerRadius: o).fill(Color.black.opacity(0.34), style: FillStyle(eoFill: true))
+                        .frame(width: o * 2, height: o * 2)
+                }
+
+                if liquidDividers {
+                    liquidDividerLines
+                        .scaleEffect(grow)
+                        .rotationEffect(.degrees(turn))
+                }
+            }
+            .frame(width: d, height: d)
+            .mask {
+                if sweep { Rectangle().fill(reveal.gradient(reveal.alpha)).frame(width: d, height: d) }
+                else { Rectangle() }
             }
 
-            if liquidDividers { liquidDividerLines }
+            if sweep { sweepGlow(reveal, t: t, inner: ir, outer: o) }
 
-            liquidIcons
+            liquidIcons(t: rest ? 1 : reveal.iconProgress, sweep: sweep, spin: spin, grow: grow, turn: turn)
         }
         .frame(width: d, height: d)
+    }
+
+    /// The band of light on the sweeping end: a soft glow, brightest just inside
+    /// the leading fade and dying out over the 55° behind it — a light passing over
+    /// the glass, not a dot. It is faded with the ring itself, so it never shows
+    /// past the glass; it only comes in once a fair part of the ring shows, and it
+    /// fades away as the sweep finishes.
+    private func sweepGlow(_ reveal: SweepReveal, t: Double, inner: CGFloat, outer: CGFloat) -> some View {
+        // No light at the start: while only a short piece of the ring shows, the
+        // light was most of it and read as a white blob that drew the eye (per the
+        // user). It comes in once the leading end is past 90° and is full by 180°;
+        // it goes away again over the last fifth of the sweep.
+        let comeIn = min(max((reveal.head - 90) / 90, 0), 1)
+        let fade = (t < 0.8 ? 1 : max(0, (1 - t) / 0.2)) * comeIn * comeIn * (3 - 2 * comeIn)
+        let peak = reveal.head - 0.35 * SweepReveal.feather, tail = 55.0, ahead = 0.5 * SweepReveal.feather
+        // How bright the light is `a`° past twelve o'clock, before the ring's own fade.
+        func light(_ a: Double) -> Double {
+            let x = peak - a           // > 0: behind the peak
+            return x >= 0 ? max(0, 1 - x / tail) : max(0, 1 + x / ahead)
+        }
+        let glow = Color.white.opacity(isDark ? 0.55 : 0.85)
+        return RingShape(innerRadius: inner + 1, outerRadius: outer - 1)
+            .fill(reveal.gradient(color: glow) { a in
+                max(light(a), light(a + 360)) * reveal.alpha(a)   // second term: the light crossing twelve o'clock at the end
+            })
+            .frame(width: canvas, height: canvas)
+            .blur(radius: 4)
+            .blendMode(isDark ? .plusLighter : .normal)
+            .opacity(fade)
+            .allowsHitTesting(false)
     }
 
     /// The ring material: the real macOS 26 Liquid Glass where available, the frost
     /// fallback otherwise.
     @ViewBuilder
-    private var liquidMaterial: some View {
-        let o = layout.outerRadius, ir = layout.innerRadius
+    private func liquidMaterial(in band: AnyShape, side: CGFloat) -> some View {
+        let o = side / 2, ir = layout.innerRadius * side / (2 * layout.outerRadius)
         // `.glassEffect` only EXISTS in the macOS 26 SDK (Xcode 26 / Swift 6.2). A
         // runtime `#available` doesn't help the compiler resolve the symbol on older
         // SDKs, so gate it at compile time too — older toolchains build the fallback.
@@ -755,19 +919,19 @@ struct WheelActionsView: View {
             // is the material's own.
             Color.clear
                 .frame(width: o * 2, height: o * 2)
-                .glassEffect(.regular, in: RingShape(innerRadius: ir, outerRadius: o))
+                .glassEffect(.regular, in: band)
         } else {
-            liquidFrostFallback
+            liquidFrostFallback(o: o, ir: ir).mask(band)
         }
         #else
-        liquidFrostFallback
+        liquidFrostFallback(o: o, ir: ir).mask(band)
         #endif
     }
 
     /// Pre-macOS-26 fallback: a translucent frosted ring with soft gradient depth +
     /// sheen + a masked specular hotspot (no borders).
-    private var liquidFrostFallback: some View {
-        let o = layout.outerRadius, ir = layout.innerRadius, tube = o - ir, mid = layout.midRadius
+    private func liquidFrostFallback(o: CGFloat, ir: CGFloat) -> some View {
+        let tube = o - ir, mid = (o + ir) / 2
         let dark = isDark
         return ZStack {
             LiquidGlassBlur(dark: dark)
@@ -806,13 +970,27 @@ struct WheelActionsView: View {
             .frame(width: canvas, height: canvas)
     }
 
-    private var liquidIcons: some View {
-        let d = canvas, mid = layout.midRadius
+    private func liquidIcons(t: Double, sweep: Bool, spin: Bool, grow: CGFloat, turn: Double) -> some View {
+        let d = canvas, mid = layout.midRadius * grow
         let dark = isDark
+        let n = Double(max(actions.count, 1))
         return ForEach(Array(actions.enumerated()), id: \.element.id) { idx, action in
             let a = angles(idx)
-            let m = a.mid.radians
+            let m = (a.mid.degrees + turn) * .pi / 180
             let hot = hovered == action.id
+            // How far this slice's own entrance has got, 0…1.
+            let k: Double = {
+                if sweep {   // as the middle of the sweep's soft leading end passes the slice's middle
+                    let pass = (Double(idx) + 0.5) / n
+                    return min(max((t - pass + 0.03) / 0.16, 0), 1)
+                }
+                if spin {    // one after another
+                    let from = 0.12 + Double(idx) * 0.045
+                    return min(max((t - from) / 0.35, 0), 1)
+                }
+                return 1
+            }()
+            let pop = sweep ? 0.55 + 0.45 * Self.backOut(k) : (spin ? 0.7 + 0.3 * k : 1)
             VStack(spacing: 2) {
                 if layout.showIcons {
                     ActionIconView(action, size: 15)
@@ -834,9 +1012,19 @@ struct WheelActionsView: View {
             // text-shadow — light: white .6, dark: black .55).
             .shadow(color: dark ? .black.opacity(0.55) : .white.opacity(0.6),
                     radius: dark ? 1.5 : 2)
-            // NO scaleEffect — selecting a slice must NOT enlarge it (per the user).
+            // NO scaleEffect on hover — selecting a slice must NOT enlarge it (per the
+            // user). The one below is the entrance only, and is exactly 1 at rest.
+            .scaleEffect(pop)
+            .blur(radius: sweep ? (1 - k) * 4 : 0)
+            .opacity(k)
             .position(x: d / 2 + cos(m) * mid, y: d / 2 + sin(m) * mid)
         }
+    }
+
+    /// Ease-out with a small overshoot, 0…1 → 0…1 (a pop that settles).
+    private static func backOut(_ x: Double) -> Double {
+        let c = 2.0, y = x - 1
+        return 1 + (c + 1) * y * y * y + c * y * y
     }
 
     /// Whether the pointer is out past the main ring while `id`'s second ring is open.

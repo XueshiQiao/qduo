@@ -64,6 +64,13 @@ final class PopBarPanelModel: ObservableObject {
     @Published var donutDividers = false
     /// Whether the liquid style draws dividers between slices. Seeded on each show.
     @Published var liquidDividers = false
+    /// How the Liquid ring comes in. Seeded on each show.
+    var wheelAppear: WheelAppear = .sweep
+    /// How fast the Liquid ring's entrance plays. Seeded on each show.
+    var wheelAppearSpeed: Double = 1
+    /// Bumped on every show, so a wheel that stays on screen between popups still
+    /// plays its entrance again.
+    @Published var appearToken = 0
     /// Capsule icon / caption point sizes. Seeded on each show; `@Published` so a
     /// settings slider re-renders the showing preview.
     @Published var capsuleIconSize = PopBarPreferences.capsuleIconSizeDefault
@@ -87,6 +94,8 @@ final class PopBarPanelModel: ObservableObject {
         capsuleBorder = PopBarPreferences.capsuleBorder
         donutDividers = PopBarPreferences.wheelDonutDividers
         liquidDividers = PopBarPreferences.wheelLiquidDividers
+        wheelAppear = PopBarPreferences.wheelAppear
+        wheelAppearSpeed = PopBarPreferences.wheelAppearSpeed
     }
 
     /// Wired by the controller.
@@ -167,6 +176,9 @@ struct PopBarContentView: View {
                                  skin: wheelSkin,
                                  autoHideOnExit: model.autoHideOnExitRing,
                                  liquidDividers: model.liquidDividers,
+                                 appear: model.wheelAppear,
+                                 appearSpeed: model.wheelAppearSpeed,
+                                 appearToken: model.appearToken,
                                  drawsDonutInline: model.drawsDonutInline,
                                  hitRegion: model.wheelHitRegion,
                                  onExitRing: { model.onExitRing?() }) { action in

@@ -15,6 +15,20 @@ enum PopBarStyle: String, CaseIterable, Hashable {
     var isWheel: Bool { self == .liquidGlass || self == .donut }
 }
 
+/// How the Liquid ring comes in when it pops up (user 2026-12-09: it used to just
+/// appear all at once, "咔"; they picked these two from the options page
+/// `design/ring-appear-options.html`).
+enum WheelAppear: String, CaseIterable, Hashable {
+    /// All at once, as before.
+    case none
+    /// The ring grows clockwise from the first slice's edge, a soft band of light
+    /// riding its leading edge; each slice's icon and name come in as it is reached.
+    case sweep
+    /// The ring turns in from half a turn back while growing to size; the icons and
+    /// names stay upright and come in one after another.
+    case spin
+}
+
 /// What a `compare` result panel shows (issue #12).
 enum CompareView: String, CaseIterable, Hashable {
     /// The selection above the result, with the changes marked.
@@ -44,6 +58,8 @@ enum PopBarPreferences {
         static let ignoreAddressBars  = "popup.ignoreAddressBars"
         static let wheelDonutDividers = "wheel.donutDividers"
         static let wheelLiquidDividers = "wheel.liquidDividers"
+        static let wheelAppear        = "wheel.appear"
+        static let wheelAppearSpeed   = "wheel.appearSpeed"
         static let capsuleIconSize    = "capsule.iconSize"
         static let capsuleLabelSize   = "capsule.labelSize"
         static let capsuleBorder      = "capsule.border"
@@ -236,6 +252,22 @@ enum PopBarPreferences {
         set { config.set(P.wheelLiquidDividers, newValue) }
     }
 
+    /// How the Liquid ring comes in when it pops up (`WheelAppear`). Default: the
+    /// clockwise sweep.
+    static var wheelAppear: WheelAppear {
+        get { WheelAppear(rawValue: config.string(P.wheelAppear, default: "")) ?? .sweep }
+        set { config.set(P.wheelAppear, newValue.rawValue) }
+    }
+
+    /// The speeds offered for the Liquid ring's entrance (1 = normal, 1.25 a little
+    /// faster, 0.1 = ten times slower, for looking at it closely).
+    static let wheelAppearSpeeds: [Double] = [1.25, 1, 0.5, 0.25, 0.1]
+    /// How fast the Liquid ring's entrance plays, 0.1…1.25. Default 1.
+    static var wheelAppearSpeed: Double {
+        get { min(max(config.double(P.wheelAppearSpeed, default: 1), 0.1), 1.25) }
+        set { config.set(P.wheelAppearSpeed, min(max(newValue, 0.1), 1.25)) }
+    }
+
     /// Whether the 3D style carves a groove between neighbouring slices. Default OFF, like the Liquid ring.
     static var wheelDonutDividers: Bool {
         get { config.bool(P.wheelDonutDividers, default: false) }
@@ -280,6 +312,8 @@ enum PopBarPreferences {
         case .liquidGlass:
             ring(.liquidGlass).reset()
             wheelLiquidDividers = false
+            wheelAppear = .sweep
+            wheelAppearSpeed = 1
         case .donut:
             ring(.donut).reset()
             wheelDonutDividers = false

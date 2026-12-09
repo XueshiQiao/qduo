@@ -161,6 +161,24 @@ struct GeneralPage: View {
                                          set: { store.setWheelLiquidDividers($0) })) {
                         iconLabel("circle.dotted", .indigo, L("popbar.donut.dividers"))
                     }
+                    Picker(selection: Binding(get: { store.wheelAppear },
+                                              set: { store.setWheelAppear($0) })) {
+                        ForEach(WheelAppear.allCases, id: \.self) { Text(L("popbar.appear.\($0.rawValue)")).tag($0) }
+                    } label: {
+                        iconLabel("sparkles", .indigo, L("popbar.appear"))
+                    }
+                    .accessibilityIdentifier("popbar.appear")
+                    if store.wheelAppear != .none {
+                        Picker(selection: Binding(get: { store.wheelAppearSpeed },
+                                                  set: { store.setWheelAppearSpeed($0) })) {
+                            ForEach(PopBarPreferences.wheelAppearSpeeds, id: \.self) { v in
+                                Text(v == 1 ? L("popbar.appearSpeed.normal") : "\(v.formatted())×").tag(v)
+                            }
+                        } label: {
+                            iconLabel("tortoise", .indigo, L("popbar.appearSpeed"))
+                        }
+                        .accessibilityIdentifier("popbar.appearSpeed")
+                    }
                 }
                 if store.style == .donut {
                     Toggle(isOn: Binding(get: { store.wheelDonutDividers },

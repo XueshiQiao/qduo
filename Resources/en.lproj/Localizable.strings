@@ -76,6 +76,12 @@
 "popbar.advanced.hide" = "Hide";
 "popbar.advanced.collapsed" = "Sizes, dividers and other fine-tuning for this style. Click Show to open them.";
 "popbar.donut.dividers" = "Show dividers between slices";
+"popbar.appear" = "Entrance";
+"popbar.appear.none" = "None";
+"popbar.appear.sweep" = "Clockwise sweep";
+"popbar.appear.spin" = "Spin in";
+"popbar.appearSpeed" = "Entrance speed";
+"popbar.appearSpeed.normal" = "Normal";
 "popbar.wheel.outer" = "Outer radius";
 "popbar.wheel.inner" = "Inner radius";
 "popbar.wheel.subSeam" = "Submenu gap";

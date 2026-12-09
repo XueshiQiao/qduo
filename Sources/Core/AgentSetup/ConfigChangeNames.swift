@@ -93,6 +93,8 @@ enum ConfigChangeNames {
 
             // Stored with the liquid-glass ring's knobs, but each belongs to its own style.
             "wheel.liquidDividers": Name(section: "popbar.style.liquid", label: "popbar.donut.dividers", value: .toggle),
+            "wheel.appear": Name(section: "popbar.style.liquid", label: "popbar.appear", value: .choice(prefix: "popbar.appear")),
+            "wheel.appearSpeed": Name(section: "popbar.style.liquid", label: "popbar.appearSpeed"),
             "wheel.donutDividers": Name(section: "popbar.style.donut", label: "popbar.donut.dividers", value: .toggle),
 
             "capsule.iconSize": Name(section: "popbar.style.capsule", label: "popbar.capsule.iconSize"),

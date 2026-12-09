@@ -75,6 +75,12 @@
 "popbar.advanced.hide" = "隐藏";
 "popbar.advanced.collapsed" = "这个样式的尺寸、分隔缝等细调都在这里，点「显示」展开。";
 "popbar.donut.dividers" = "显示扇区之间的分隔缝";
+"popbar.appear" = "出现动画";
+"popbar.appear.none" = "直接出现";
+"popbar.appear.sweep" = "顺时针展开";
+"popbar.appear.spin" = "旋入";
+"popbar.appearSpeed" = "动画速度";
+"popbar.appearSpeed.normal" = "正常";
 "popbar.wheel.outer" = "外环半径";
 "popbar.wheel.inner" = "内环半径";
 "popbar.wheel.subSeam" = "二级菜单间距";

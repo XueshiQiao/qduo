@@ -21,6 +21,8 @@ final class PopBarStore: ObservableObject {
     @Published var wheelAutoHideOnExit = false
     @Published var wheelDonutDividers = false
     @Published var wheelLiquidDividers = false
+    @Published var wheelAppear: WheelAppear = .sweep
+    @Published var wheelAppearSpeed: Double = 1
     @Published var wheelSubSeam: Double = 0
     @Published var wheelSubThickness: Double = 0
     @Published var wheelSubItemWidth: Double = 0
@@ -104,6 +106,8 @@ final class PopBarStore: ObservableObject {
         set(\.wheelSubItemWidth, ring.subItemWidth)
         set(\.wheelDonutDividers, PopBarPreferences.wheelDonutDividers)
         set(\.wheelLiquidDividers, PopBarPreferences.wheelLiquidDividers)
+        set(\.wheelAppear, PopBarPreferences.wheelAppear)
+        set(\.wheelAppearSpeed, PopBarPreferences.wheelAppearSpeed)
         set(\.capsuleIconSize, PopBarPreferences.capsuleIconSize)
         set(\.capsuleLabelSize, PopBarPreferences.capsuleLabelSize)
         set(\.capsuleBorder, PopBarPreferences.capsuleBorder)
@@ -228,6 +232,8 @@ final class PopBarStore: ObservableObject {
         wheelSubItemWidth = r.subItemWidth
         wheelDonutDividers = PopBarPreferences.wheelDonutDividers
         wheelLiquidDividers = PopBarPreferences.wheelLiquidDividers
+        wheelAppear = PopBarPreferences.wheelAppear
+        wheelAppearSpeed = PopBarPreferences.wheelAppearSpeed
         capsuleIconSize = PopBarPreferences.capsuleIconSize
         capsuleLabelSize = PopBarPreferences.capsuleLabelSize
         capsuleBorder = PopBarPreferences.capsuleBorder
@@ -315,6 +321,16 @@ final class PopBarStore: ObservableObject {
     func setWheelLiquidDividers(_ on: Bool) {
         wheelLiquidDividers = on
         PopBarPreferences.wheelLiquidDividers = on
+    }
+    /// How the Liquid ring comes in. The next popup plays it.
+    func setWheelAppear(_ v: WheelAppear) {
+        wheelAppear = v
+        PopBarPreferences.wheelAppear = v
+    }
+    /// How fast the Liquid ring's entrance plays. The next popup uses it.
+    func setWheelAppearSpeed(_ v: Double) {
+        wheelAppearSpeed = v
+        PopBarPreferences.wheelAppearSpeed = v
     }
     /// Whether the 3D style shows the grooves between slices. Shown live.
     func setWheelDonutDividers(_ on: Bool) {

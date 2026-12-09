@@ -297,6 +297,7 @@ final class PopBarPanel {
         resultTopY = nil   // a fresh popup re-anchors; the result top re-locks on its first result fit
         setPinned(false)   // a fresh popup always starts unpinned
         updateWheelChrome()   // ring hit-test + no window shadow, both scoped to the wheel
+        model.appearToken &+= 1   // the ring plays its entrance again (WheelAppear)
         // Let SwiftUI lay out the actions row, then size + place the window.
         DispatchQueue.main.async { [weak self] in
             self?.fitAndPlace()
