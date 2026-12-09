@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>QDuo 圆环出现动画 · 几种方案</title>
+<!--
+  用户 2026-12-09：选中文字后圆环现在是「咔」一下直接出来，想要一个酷一点的出现动画。
+  用户自己的想法：从 12 点方向顺时针转一圈，圈扫过哪个按钮，哪个按钮就动态地显示出来。
+  这一页只演示动画效果，圆环的样子不要求和 app 一模一样（尺寸照 app：外半径 114、内半径 54，8 格）。
+-->
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0b0e; color: #e9e9ee; font: 14px/1.5 -apple-system, "PingFang SC", sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+           padding: 14px 28px; background: rgba(11,11,14,0.86); backdrop-filter: blur(12px); border-bottom: 1px solid #222; }
+  h1 { font-size: 18px; margin: 0 12px 0 0; font-weight: 650; }
+  .seg { display: inline-flex; border: 1px solid #333; border-radius: 9px; overflow: hidden; }
+  .seg button { background: none; border: 0; color: #bbb; padding: 6px 12px; font: inherit; cursor: pointer; }
+  .seg button.on { background: #2f6bff; color: #fff; }
+  .btn { background: #222; border: 1px solid #333; color: #ddd; padding: 6px 14px; border-radius: 9px; font: inherit; cursor: pointer; }
+  .hint { color: #888; font-size: 13px; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 22px; padding: 26px 28px 60px; }
+  .card { background: #121216; border: 1px solid #23232a; border-radius: 16px; overflow: hidden; cursor: pointer; }
+  .card.base { border-color: #3a3a44; }
+  .stage { position: relative; height: 330px; overflow: hidden;
+           background: radial-gradient(120% 90% at 20% 0%, #2a2d3a 0%, #15161c 55%, #0d0d11 100%); }
+  .stage .para { position: absolute; left: 26px; right: 26px; top: 22px; color: rgba(255,255,255,0.42); font-size: 15px; line-height: 1.7; }
+  .stage .para mark { background: rgba(70,130,255,0.55); color: #fff; border-radius: 2px; padding: 0 1px; }
+  .stage svg { position: absolute; left: 50%; top: 63%; width: 300px; height: 300px; margin: -150px 0 0 -150px; overflow: visible; }
+  .meta { padding: 14px 18px 16px; }
+  .meta b { font-size: 15.5px; }
+  .meta .tag { display: inline-block; margin-left: 8px; font-size: 11.5px; padding: 1px 8px; border-radius: 99px; background: #2a2a33; color: #aaa; vertical-align: 2px; }
+  .meta .tag.mine { background: rgba(47,107,255,0.22); color: #9dbbff; }
+  .meta p { margin: 6px 0 0; color: #9a9aa4; font-size: 13px; }
+  .lab { font-size: 11px; fill: rgba(255,255,255,0.88); text-anchor: middle; }
+  .ico { font-size: 15px; fill: #fff; text-anchor: middle; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>QDuo 圆环出现动画</h1>
+  <span class="hint">速度</span>
+  <div class="seg" id="speed">
+    <button data-v="1" class="on">正常</button><button data-v="0.5">慢 2 倍</button><button data-v="0.25">慢 4 倍</button>
+  </div>
+  <div class="seg" id="loop">
+    <button data-v="1" class="on">自动循环</button><button data-v="0">只放一次</button>
+  </div>
+  <button class="btn" id="all">全部重放</button>
+  <span class="hint">点任意一张卡片单独重放。第一张是现在 app 里的样子，用来对比。</span>
+</header>
+<main id="grid"></main>
+
+<script>
+// ---------- 圆环几何（照 app：外半径 114、内半径 54、8 格，第 0 格在 12 点，顺时针） ----------
+const R_OUT = 114, R_IN = 54, N = 8, GAP = 1.4;
+const SLOTS = [
+  ['A文', '翻译'], ['✎', '润色'], ['¶', '写作'], ['✦', '问 AI'],
+  ['⌕', '搜索'], ['⧉', '复制'], ['♪', '朗读'], ['···', '更多'],
+];
+const deg = (d) => d * Math.PI / 180;
+const pt = (r, a) => [r * Math.cos(deg(a)), r * Math.sin(deg(a))];
+const slotMid = (i) => -90 + i * 360 / N;            // 第 i 格中心的角度（-90 = 12 点）
+function wedge(i, rin = R_IN, rout = R_OUT) {        // 第 i 格的扇环
+  const a0 = slotMid(i) - 180 / N + GAP / 2, a1 = slotMid(i) + 180 / N - GAP / 2;
+  const [x0, y0] = pt(rout, a0), [x1, y1] = pt(rout, a1), [x2, y2] = pt(rin, a1), [x3, y3] = pt(rin, a0);
+  return `M${x0},${y0} A${rout},${rout} 0 0 1 ${x1},${y1} L${x2},${y2} A${rin},${rin} 0 0 0 ${x3},${y3} Z`;
+}
+function pie(a0, a1, r = 150) {                     // 从 a0 顺时针到 a1 的扇形（遮罩用）
+  if (a1 - a0 >= 359.99) return `M${-r},${-r} H${r} V${r} H${-r} Z`;
+  if (a1 <= a0) return 'M0,0 Z';
+  const [x0, y0] = pt(r, a0), [x1, y1] = pt(r, a1);
+  return `M0,0 L${x0},${y0} A${r},${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1},${y1} Z`;
+}
+
+// ---------- 缓动 ----------
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+const outCubic = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+const outQuint = (x) => 1 - Math.pow(1 - clamp01(x), 5);
+const inOut = (x) => { x = clamp01(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const outBack = (x, k = 1.7) => { x = clamp01(x); return 1 + (k + 1) * Math.pow(x - 1, 3) + k * Math.pow(x - 1, 2); };
+function spring(t, response = 0.36, damping = 0.9) { // SwiftUI .spring(response:dampingFraction:) 的位移
+  if (t <= 0) return 0;
+  const w = 2 * Math.PI / response, z = damping;
+  if (z >= 1) return 1 - Math.exp(-w * t) * (1 + w * t);
+  const wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
+}
+const seg = (t, a, b) => clamp01((t - a) / (b - a));   // t 在 [a, b] 里走到哪了
+
+// ---------- 每张卡片的画面骨架 ----------
+function makeStage(card, id) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '-150 -150 300 300');
+  svg.innerHTML = `
+    <defs>
+      <mask id="m${id}" maskUnits="userSpaceOnUse" x="-160" y="-160" width="320" height="320"><path class="mk" fill="#fff"/></mask>
+      <radialGradient id="g${id}"><stop offset="0" stop-color="#9cc2ff" stop-opacity="0.95"/><stop offset="1" stop-color="#9cc2ff" stop-opacity="0"/></radialGradient>
+      <filter id="b${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur class="fb" stdDeviation="0"/></filter>
+    </defs>
+    <g class="fx-under"></g>
+    <g class="ring">
+      <g class="body" mask="url(#m${id})">
+        ${SLOTS.map((_, i) => `<path class="w" d="${wedge(i)}" fill="rgba(255,255,255,0.11)" stroke="rgba(255,255,255,0.22)" stroke-width="0.8"/>`).join('')}
+      </g>
+      ${SLOTS.map(([ic, lb], i) => { const [x, y] = pt((R_IN + R_OUT) / 2, slotMid(i));
+        return `<g class="it" data-x="${x}" data-y="${y}"><text class="ico" y="-2">${ic}</text><text class="lab" y="15">${lb}</text></g>`; }).join('')}
+    </g>
+    <g class="fx-over"></g>`;
+  card.querySelector('.stage').appendChild(svg);
+  return {
+    svg, ring: svg.querySelector('.ring'), body: svg.querySelector('.body'), mask: svg.querySelector('.mk'),
+    wedges: [...svg.querySelectorAll('.w')], items: [...svg.querySelectorAll('.it')],
+    under: svg.querySelector('.fx-under'), over: svg.querySelector('.fx-over'), id,
+  };
+}
+// 每帧先把东西摆回「完全显示」，各方案只改自己要动的部分
+function reset(s) {
+  s.ring.setAttribute('transform', ''); s.ring.style.opacity = 1;
+  s.mask.setAttribute('d', pie(0, 360));
+  s.wedges.forEach((w, i) => { w.setAttribute('d', wedge(i)); w.setAttribute('transform', ''); w.style.opacity = 1; w.setAttribute('fill', 'rgba(255,255,255,0.11)'); w.setAttribute('stroke', 'rgba(255,255,255,0.22)'); });
+  s.items.forEach((g) => setItem(g, 1, 1, 0, 0, 0));
+  s.under.innerHTML = ''; s.over.innerHTML = '';
+}
+function setItem(g, o, sc, dx = 0, dy = 0, rot = 0, blur = 0) {
+  const x = +g.dataset.x + dx, y = +g.dataset.y + dy;
+  g.setAttribute('transform', `translate(${x},${y}) rotate(${rot}) scale(${sc})`);
+  g.style.opacity = o; g.style.filter = blur > 0.05 ? `blur(${blur}px)` : '';
+}
+const CURSOR = [92, 40]; // 光标（选区结尾）相对圆心的位置：「从光标绽开」那种用
+
+// ---------- 各个方案 ----------
+// render(s, t)：t 是从弹出开始的秒数（已经按速度换算过）
+const VARIANTS = [
+  {
+    name: '现在的样子', tag: '对比', dur: 0.5, base: true,
+    desc: '弹簧缩放 + 淡入（SwiftUI spring 0.36 秒），整个圆环一起出来。',
+    render(s, t) { const k = spring(t); s.ring.setAttribute('transform', `scale(${0.85 + 0.15 * k})`); s.ring.style.opacity = clamp01(t / 0.12); },
+  },
+  {
+    name: '顺时针扫开', tag: '你的想法', mine: true, dur: 0.75,
+    desc: '从 12 点开始，一道亮边顺时针扫一圈，圆环跟着长出来；扫过哪一格，那一格的图标和字就弹出来。',
+    render(s, t) {
+      const T = 0.42, p = outCubic(t / T), a = -90 + 360 * p;
+      s.mask.setAttribute('d', pie(-90, a));
+      // 扫过的那条亮边
+      if (p < 1) { const [x0, y0] = pt(R_IN - 4, a), [x1, y1] = pt(R_OUT + 4, a);
+        s.over.innerHTML = `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="#cfe0ff" stroke-width="2.4" stroke-linecap="round" opacity="${0.9 * (1 - p * 0.4)}"/>`; }
+      s.items.forEach((g, i) => {
+        const pass = (slotMid(i) + 90) / 360;                     // 亮边扫过这一格中心的进度
+        const tp = T * (1 - Math.cbrt(1 - pass));                 // 反解出时间
+        const k = seg(t, tp - 0.02, tp + 0.2);
+        setItem(g, clamp01(k * 1.6), 0.4 + 0.6 * outBack(k, 2.2));
+      });
+    },
+  },
+  {
+    name: '顺时针扫开 · 带光点', tag: '你的想法的变体', mine: true, dur: 0.85,
+    desc: '一颗光点沿着圆环跑一圈，身后拖着光尾；光点经过哪一格，那一格从里往外鼓出来，图标跟着亮起。',
+    render(s, t) {
+      const T = 0.48, p = inOut(t / T), a = -90 + 360 * p;
+      s.mask.setAttribute('d', pie(-90, a + 2));
+      s.wedges.forEach((w, i) => {
+        const pass = (slotMid(i) + 90) / 360, k = outBack(seg(p, pass - 0.08, pass + 0.12), 2);
+        w.setAttribute('d', wedge(i, R_IN + (1 - k) * 22, R_IN + (R_OUT - R_IN) * (0.35 + 0.65 * k)));
+      });
+      s.items.forEach((g, i) => { const pass = (slotMid(i) + 90) / 360, k = seg(p, pass - 0.02, Math.min(1, pass + 0.18));
+        setItem(g, clamp01(k * 1.5), 0.7 + 0.3 * outCubic(k), 0, 0, 0, (1 - k) * 4); });
+      if (t < T + 0.25) {
+        const fade = 1 - seg(t, T, T + 0.25), [cx, cy] = pt((R_IN + R_OUT) / 2, a);
+        let tail = '';
+        for (let j = 1; j <= 10; j++) { const [x, y] = pt((R_IN + R_OUT) / 2, a - j * 6 * (1 - p * 0.3));
+          tail += `<circle cx="${x}" cy="${y}" r="${7 - j * 0.55}" fill="#bcd4ff" opacity="${(0.5 - j * 0.045) * fade}"/>`; }
+        s.over.innerHTML = tail + `<circle cx="${cx}" cy="${cy}" r="26" fill="url(#g${s.id})" opacity="${fade}"/><circle cx="${cx}" cy="${cy}" r="5" fill="#fff" opacity="${fade}"/>`;
+      }
+    },
+  },
+  {
+    name: '两边对开', tag: '对称', dur: 0.7,
+    desc: '从 12 点同时往左右两边长，在 6 点合上；按钮也左右成对地出来，比转一整圈快一半。',
+    render(s, t) {
+      const T = 0.32, p = outCubic(t / T), half = 180 * p;
+      s.mask.setAttribute('d', pie(-90 - half, -90 + half));
+      s.items.forEach((g, i) => {
+        const off = Math.abs(((slotMid(i) + 90 + 540) % 360) - 180);   // 离 12 点多少度（0～180）
+        const pass = 1 - Math.cbrt(1 - off / 180), k = seg(t, T * pass, T * pass + 0.2);
+        setItem(g, clamp01(k * 1.6), 0.5 + 0.5 * outBack(k, 2));
+      });
+    },
+  },
+  {
+    name: '从光标绽开', tag: '跟手', dur: 0.75,
+    desc: '圆环从光标（选区结尾）那一点长出来、飞到位，弹一下停住；按钮离光标近的先出来。',
+    render(s, t) {
+      const k = spring(t, 0.42, 0.72);
+      const sc = 0.15 + 0.85 * k, dx = CURSOR[0] * (1 - k), dy = CURSOR[1] * (1 - k);
+      s.ring.setAttribute('transform', `translate(${dx},${dy}) scale(${sc})`);
+      s.ring.style.opacity = clamp01(t / 0.08);
+      s.items.forEach((g, i) => {
+        const [x, y] = [+g.dataset.x, +g.dataset.y], d = Math.hypot(x - CURSOR[0], y - CURSOR[1]) / 260;
+        const kk = seg(t, 0.06 + d * 0.22, 0.26 + d * 0.22);
+        setItem(g, kk, 0.6 + 0.4 * outBack(kk, 2.4));
+      });
+    },
+  },
+  {
+    name: '花瓣依次飞入', tag: '有节奏', dur: 0.8,
+    desc: '8 格像花瓣一样，顺时针一片接一片从圆心飞出去、落到位，每片带着自己的图标。',
+    render(s, t) {
+      s.wedges.forEach((w, i) => {
+        const k = outBack(seg(t, i * 0.035, i * 0.035 + 0.26), 1.6), [ux, uy] = pt(1, slotMid(i));
+        const r = -34 * (1 - k);
+        w.setAttribute('transform', `translate(${ux * r},${uy * r}) scale(${0.6 + 0.4 * k})`);
+        w.style.opacity = clamp01(k * 2);
+        const g = s.items[i]; setItem(g, clamp01(k * 1.8), 0.6 + 0.4 * k, ux * r, uy * r);
+      });
+    },
+  },
+  {
+    name: '描一圈再填满', tag: '精致', dur: 0.9,
+    desc: '先用一条细线顺时针描出一个圆，接着这条线往里外两边变粗成圆环，按钮从模糊变清楚。',
+    render(s, t) {
+      const mid = (R_IN + R_OUT) / 2, T1 = 0.3, p = outQuint(t / T1);
+      const k = outBack(seg(t, T1 - 0.05, T1 + 0.28), 1.3);
+      const hw = 1.2 + (R_OUT - R_IN) / 2 * k - 1.2 * k;
+      s.wedges.forEach((w, i) => w.setAttribute('d', wedge(i, mid - hw, mid + hw)));
+      s.body.style.opacity = k > 0.01 ? 1 : 0;
+      if (k < 1) { const C = 2 * Math.PI * mid;
+        s.under.innerHTML = `<circle r="${mid}" fill="none" stroke="#dfe8ff" stroke-width="2" transform="rotate(-90)"
+          stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - p)}" opacity="${1 - k}"/>`; }
+      s.items.forEach((g, i) => { const kk = seg(t, T1 + 0.05 + i * 0.02, T1 + 0.3 + i * 0.02); setItem(g, kk, 0.85 + 0.15 * kk, 0, 0, 0, (1 - kk) * 6); });
+    },
+  },
+  {
+    name: '旋入', tag: '动感', dur: 0.7,
+    desc: '整个圆环逆着转半圈、一边放大一边转到位；字始终保持正着，不跟着转。',
+    render(s, t) {
+      const k = spring(t, 0.45, 0.82), rot = -150 * (1 - k);
+      s.ring.setAttribute('transform', `rotate(${rot}) scale(${0.55 + 0.45 * k})`);
+      s.ring.style.opacity = clamp01(t / 0.1);
+      s.items.forEach((g, i) => { const kk = seg(t, 0.05 + i * 0.025, 0.28 + i * 0.025); setItem(g, kk, 0.7 + 0.3 * kk, 0, 0, -rot); });
+    },
+  },
+  {
+    name: '水滴变圆环', tag: '液态', dur: 0.85,
+    desc: '先冒出一颗实心的小水滴，鼓起来的同时中间破开一个洞，变成圆环，洞口还会晃一下。',
+    render(s, t) {
+      const k1 = spring(t, 0.3, 0.75), k2 = spring(t - 0.12, 0.38, 0.55);
+      const rout = R_OUT * (0.25 + 0.75 * k1), rin = Math.max(0, R_IN * k2);
+      const solid = 1 - clamp01(k2);   // 还是实心水滴的时候：颜色亮一点、偏蓝，不画缝隙和描边
+      s.wedges.forEach((w, i) => { w.setAttribute('d', wedge(i, Math.min(rin, rout - 2), rout));
+        w.setAttribute('fill', `rgba(${255 - 90 * solid},${255 - 40 * solid},255,${0.11 + 0.14 * solid})`);
+        w.setAttribute('stroke', `rgba(255,255,255,${0.22 * (1 - solid)})`); });
+      if (solid > 0.02) s.under.innerHTML = `<circle r="${rout}" fill="rgba(165,200,255,${0.16 * solid})"/>`;
+      s.ring.style.opacity = clamp01(t / 0.06);
+      s.items.forEach((g, i) => { const kk = seg(t, 0.22 + i * 0.018, 0.42 + i * 0.018); setItem(g, kk, 0.6 + 0.4 * outBack(kk, 2)); });
+    },
+  },
+  {
+    name: '涟漪', tag: '轻盈', dur: 0.85,
+    desc: '先荡开一圈水波纹，圆环随着波纹从小到大浮出来；波纹扫过按钮时，按钮轻轻跳一下。',
+    render(s, t) {
+      const k = outCubic(t / 0.34);
+      s.ring.setAttribute('transform', `scale(${0.7 + 0.3 * k})`); s.ring.style.opacity = k;
+      const wr = 30 + 150 * outCubic(t / 0.55), wo = 0.7 * (1 - seg(t, 0.1, 0.55));
+      s.under.innerHTML = `<circle r="${wr}" fill="none" stroke="#cfe0ff" stroke-width="${3 - 2 * seg(t, 0, 0.55)}" opacity="${wo}"/>`;
+      s.items.forEach((g) => { const kk = seg(t, 0.12, 0.3), bump = Math.sin(Math.PI * seg(t, 0.18, 0.4)) * 0.18;
+        setItem(g, kk, 0.8 + 0.2 * kk + bump); });
+    },
+  },
+];
+
+// ---------- 播放 ----------
+const grid = document.getElementById('grid');
+let speed = 1, loop = true;
+const PARA = '好的排版，让人看见想法，而不是字母。选中一段文字，<mark>QDuo 的圆环就出现在光标旁边</mark>，翻译、润色、搜索，点一下就好。';
+const cards = VARIANTS.map((v, i) => {
+  const card = document.createElement('div');
+  card.className = 'card' + (v.base ? ' base' : '');
+  card.innerHTML = `<div class="stage"><div class="para">${PARA}</div></div>
+    <div class="meta"><b>${i}. ${v.name}</b><span class="tag ${v.mine ? 'mine' : ''}">${v.tag}</span><p>${v.desc}</p></div>`;
+  grid.appendChild(card);
+  const s = makeStage(card, i);
+  const c = { v, s, start: performance.now() + 400 };
+  card.addEventListener('click', () => { c.start = performance.now(); });
+  return c;
+});
+const HOLD = 1.3, PRE = 0.35; // 每次放完停 1.3 秒，开头先空 0.35 秒（模拟刚选完文字）
+const FREEZE = new URLSearchParams(location.search).get('t'); // ?t=0.2：所有卡片定格在弹出后 0.2 秒（检查画面用）
+function frame(now) {
+  for (const c of cards) {
+    const t = FREEZE !== null ? PRE + +FREEZE : (now - c.start) / 1000 * speed;
+    const cycle = PRE + c.v.dur + HOLD;
+    if (FREEZE === null && loop && t > cycle) c.start = now;
+    const tt = t - PRE;
+    reset(c.s);
+    if (tt < 0) { c.s.ring.style.opacity = 0; c.s.under.innerHTML = ''; c.s.over.innerHTML = ''; continue; }
+    c.v.render(c.s, tt);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+const restartAll = () => { const n = performance.now(); cards.forEach((c) => (c.start = n)); };
+document.getElementById('all').onclick = restartAll;
+for (const [id, set] of [['speed', (v) => (speed = +v)], ['loop', (v) => (loop = v === '1')]]) {
+  document.querySelectorAll(`#${id} button`).forEach((b) => b.onclick = () => {
+    document.querySelectorAll(`#${id} button`).forEach((x) => x.classList.remove('on')); b.classList.add('on'); set(b.dataset.v); restartAll();
+  });
+}
+</script>
+</body>
+</html>
