@@ -47,6 +47,7 @@
   .light .cursor { background: #222; } .dark .cursor { background: #eee; }
   .meta { padding: 14px 18px 16px; }
   .meta b { font-size: 15.5px; }
+  .meta .no { display: inline-block; min-width: 24px; height: 24px; line-height: 24px; margin-right: 8px; border-radius: 7px; background: #2f6bff; color: #fff; text-align: center; font-size: 14px; font-weight: 700; }
   .meta .tag { display: inline-block; margin-left: 8px; font-size: 11.5px; padding: 1px 8px; border-radius: 99px; background: #2a2a33; color: #aaa; vertical-align: 2px; }
   .meta .tag.pick { background: rgba(255,170,40,0.2); color: #ffc670; }
   .meta .tag.now { background: rgba(47,107,255,0.22); color: #9dbbff; }
@@ -148,7 +149,7 @@ V.push({ id: 'spin', base: true, tag: ['now', 'app 现在'], name: '旋入（现
       icon(i) { const k = clamp01((t - (0.12 + i * 0.045)) / 0.35); return { r: MID * g, k, scale: 0.7 + 0.3 * k, blur: 0 }; } };
   } });
 
-V.push({ id: 'bloom', tag: ['pick', 'Fable 推荐 ①'], name: '向外绽开',
+V.push({ id: 'bloom', tag: ['pick', 'Fable 推荐第 1'], name: '向外绽开',
   see: '先在中间的洞边上出现一圈很细的玻璃，然后向外长宽到原来的宽度，稍微冲过一点再回来。图标跟着玻璃带的中间往外走，落位时变清楚。',
   origin: '没有起点：从鼠标所在的中心往外长，和旋入一样自然。相当于把「顺时针扫」换成「沿半径往外扫」。',
   dur: 1.0,
@@ -179,9 +180,9 @@ V.push({ id: 'wash', tag: ['', 'Fable'], name: '由内向外雾化显现',
       icon() { const k = smooth((r - F / 2 - MID) / 30); return { r: (MID - 6 + 6 * k) * g, k, scale: 1, blur: (1 - k) * 3 }; } };
   } });
 
-V.push({ id: 'fromsel', tag: ['pick', 'Fable 推荐 ②'], name: '从选区那边漫过来',
-  see: '和上一种一样是一道柔和的弧形边在推，但圆心放在你开始拖选的地方：圆环从选中文字那一侧先出现，最后在另一侧合上。推进的边是弧线，不是一刀切。',
-  origin: '起点有来由：就是你刚才选文字的方向。双击选词时没有拖动，起点和鼠标重合，自动变成上一种「由内向外」，不用特殊处理。',
+V.push({ id: 'fromsel', tag: ['pick', 'Fable 推荐第 2'], name: '从选区那边漫过来',
+  see: '和第 5 种一样是一道柔和的弧形边在推，但圆心放在你开始拖选的地方：圆环从选中文字那一侧先出现，最后在另一侧合上。推进的边是弧线，不是一刀切。',
+  origin: '起点有来由：就是你刚才选文字的方向。双击选词时没有拖动，起点和鼠标重合，自动变成第 5 种「由内向外雾化显现」，不用特殊处理。',
   dur: 0.7,
   frame(s) {
     const len = Math.hypot(...DRAG_FROM), cl = Math.min(len, 130) / len, cx = DRAG_FROM[0] * cl, cy = DRAG_FROM[1] * cl;
@@ -195,7 +196,7 @@ V.push({ id: 'fromsel', tag: ['pick', 'Fable 推荐 ②'], name: '从选区那�
       } };
   } });
 
-V.push({ id: 'allslices', tag: ['pick', 'Fable 推荐 ③'], name: '每格同时张开',
+V.push({ id: 'allslices', tag: ['pick', 'Fable 推荐第 3'], name: '每格同时张开',
   see: '8 格同时从各自的中间往两边显出来，相邻两格在分隔线处会合。图标在每格中间，所以最先出现。整体同时从 92% 放大到原大。',
   origin: '没有单一的起点：8 个起点对称分布，等于没有起点。',
   dur: 0.55,
@@ -208,7 +209,7 @@ V.push({ id: 'allslices', tag: ['pick', 'Fable 推荐 ③'], name: '每格同时
 
 V.push({ id: 'twoarms', tag: ['', 'Fable'], name: '从拖动方向两边合拢',
   see: '还是现在这种柔和的扫，但从你拖过来的那一侧（这里是左边 9 点）开始，同时往上、往下两边绕，最后在鼠标前方的另一侧合上。',
-  origin: '起点有来由，但还是在圆周上。双击选词时没有拖动方向，需要另定一个起点，所以 Fable 觉得不如「从选区那边漫过来」。',
+  origin: '起点有来由，但还是在圆周上。双击选词时没有拖动方向，需要另定一个起点，所以 Fable 觉得不如第 6 种「从选区那边漫过来」。',
   dur: 0.7,
   frame(s) {
     const t = appCurve(s / 0.55), F = 48, head = t * (180 + F);
@@ -252,7 +253,7 @@ const PARA = [
   '最后一行占位文字，用来让玻璃后面有内容可以模糊。',
 ];
 const grid = document.getElementById('grid');
-const cards = V.map((v) => {
+const cards = V.map((v, n) => {
   const el = document.createElement('div');
   el.className = 'card' + (v.base ? ' base' : '');
   el.innerHTML = `
@@ -260,7 +261,7 @@ const cards = V.map((v) => {
       <div class="ring"><div class="glass"><svg viewBox="0 0 ${BOX} ${BOX}"></svg></div>
         ${SLOTS.map(([a, b]) => `<div class="ico"><i>${a}</i><span>${b}</span></div>`).join('')}
       </div><div class="cursor"></div></div>
-    <div class="meta"><b>${v.name}</b>${v.tag[1] ? `<span class="tag ${v.tag[0]}">${v.tag[1]}</span>` : ''}
+    <div class="meta"><b><span class="no">${n + 1}</span>${v.name}</b>${v.tag[1] ? `<span class="tag ${v.tag[0]}">${v.tag[1]}</span>` : ''}
       <p>${v.see}</p><p class="origin">起点：${v.origin}</p></div>`;
   grid.appendChild(el);
   const c = { v, el, start: performance.now(), ring: el.querySelector('.ring'), glass: el.querySelector('.glass'),
