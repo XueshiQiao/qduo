@@ -360,29 +360,43 @@ struct WheelActionsView: View {
         }
         .frame(width: d, height: d)
         .onAppear {
-            // Re-arm the auto-hide and start closed for each fresh wheel.
-            enteredRing = false
-            pointerOnWheel = false
-            motion.reset()
-            submenu = nil
-            expanded = false
-            settledAt = nil
-            aimingUntil = nil
-            aim.restart()
-            aimRunParent = nil
-            openToken &+= 1
-            hitRegion?.outerRadius = 0
-            // The 3D ring's rising side is drawn ~2pt past the flat edge at full tilt.
-            hitRegion?.drawnOverhang = isDonut ? 4 : 0
+            startFresh()
             playAppear(appear, speed: appearSpeed)
         }
+        // A new show (or, in the settings preview, another entrance or speed).
+        // The panel only orders its window out between popups, so when the last
+        // popup ended on this ring the view is still here and `onAppear` does not
+        // run: start fresh here too, or the last popup's open second ring folds
+        // away as the ring comes back — its arc shrinking to a small ball that
+        // fades (user 2026-12-09).
         // The entrance to play comes in through the changed value, NOT read off
         // `self`: this (pre-macOS 14) `onChange` can run with the view from BEFORE
         // the change, so in the settings preview, switching the entrance from A to
         // B played A (user 2026-12-09).
         .onChange(of: AppearCue(token: appearToken, style: appear, speed: appearSpeed)) { cue in
+            startFresh()
             playAppear(cue.style, speed: cue.speed)
         }
+    }
+
+    /// Re-arm the auto-hide and start closed, flat and unlit: for each fresh wheel,
+    /// and for each new show of a wheel that stayed on screen.
+    private func startFresh() {
+        enteredRing = false
+        pointerOnWheel = false
+        motion.reset()
+        submenu = nil
+        expanded = false
+        hovered = nil        // a stayed-on wheel would otherwise open with the last slice lit
+        hoveredChild = nil
+        settledAt = nil
+        aimingUntil = nil
+        aim.restart()
+        aimRunParent = nil
+        openToken &+= 1
+        hitRegion?.outerRadius = 0
+        // The 3D ring's rising side is drawn ~2pt past the flat edge at full tilt.
+        hitRegion?.drawnOverhang = isDonut ? 4 : 0
     }
 
     /// Start the entrance from nothing. The ring is set to "not there yet" at once,
