@@ -21,7 +21,7 @@ final class PopBarStore: ObservableObject {
     @Published var wheelAutoHideOnExit = false
     @Published var wheelDonutDividers = false
     @Published var wheelLiquidDividers = false
-    @Published var wheelAppear: WheelAppear = .sweep
+    @Published var wheelAppear: WheelAppear = .none
     @Published var wheelAppearSpeed: Double = 1
     @Published var wheelSubSeam: Double = 0
     @Published var wheelSubThickness: Double = 0

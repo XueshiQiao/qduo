@@ -253,10 +253,10 @@ enum PopBarPreferences {
         set { config.set(P.wheelLiquidDividers, newValue) }
     }
 
-    /// How the Liquid ring comes in when it pops up (`WheelAppear`). Default: the
-    /// clockwise sweep.
+    /// How the Liquid ring comes in when it pops up (`WheelAppear`). Default: none,
+    /// the ring is there at once (the animations are opt-in).
     static var wheelAppear: WheelAppear {
-        get { WheelAppear(rawValue: config.string(P.wheelAppear, default: "")) ?? .sweep }
+        get { WheelAppear(rawValue: config.string(P.wheelAppear, default: "")) ?? .none }
         set { config.set(P.wheelAppear, newValue.rawValue) }
     }
 
@@ -313,7 +313,7 @@ enum PopBarPreferences {
         case .liquidGlass:
             ring(.liquidGlass).reset()
             wheelLiquidDividers = false
-            wheelAppear = .sweep
+            wheelAppear = .none
             wheelAppearSpeed = 1
         case .donut:
             ring(.donut).reset()

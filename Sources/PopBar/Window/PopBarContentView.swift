@@ -65,7 +65,7 @@ final class PopBarPanelModel: ObservableObject {
     /// Whether the liquid style draws dividers between slices. Seeded on each show.
     @Published var liquidDividers = false
     /// How the Liquid ring comes in. Seeded on each show.
-    var wheelAppear: WheelAppear = .sweep
+    var wheelAppear: WheelAppear = .none
     /// How fast the Liquid ring's entrance plays. Seeded on each show.
     var wheelAppearSpeed: Double = 1
     /// Bumped on every show, so a wheel that stays on screen between popups still
