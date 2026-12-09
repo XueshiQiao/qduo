@@ -376,7 +376,19 @@ struct WheelActionsView: View {
     /// with no animation, and only a moment later told to come in — by then the
     /// window is on screen, so the first frames of the motion are not spent behind
     /// a window that has not been ordered front yet (`PopBarPanel.show`).
+    ///
+    ///     3D ring:     only the entrances drawn from `WheelAppearFrame`; its own
+    ///                  frame clock plays them (`DonutMotion.startAppear`)
+    ///     Liquid ring: sweep and spin run on their own curves; the others run
+    ///                  `appearT` evenly from 0 to 1 over their length, and
+    ///                  `WheelAppearFrame` turns that back into seconds and eases
     private func playAppear() {
+        let speed = min(max(appearSpeed, 0.1), 1.25)
+        if isDonut {
+            motion.startAppear(appear, speed: speed)
+            appearT = 1
+            return
+        }
         guard skin == .liquid, appear != .none else { appearT = 1; return }
         var still = Transaction()
         still.disablesAnimations = true
@@ -385,12 +397,17 @@ struct WheelActionsView: View {
         // Normal speed: the sweep takes 0.67 s, the spin's spring responds in 0.61 s.
         // (These were 0.5 s / 0.46 s; the user found that too fast and picked three
         // quarters of that speed as normal.)
-        let slow = 1 / min(max(appearSpeed, 0.1), 1.25)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
-            withAnimation(style == .spin ? .spring(response: 0.613 * slow, dampingFraction: 0.8)
-                                         : .timingCurve(0.25, 0.6, 0.3, 1, duration: 0.667 * slow)) {
-                appearT = 1
+        let slow = 1 / speed
+        let animation: Animation = {
+            switch style {
+            case .spin: return .spring(response: 0.613 * slow, dampingFraction: 0.8)
+            case .sweep, .none: return .timingCurve(0.25, 0.6, 0.3, 1, duration: 0.667 * slow)
+            case .bloom, .swell, .wash, .deal:
+                return .linear(duration: WheelAppearFrame.duration(style) / (WheelAppearFrame.designRate * speed))
             }
+        }()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
+            withAnimation(animation) { appearT = 1 }
         }
     }
 
@@ -590,9 +607,7 @@ struct WheelActionsView: View {
         // the wheel's square, the hole included.
         let appearance = NSAppearance(named: surfaceDark ? .darkAqua : .aqua)
         let scene = ZStack {
-            DonutMotionReader(motion: motion) { m in
-                donutGlassBackdrop(m.outlinePath(), dark: surfaceDark, side: d)
-            }
+            DonutMotionReader(motion: motion) { m in donutGlass(m, dark: surfaceDark, side: d) }
             DonutRingView(motion: motion, targets: donutTargets,
                           surfaceDark: surfaceDark, pageDark: dark, dividers: dividers,
                           canvas: d, layout: layout, sliceCount: actions.count)
@@ -613,6 +628,18 @@ struct WheelActionsView: View {
             }
         }
         .frame(width: d, height: d)
+    }
+
+    /// The glass under the donut, faded with the entrance like the ring above it
+    /// (its outline already follows the entrance's radii).
+    private func donutGlass(_ m: DonutMotion, dark: Bool, side d: CGFloat) -> some View {
+        let f = m.appearFrame
+        return donutGlassBackdrop(m.outlinePath(), dark: dark, side: d)
+            .mask {
+                if let w = f?.washRadius { Self.washMask(radius: w, feather: f?.washFeather ?? 0, side: d) }
+                else { Rectangle() }
+            }
+            .opacity(f?.opacity ?? 1)
     }
 
     /// What sits under the glass donut's lighting. On macOS 26 the system's own
@@ -651,13 +678,18 @@ struct WheelActionsView: View {
         func flat(_ a: Double, _ r: Double) -> CGPoint {
             CGPoint(x: c + CGFloat(sin(a) * r), y: c - CGFloat(cos(a) * r))
         }
+        // While the entrance plays, the icons follow it (`WheelAppearFrame`).
+        let f = m.appearFrame
         return ZStack {
             ZStack {
                 ForEach(Array(actions.enumerated()), id: \.element.id) { idx, action in
                     let a = (Double(idx) + 0.5) * 2 * .pi / n            // clockwise from twelve
                     let hot = hovered == action.id
                     donutGlyph(action, hot: hot, soft: hot && pointerOnSecondRing(of: action.id), dark: surfaceDark)
-                        .position(flat(a, m.tubeCentre))
+                        .scaleEffect(f?.glyphScale ?? 1)
+                        .blur(radius: CGFloat(f?.glyphBlur ?? 0))
+                        .opacity((f?.glyphShown ?? 1) * (f?.opacity ?? 1))
+                        .position(flat(a, f?.glyphRadius ?? m.tubeCentre))
                 }
             }
             .frame(width: canvas, height: canvas)
@@ -833,7 +865,11 @@ struct WheelActionsView: View {
         let rest = appear == .none || t == 1   // the spin's spring overshoots past 1 on purpose: that is its settle
         let sweep = !rest && appear == .sweep, spin = !rest && appear == .spin
         let grow: CGFloat = spin ? CGFloat(0.55 + 0.45 * t) : 1
-        let o = layout.outerRadius * grow, ir = layout.innerRadius * grow
+        // Bloom, swell, wash and deal: `t` runs evenly through their length.
+        let fr = rest ? nil : WheelAppearFrame.at(appear, seconds: t * WheelAppearFrame.duration(appear),
+                                                  inner: Double(layout.innerRadius), outer: Double(layout.outerRadius))
+        let o = fr.map { CGFloat($0.outer) } ?? layout.outerRadius * grow
+        let ir = fr.map { CGFloat($0.inner) } ?? layout.innerRadius * grow
         let reveal = SweepReveal(t: min(max(t, 0), 1))
         let turn = spin ? -150 * (1 - t) : 0
         let band = AnyShape(RingShape(innerRadius: ir, outerRadius: o))
@@ -859,17 +895,40 @@ struct WheelActionsView: View {
                     liquidDividerLines
                         .scaleEffect(grow)
                         .rotationEffect(.degrees(turn))
+                        // Drawn rim to rim of the ring at rest: kept to the band while
+                        // it is thinner than that.
+                        .mask {
+                            if fr != nil {
+                                Annulus(innerRadius: ir, outerRadius: o).fill(style: FillStyle(eoFill: true))
+                                    .frame(width: o * 2, height: o * 2)
+                            } else { Rectangle() }
+                        }
                 }
             }
             .frame(width: d, height: d)
             .mask {
                 if sweep { Rectangle().fill(reveal.gradient(reveal.alpha)).frame(width: d, height: d) }
+                else if let w = fr?.washRadius { Self.washMask(radius: w, feather: fr?.washFeather ?? 0, side: d) }
                 else { Rectangle() }
             }
 
-            liquidIcons(t: rest ? 1 : reveal.iconProgress, sweep: sweep, spin: spin, grow: grow, turn: turn)
+            liquidIcons(t: rest ? 1 : reveal.iconProgress, sweep: sweep, spin: spin, grow: grow, turn: turn, frame: fr)
         }
         .frame(width: d, height: d)
+        .opacity(fr?.opacity ?? 1)
+    }
+
+    /// The wash entrance's soft circle (`WheelAppearFrame.washRadius`), as a mask
+    /// `side` points square centred on the ring: shown inside `radius - feather`,
+    /// fading to nothing at `radius`.
+    static func washMask(radius: Double, feather: Double, side: CGFloat) -> some View {
+        let r = max(radius, 0.5), solid = max(radius - feather, 0) / r
+        return Rectangle()
+            .fill(RadialGradient(gradient: Gradient(stops: [.init(color: .white, location: 0),
+                                                            .init(color: .white, location: solid),
+                                                            .init(color: .clear, location: 1)]),
+                                 center: .center, startRadius: 0, endRadius: CGFloat(r)))
+            .frame(width: side, height: side)
     }
 
     /// The ring material: the real macOS 26 Liquid Glass where available, the frost
@@ -938,8 +997,9 @@ struct WheelActionsView: View {
             .frame(width: canvas, height: canvas)
     }
 
-    private func liquidIcons(t: Double, sweep: Bool, spin: Bool, grow: CGFloat, turn: Double) -> some View {
-        let d = canvas, mid = layout.midRadius * grow
+    private func liquidIcons(t: Double, sweep: Bool, spin: Bool, grow: CGFloat, turn: Double,
+                             frame fr: WheelAppearFrame? = nil) -> some View {
+        let d = canvas, mid = fr.map { CGFloat($0.glyphRadius) } ?? layout.midRadius * grow
         let dark = isDark
         let n = Double(max(actions.count, 1))
         return ForEach(Array(actions.enumerated()), id: \.element.id) { idx, action in
@@ -956,9 +1016,9 @@ struct WheelActionsView: View {
                     let from = 0.12 + Double(idx) * 0.045
                     return min(max((t - from) / 0.35, 0), 1)
                 }
-                return 1
+                return fr?.glyphShown ?? 1
             }()
-            let pop = sweep ? 0.55 + 0.45 * Self.backOut(k) : (spin ? 0.7 + 0.3 * k : 1)
+            let pop = sweep ? 0.55 + 0.45 * Self.backOut(k) : (spin ? 0.7 + 0.3 * k : (fr?.glyphScale ?? 1))
             VStack(spacing: 2) {
                 if layout.showIcons {
                     ActionIconView(action, size: 15)
@@ -983,7 +1043,7 @@ struct WheelActionsView: View {
             // NO scaleEffect on hover — selecting a slice must NOT enlarge it (per the
             // user). The one below is the entrance only, and is exactly 1 at rest.
             .scaleEffect(pop)
-            .blur(radius: sweep ? (1 - k) * 4 : 0)
+            .blur(radius: sweep ? (1 - k) * 4 : CGFloat(fr?.glyphBlur ?? 0))
             .opacity(k)
             .position(x: d / 2 + cos(m) * mid, y: d / 2 + sin(m) * mid)
         }

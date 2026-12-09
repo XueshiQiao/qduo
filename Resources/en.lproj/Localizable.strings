@@ -80,6 +80,10 @@
 "popbar.appear.none" = "None";
 "popbar.appear.sweep" = "Clockwise sweep";
 "popbar.appear.spin" = "Spin in";
+"popbar.appear.bloom" = "Bloom outward";
+"popbar.appear.swell" = "Swell from the middle";
+"popbar.appear.wash" = "Wash outward";
+"popbar.appear.deal" = "Icons slide out";
 "popbar.appearSpeed" = "Entrance speed";
 "popbar.appearSpeed.normal" = "Normal";
 "popbar.wheel.outer" = "Outer radius";

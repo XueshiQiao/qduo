@@ -15,21 +15,6 @@ enum PopBarStyle: String, CaseIterable, Hashable {
     var isWheel: Bool { self == .liquidGlass || self == .donut }
 }
 
-/// How the Liquid ring comes in when it pops up (user 2026-12-09: it used to just
-/// appear all at once, "咔"; they picked these two from the options page
-/// `design/ring-appear-options.html`).
-enum WheelAppear: String, CaseIterable, Hashable {
-    /// All at once, as before.
-    case none
-    /// The ring fades in clockwise from the first slice's edge, both ends of the
-    /// shown part soft (no cut, no rim); each slice's icon and name come in as it
-    /// is reached.
-    case sweep
-    /// The ring turns in from half a turn back while growing to size; the icons and
-    /// names stay upright and come in one after another.
-    case spin
-}
-
 /// What a `compare` result panel shows (issue #12).
 enum CompareView: String, CaseIterable, Hashable {
     /// The selection above the result, with the changes marked.

@@ -40,6 +40,9 @@ using namespace metal;
 #define U_REACH    36
 #define U_LIFT     37   // signed: + raises the hovered slice, - presses it
 #define U_TINT     38   // how strongly the hovered slice takes the accent
+#define U_FADE     39   // the entrance: the whole ring's opacity
+#define U_WASHR    40   // the entrance: shown inside WASHR - WASHF, clear past WASHR (points from the centre)
+#define U_WASHF    41
 
 constant float PI = 3.14159265;
 
@@ -264,14 +267,18 @@ fragment float4 donutFragment(VOut in [[stage_in]],
     // Metal's pixel origin is top-left with y down; flip to y up
     float2 px = in.pos.xy;
     float2 p0 = float2(px.x - center.x, center.y - px.y) / s;
+    // The entrance fades the whole ring, and the wash shows it through a soft
+    // circle (output is premultiplied, so scaling all four channels fades it).
+    float reveal = u[U_FADE] * (1 - smoothstep(u[U_WASHR] - u[U_WASHF], u[U_WASHR], length(p0)));
+    if (reveal <= 0) return float4(0);
     float edge;
     float4 c0 = sampleAt(c, p0, edge);
-    if (edge < 0.5) return c0;
+    if (edge < 0.5) return c0 * reveal;
     const float2 offs[4] = { float2(-0.125, -0.375), float2(0.375, -0.125), float2(0.125, 0.375), float2(-0.375, 0.125) };
     float4 acc = 0; float e2;
     for (int k = 0; k < 4; k++) {
         float2 q = px + offs[k];
         acc += sampleAt(c, float2(q.x - center.x, center.y - q.y) / s, e2);
     }
-    return acc * 0.25;
+    return acc * 0.25 * reveal;
 }

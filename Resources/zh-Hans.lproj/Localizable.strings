@@ -79,6 +79,10 @@
 "popbar.appear.none" = "直接出现";
 "popbar.appear.sweep" = "顺时针展开";
 "popbar.appear.spin" = "旋入";
+"popbar.appear.bloom" = "向外绽开";
+"popbar.appear.swell" = "从中线鼓开";
+"popbar.appear.wash" = "由内向外雾化";
+"popbar.appear.deal" = "图标从中心发出";
 "popbar.appearSpeed" = "动画速度";
 "popbar.appearSpeed.normal" = "正常";
 "popbar.wheel.outer" = "外环半径";

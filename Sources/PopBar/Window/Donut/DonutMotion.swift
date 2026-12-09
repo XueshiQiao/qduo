@@ -81,6 +81,29 @@ final class DonutMotion: ObservableObject {
         onNeedsFrame?()
     }
 
+    // MARK: Entrance
+
+    /// The entrance playing now (`.none` once it is over), and how far into it we
+    /// are in design seconds (`WheelAppearFrame`).
+    private var appearStyle: WheelAppear = .none
+    private var appearClock: Double = 0
+    private var appearRate: Double = WheelAppearFrame.designRate
+
+    /// Play `style`'s entrance from its start, `speed` times its normal pace. A
+    /// style the 3D ring can't play (sweep, spin) just shows the ring.
+    func startAppear(_ style: WheelAppear, speed: Double) {
+        appearStyle = WheelAppearFrame.covers(style) ? style : .none
+        appearClock = 0
+        appearRate = WheelAppearFrame.designRate * speed
+        onNeedsFrame?()
+    }
+
+    /// The entrance's frame right now; nil when the ring is at rest.
+    var appearFrame: WheelAppearFrame? {
+        WheelAppearFrame.at(appearStyle, seconds: appearClock,
+                            inner: Double(layout.innerRadius), outer: Double(layout.outerRadius))
+    }
+
     // MARK: Animated state
 
     /// Tilt as an axis-angle vector in the ring's plane (y up); |w| is the angle.
@@ -156,6 +179,12 @@ final class DonutMotion: ObservableObject {
         }
         for i in 0..<subSel.count {
             ease(&subSel[i], i == t.hoveredChild ? 1 : 0)
+        }
+
+        // Entrance: its own clock, from the first frame drawn.
+        if appearStyle != .none {
+            appearClock += dt * appearRate
+            if appearClock >= WheelAppearFrame.duration(appearStyle) { appearStyle = .none } else { moving = true }
         }
 
         frame &+= 1
@@ -260,8 +289,15 @@ final class DonutMotion: ObservableObject {
 
     // MARK: Derived geometry
 
-    var tubeRadius: Double { Double(layout.outerRadius - layout.innerRadius) / 2 }
-    var tubeCentre: Double { Double(layout.midRadius) }
+    /// The main tube, following the entrance while one plays.
+    var tubeRadius: Double {
+        if let f = appearFrame { return (f.outer - f.inner) / 2 }
+        return Double(layout.outerRadius - layout.innerRadius) / 2
+    }
+    var tubeCentre: Double {
+        if let f = appearFrame { return (f.inner + f.outer) / 2 }
+        return Double(layout.midRadius)
+    }
     /// Height of the main tube's crest above the ring's plane.
     var crest: Double { tubeRadius * Self.squash }
 
