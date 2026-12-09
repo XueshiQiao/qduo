@@ -1,9 +1,10 @@
 import Foundation
 
 /// How the ring comes in when it pops up (user 2026-12-09: it used to just appear
-/// all at once, "咔"). Sweep and spin were picked from `design/ring-appear-options.html`
-/// and are Liquid-only; bloom, swell, wash and deal from the second round,
-/// `design/ring-appear-options-2.html`, and play on the Liquid and 3D rings.
+/// all at once, "咔"). Sweep and spin were picked from `design/ring-appear-options.html`;
+/// bloom, swell, wash and deal from the second round, `design/ring-appear-options-2.html`.
+/// All but the sweep play on the Liquid and 3D rings (spin on the 3D ring too since
+/// the user asked for it, 2026-12-09); the sweep is Liquid-only.
 enum WheelAppear: String, CaseIterable, Hashable {
     /// All at once, as before.
     case none
@@ -14,7 +15,7 @@ enum WheelAppear: String, CaseIterable, Hashable {
     /// The ring turns in from half a turn back while growing to size; the icons and
     /// names stay upright and come in one after another.
     case spin
-    /// The next four are drawn from `WheelAppearFrame` and work on the 3D ring too.
+    /// From here on drawn from `WheelAppearFrame` on the 3D ring.
     /// A thin band round the hole widens outward to full width.
     case bloom
     /// A thin band on the ring's centre line swells inward and outward.
@@ -26,15 +27,19 @@ enum WheelAppear: String, CaseIterable, Hashable {
 }
 
 /// One frame of the ring's entrance, for the entrances that only change the ring's
-/// size, fade it with a soft circle round its centre and move its icons:
-/// bloom, swell, wash and deal (`WheelAppear`). Both the Liquid ring and the 3D
-/// ring draw these from the same numbers, so the two skins move alike.
-/// (Sweep and spin are Liquid-only and drawn in `WheelActionsView.liquidVisuals`.)
+/// size, turn its dividers, fade it with a soft circle round its centre and move its
+/// icons: spin, bloom, swell, wash and deal (`WheelAppear`). The 3D ring draws all
+/// five from these numbers; the Liquid ring draws the last four from them and the
+/// spin on its own SwiftUI spring with the same numbers, so the two skins move alike.
+/// (The sweep is Liquid-only and drawn in `WheelActionsView.liquidVisuals`.)
 ///
 /// Worked out from the time since the entrance started, in "design seconds": the
 /// timings tried on `design/ring-appear-options-2.html`. Played at 0.75 of that
 /// pace at normal speed (`designRate`), the pace the user picked for the sweep.
 ///
+///     spin:   the ring grows from 55% to full size on a spring while its dividers
+///             and icons turn in from 150° back (counter-clockwise); the icons come
+///             in one after another, slice 0 first (`glyphShown(at:)`)
 ///     bloom:  a thin band hugging the hole widens outward to full width on a spring
 ///             (it overshoots a little); the icons ride the band's middle outward
 ///     swell:  a thin band on the ring's centre line swells inward and outward to
@@ -63,6 +68,28 @@ struct WheelAppearFrame: Equatable {
     var glyphShown: Double
     var glyphScale: Double = 1
     var glyphBlur: Double = 0
+    /// How far the dividers and icons are turned from their places, in degrees
+    /// clockwise (the spin starts at -150 and turns forward to 0).
+    var turn: Double = 0
+    /// The spin's spring, 0 → 1 (it overshoots a little): when set, each icon comes
+    /// in on its own, one after another, instead of all at `glyphShown`/`glyphScale`.
+    var stagger: Double?
+
+    /// How far icon `index` has come in, 0…1. With the spin's stagger, icon 0
+    /// starts at 12% of the spring and each next one 4.5% later, each taking 35%
+    /// (the same numbers as the Liquid spin in `WheelActionsView.liquidIcons`).
+    /// Example: at stagger 0.3, icon 0 is (0.3 − 0.12) / 0.35 ≈ 51% in, icon 4
+    /// (starts at 0.30) not yet.
+    func glyphShown(at index: Int) -> Double {
+        guard let t = stagger else { return glyphShown }
+        return Self.clamp((t - (0.12 + Double(index) * 0.045)) / 0.35)
+    }
+
+    /// Icon `index`'s size: with the stagger it grows from 70% as it comes in.
+    func glyphScale(at index: Int) -> Double {
+        guard stagger != nil else { return glyphScale }
+        return 0.7 + 0.3 * glyphShown(at: index)
+    }
 
     /// Normal speed plays the design timings at three quarters of their pace.
     static let designRate = 0.75
@@ -71,8 +98,8 @@ struct WheelAppearFrame: Equatable {
     /// offered on the 3D ring too).
     static func covers(_ style: WheelAppear) -> Bool {
         switch style {
-        case .bloom, .swell, .wash, .deal: return true
-        case .none, .sweep, .spin: return false
+        case .spin, .bloom, .swell, .wash, .deal: return true
+        case .none, .sweep: return false
         }
     }
 
@@ -81,8 +108,8 @@ struct WheelAppearFrame: Equatable {
         switch style {
         case .bloom: return 1.0
         case .swell, .wash: return 0.6
-        case .deal: return 0.8
-        case .none, .sweep, .spin: return 0
+        case .spin, .deal: return 0.8
+        case .none, .sweep: return 0
         }
     }
 
@@ -93,6 +120,13 @@ struct WheelAppearFrame: Equatable {
         guard covers(style), s < duration(style) else { return nil }
         let mid = (inner + outer) / 2, half = (outer - inner) / 2
         switch style {
+        case .spin:
+            // The Liquid spin's spring (response 0.613 s at normal speed = 0.46
+            // design seconds, damping 0.8); by 0.8 s it is within 0.02% of rest.
+            let t = spring(s, response: 0.46, damping: 0.8), g = 0.55 + 0.45 * t
+            return WheelAppearFrame(inner: inner * g, outer: outer * g,
+                                    glyphRadius: mid * g, glyphShown: 1,
+                                    turn: -150 * (1 - t), stagger: t)
         case .bloom:
             let t = spring(s, response: 0.5, damping: 0.78)
             let i0 = inner - 6, o0 = i0 + 14
@@ -120,7 +154,7 @@ struct WheelAppearFrame: Equatable {
             return WheelAppearFrame(inner: inner * g, outer: outer * g, opacity: e,
                                     glyphRadius: from + (mid - from) * t, glyphShown: smooth(s / 0.15),
                                     glyphScale: 0.5 + 0.5 * clamp(t), glyphBlur: (1 - clamp(t)) * 3)
-        case .none, .sweep, .spin:
+        case .none, .sweep:
             return nil
         }
     }

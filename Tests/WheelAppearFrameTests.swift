@@ -1,14 +1,14 @@
 import XCTest
 
-/// The ring's bloom, swell, wash and deal entrances (`WheelAppearFrame`) must end
+/// The ring's spin, bloom, swell, wash and deal entrances (`WheelAppearFrame`) must end
 /// exactly where the ring rests: the moment the frames stop (nil) the ring is drawn
 /// at its real size with nothing faded, so the last frame before that has to be
 /// there already, or the ring visibly jumps when the entrance ends.
 final class WheelAppearFrameTests: XCTestCase {
     private let inner = 54.0, outer = 114.0
-    private let styles: [WheelAppear] = [.bloom, .swell, .wash, .deal]
+    private let styles: [WheelAppear] = [.spin, .bloom, .swell, .wash, .deal]
 
-    func testOnlyTheFourRadialStylesAreDrawnFromFrames() {
+    func testEveryStyleButTheSweepIsDrawnFromFrames() {
         for style in WheelAppear.allCases {
             XCTAssertEqual(WheelAppearFrame.covers(style), styles.contains(style), "\(style)")
         }
@@ -24,8 +24,11 @@ final class WheelAppearFrameTests: XCTestCase {
             XCTAssertEqual(f.inner, inner, accuracy: 0.6, "\(style) inner")
             XCTAssertEqual(f.outer, outer, accuracy: 0.6, "\(style) outer")
             XCTAssertEqual(f.opacity, 1, accuracy: 0.01, "\(style) opacity")
-            XCTAssertEqual(f.glyphShown, 1, accuracy: 0.01, "\(style) icons shown")
-            XCTAssertEqual(f.glyphScale, 1, accuracy: 0.01, "\(style) icon size")
+            for i in 0..<8 {   // a ring of eight slices
+                XCTAssertEqual(f.glyphShown(at: i), 1, accuracy: 0.01, "\(style) icon \(i) shown")
+                XCTAssertEqual(f.glyphScale(at: i), 1, accuracy: 0.01, "\(style) icon \(i) size")
+            }
+            XCTAssertEqual(f.turn, 0, accuracy: 0.1, "\(style) turn")
             XCTAssertEqual(f.glyphBlur, 0, accuracy: 0.05, "\(style) icon blur")
             XCTAssertEqual(f.glyphRadius, (inner + outer) / 2, accuracy: 0.6, "\(style) icon radius")
             if let w = f.washRadius { XCTAssertGreaterThanOrEqual(w - f.washFeather, outer, "\(style) wash") }
@@ -44,6 +47,11 @@ final class WheelAppearFrameTests: XCTestCase {
         let deal = WheelAppearFrame.at(.deal, seconds: 0, inner: inner, outer: outer)!
         XCTAssertEqual(deal.opacity, 0, accuracy: 0.001)
         XCTAssertLessThan(deal.glyphRadius, inner)
+        // spin starts small, turned 150° back, with no icon in yet
+        let spin = WheelAppearFrame.at(.spin, seconds: 0, inner: inner, outer: outer)!
+        XCTAssertEqual(spin.outer, outer * 0.55, accuracy: 0.01)
+        XCTAssertEqual(spin.turn, -150, accuracy: 0.01)
+        XCTAssertEqual(spin.glyphShown(at: 0), 0, accuracy: 0.001)
     }
 
     func testSpringMatchesItsEnds() {

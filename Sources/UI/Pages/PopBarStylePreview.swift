@@ -11,6 +11,9 @@ import SwiftUI
 ///   nothing runs: the model has no action handler wired.
 /// - auto-hide. Leaving the ring must not make the preview vanish.
 ///
+/// The ring's entrance plays when the preview first shows, on every style switch
+/// (a fresh popup), and whenever the entrance or its speed is changed below.
+///
 /// The capsule's group dropdown is normally a window of its own, which the panel
 /// opens (`CapsuleSubmenu`); here the same dropdown view is drawn in the page.
 struct PopBarStylePreview: View {
@@ -71,7 +74,16 @@ struct PopBarStylePreview: View {
         .frame(maxWidth: .infinity)
         .frame(height: height)
         // The store publishes BEFORE it writes the preference, so read a turn later.
-        .onReceive(store.objectWillChange) { DispatchQueue.main.async { Self.load(model) } }
+        // Picking another entrance, or another speed for it, plays it here at once
+        // (user 2026-12-09: switching from one entrance to another should show the
+        // new one in the preview). Other settings just redraw the ring as it is.
+        .onReceive(store.objectWillChange) {
+            DispatchQueue.main.async {
+                let before = (model.wheelAppear, model.wheelAppearSpeed)
+                Self.load(model)
+                if before != (model.wheelAppear, model.wheelAppearSpeed) { model.appearToken &+= 1 }
+            }
+        }
         .onAppear { dropdown.attach(to: model) }
         .onChange(of: model.style) { _ in dropdown.close() }
     }

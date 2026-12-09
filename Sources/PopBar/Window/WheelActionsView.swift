@@ -683,12 +683,13 @@ struct WheelActionsView: View {
         return ZStack {
             ZStack {
                 ForEach(Array(actions.enumerated()), id: \.element.id) { idx, action in
-                    let a = (Double(idx) + 0.5) * 2 * .pi / n            // clockwise from twelve
+                    // clockwise from twelve; the spin turns them in from behind
+                    let a = (Double(idx) + 0.5) * 2 * .pi / n + (f?.turn ?? 0) * .pi / 180
                     let hot = hovered == action.id
                     donutGlyph(action, hot: hot, soft: hot && pointerOnSecondRing(of: action.id), dark: surfaceDark)
-                        .scaleEffect(f?.glyphScale ?? 1)
+                        .scaleEffect(f?.glyphScale(at: idx) ?? 1)
                         .blur(radius: CGFloat(f?.glyphBlur ?? 0))
-                        .opacity((f?.glyphShown ?? 1) * (f?.opacity ?? 1))
+                        .opacity((f?.glyphShown(at: idx) ?? 1) * (f?.opacity ?? 1))
                         .position(flat(a, f?.glyphRadius ?? m.tubeCentre))
                 }
             }
@@ -865,8 +866,9 @@ struct WheelActionsView: View {
         let rest = appear == .none || t == 1   // the spin's spring overshoots past 1 on purpose: that is its settle
         let sweep = !rest && appear == .sweep, spin = !rest && appear == .spin
         let grow: CGFloat = spin ? CGFloat(0.55 + 0.45 * t) : 1
-        // Bloom, swell, wash and deal: `t` runs evenly through their length.
-        let fr = rest ? nil : WheelAppearFrame.at(appear, seconds: t * WheelAppearFrame.duration(appear),
+        // Bloom, swell, wash and deal: `t` runs evenly through their length. (The
+        // spin is drawn from `t` directly here: `t` is already its spring.)
+        let fr = (rest || spin) ? nil : WheelAppearFrame.at(appear, seconds: t * WheelAppearFrame.duration(appear),
                                                   inner: Double(layout.innerRadius), outer: Double(layout.outerRadius))
         let o = fr.map { CGFloat($0.outer) } ?? layout.outerRadius * grow
         let ir = fr.map { CGFloat($0.inner) } ?? layout.innerRadius * grow

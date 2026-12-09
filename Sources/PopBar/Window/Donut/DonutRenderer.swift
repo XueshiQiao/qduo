@@ -11,8 +11,8 @@ private enum DonutUniform {
     static let unused16 = 16, dark = 17, groove = 18, base = 19, baseA = 22, accent = 23
     static let ground = 26, subOn = 27, subMid = 28, subSpan = 29, subR = 30, subr = 31
     static let subN = 32, subFull = 33, n = 34, shadow = 35, reach = 36, lift = 37, tint = 38
-    static let fade = 39, washR = 40, washF = 41
-    static let count = 42
+    static let fade = 39, washR = 40, washF = 41, turn = 42
+    static let count = 43
 }
 
 /// The donut's surface colours, per appearance (sRGB). Tuned in the
@@ -289,6 +289,7 @@ final class DonutRenderer: NSObject, MTKViewDelegate {
         u[U.fade] = Float(f?.opacity ?? 1)
         u[U.washR] = Float(f?.washRadius ?? 1e5)
         u[U.washF] = Float(max(f?.washFeather ?? 1, 0.5))
+        u[U.turn] = Float((f?.turn ?? 0) * .pi / 180)
         if let s = m.sub {
             u[U.subOn] = 1
             u[U.subMid] = Float(s.mid)

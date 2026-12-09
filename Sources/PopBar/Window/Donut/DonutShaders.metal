@@ -43,6 +43,7 @@ using namespace metal;
 #define U_FADE     39   // the entrance: the whole ring's opacity
 #define U_WASHR    40   // the entrance: shown inside WASHR - WASHF, clear past WASHR (points from the centre)
 #define U_WASHF    41
+#define U_TURN     42   // the entrance: how far the dividers are turned, radians clockwise (the spin)
 
 constant float PI = 3.14159265;
 
@@ -66,7 +67,9 @@ static float wrapPI(float a) { return a - 2 * PI * floor((a + PI) / (2 * PI)); }
 // main ring: slice index, the neighbour across the nearest divider, arc distance to it
 static void sliceInfo(thread const Ctx &c, float2 p, thread int &idx, thread int &nb, thread float &bd) {
     int n = int(c.u[U_N]);
-    float st = 2 * PI / float(n), f = cwAngle(p) / st;
+    float a = cwAngle(p) - c.u[U_TURN];          // the spin turns the dividers in
+    a -= 2 * PI * floor(a / (2 * PI));
+    float st = 2 * PI / float(n), f = a / st;
     idx = int(floor(f)) % n; float fr = fract(f), rho = length(p);
     if (fr < 0.5) { bd = fr * st * rho; nb = (idx - 1 + n) % n; }
     else          { bd = (1 - fr) * st * rho; nb = (idx + 1) % n; }

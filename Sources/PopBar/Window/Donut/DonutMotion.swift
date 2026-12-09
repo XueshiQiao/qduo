@@ -90,7 +90,7 @@ final class DonutMotion: ObservableObject {
     private var appearRate: Double = WheelAppearFrame.designRate
 
     /// Play `style`'s entrance from its start, `speed` times its normal pace. A
-    /// style the 3D ring can't play (sweep, spin) just shows the ring.
+    /// style the 3D ring can't play (the sweep) just shows the ring.
     func startAppear(_ style: WheelAppear, speed: Double) {
         appearStyle = WheelAppearFrame.covers(style) ? style : .none
         appearClock = 0
