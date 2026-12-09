@@ -303,6 +303,9 @@ enum PopBarPreferences {
         case .donut:
             ring(.donut).reset()
             wheelDonutDividers = false
+            // One entrance setting for both rings: resetting either turns it off.
+            wheelAppear = .none
+            wheelAppearSpeed = 1
         }
     }
 

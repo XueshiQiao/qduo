@@ -124,9 +124,9 @@ enum ConfigSchema {
             "liquidDividers": { "type": "boolean",
               "description": "Liquid style: draw hairline dividers between slices." },
             "appear": { "type": "string", "enum": ["none", "sweep", "spin", "bloom", "swell", "wash", "deal"],
-              "description": "How the ring comes in (Liquid and 3D styles). none = all at once; sweep = fades in clockwise from the first slice, with soft ends (Liquid only); spin = turns in from half a turn back (Liquid only); bloom = a thin band round the hole widens outward; swell = a thin band on the centre line swells both ways; wash = a soft edge travels from the hole out to the rim; deal = the ring grows in and the icons slide out from the centre. Default none." },
+              "description": "How the ring comes in (Liquid and 3D styles). none = all at once; sweep = fades in clockwise from the first slice, with soft ends (Liquid only); spin = grows in while turning in from 150° back; bloom = a thin band round the hole widens outward; swell = a thin band on the centre line swells both ways; wash = a soft edge travels from the hole out to the rim; deal = the ring grows in and the icons slide out from the centre. Off by default: the user turns it on." },
             "appearSpeed": { "type": "number", "minimum": 0.1, "maximum": 1.25,
-              "description": "Liquid style: how fast the entrance plays. 1 = normal (the sweep takes about 0.67 s), 1.25 = a little faster, 0.1 = ten times slower. Default 1." },
+              "description": "Liquid and 3D styles: how fast the entrance plays. 1 = normal (the sweep takes about 0.67 s), 1.25 = a little faster, 0.1 = ten times slower. Default 1." },
             "donutDividers": { "type": "boolean",
               "description": "3D style: carve a groove between neighbouring slices. Default false." }
           },
