@@ -21,8 +21,9 @@ enum PopBarStyle: String, CaseIterable, Hashable {
 enum WheelAppear: String, CaseIterable, Hashable {
     /// All at once, as before.
     case none
-    /// The ring grows clockwise from the first slice's edge, a soft band of light
-    /// riding its leading edge; each slice's icon and name come in as it is reached.
+    /// The ring fades in clockwise from the first slice's edge, both ends of the
+    /// shown part soft (no cut, no rim); each slice's icon and name come in as it
+    /// is reached.
     case sweep
     /// The ring turns in from half a turn back while growing to size; the icons and
     /// names stay upright and come in one after another.

@@ -154,12 +154,12 @@ struct SweepReveal {
     /// fraction of the ring.
     var iconProgress: Double { (head - Self.feather / 2) / 360 }
 
-    /// A full-turn gradient from twelve o'clock clockwise, `color` at the opacity
-    /// `value(a)` gives for every 4°.
-    func gradient(color: Color = .white, _ value: (Double) -> Double) -> AngularGradient {
+    /// A full-turn gradient from twelve o'clock clockwise, white at the opacity
+    /// `value(a)` gives for every 4° (used as a mask).
+    func gradient(_ value: (Double) -> Double) -> AngularGradient {
         let stops = (0...90).map { i -> Gradient.Stop in
             let a = Double(i) * 4
-            return .init(color: color.opacity(min(max(value(a), 0), 1)), location: a / 360)
+            return .init(color: Color.white.opacity(min(max(value(a), 0), 1)), location: a / 360)
         }
         return AngularGradient(gradient: Gradient(stops: stops), center: .center,
                                startAngle: .degrees(-90), endAngle: .degrees(270))
@@ -819,9 +819,9 @@ struct WheelActionsView: View {
     ///             mask that opens clockwise from the first slice's edge (twelve
     ///             o'clock). Neither end of the shown part has an edge: both fade to
     ///             clear (see `SweepReveal`), so there is no straight cut, no line,
-    ///             no rim along a cut. A band of light rides the leading end; a
-    ///             slice's icon and name come in, from a blur, as the end passes
-    ///             its middle
+    ///             no rim along a cut. No light rides along (tried: it read as a
+    ///             white blob that drew the eye). A slice's icon and name come in,
+    ///             from a blur, as the end passes its middle
     ///     spin:   the ring's radii grow to size while the dividers and icons turn
     ///             in from half a turn back; each icon turns the other way so it
     ///             stays upright, and they come in one after another
@@ -867,41 +867,9 @@ struct WheelActionsView: View {
                 else { Rectangle() }
             }
 
-            if sweep { sweepGlow(reveal, t: t, inner: ir, outer: o) }
-
             liquidIcons(t: rest ? 1 : reveal.iconProgress, sweep: sweep, spin: spin, grow: grow, turn: turn)
         }
         .frame(width: d, height: d)
-    }
-
-    /// The band of light on the sweeping end: a soft glow, brightest just inside
-    /// the leading fade and dying out over the 55° behind it — a light passing over
-    /// the glass, not a dot. It is faded with the ring itself, so it never shows
-    /// past the glass; it only comes in once a fair part of the ring shows, and it
-    /// fades away as the sweep finishes.
-    private func sweepGlow(_ reveal: SweepReveal, t: Double, inner: CGFloat, outer: CGFloat) -> some View {
-        // No light at the start: while only a short piece of the ring shows, the
-        // light was most of it and read as a white blob that drew the eye (per the
-        // user). It comes in once the leading end is past 90° and is full by 180°;
-        // it goes away again over the last fifth of the sweep.
-        let comeIn = min(max((reveal.head - 90) / 90, 0), 1)
-        let fade = (t < 0.8 ? 1 : max(0, (1 - t) / 0.2)) * comeIn * comeIn * (3 - 2 * comeIn)
-        let peak = reveal.head - 0.35 * SweepReveal.feather, tail = 55.0, ahead = 0.5 * SweepReveal.feather
-        // How bright the light is `a`° past twelve o'clock, before the ring's own fade.
-        func light(_ a: Double) -> Double {
-            let x = peak - a           // > 0: behind the peak
-            return x >= 0 ? max(0, 1 - x / tail) : max(0, 1 + x / ahead)
-        }
-        let glow = Color.white.opacity(isDark ? 0.55 : 0.85)
-        return RingShape(innerRadius: inner + 1, outerRadius: outer - 1)
-            .fill(reveal.gradient(color: glow) { a in
-                max(light(a), light(a + 360)) * reveal.alpha(a)   // second term: the light crossing twelve o'clock at the end
-            })
-            .frame(width: canvas, height: canvas)
-            .blur(radius: 4)
-            .blendMode(isDark ? .plusLighter : .normal)
-            .opacity(fade)
-            .allowsHitTesting(false)
     }
 
     /// The ring material: the real macOS 26 Liquid Glass where available, the frost

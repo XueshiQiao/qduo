@@ -124,7 +124,7 @@ enum ConfigSchema {
             "liquidDividers": { "type": "boolean",
               "description": "Liquid style: draw hairline dividers between slices." },
             "appear": { "type": "string", "enum": ["none", "sweep", "spin"],
-              "description": "Liquid style: how the ring comes in. none = all at once; sweep = grows clockwise from the first slice with a band of light; spin = turns in from half a turn back. Default sweep." },
+              "description": "Liquid style: how the ring comes in. none = all at once; sweep = fades in clockwise from the first slice, with soft ends; spin = turns in from half a turn back. Default sweep." },
             "appearSpeed": { "type": "number", "minimum": 0.1, "maximum": 1.25,
               "description": "Liquid style: how fast the entrance plays. 1 = normal (the sweep takes about 0.67 s), 1.25 = a little faster, 0.1 = ten times slower. Default 1." },
             "donutDividers": { "type": "boolean",
