@@ -246,6 +246,13 @@ struct WheelActionsView: View {
     /// Changes on every show (see `PopBarPanelModel.appearToken`), so the entrance
     /// plays again even when this view stays on screen between popups.
     var appearToken: Int = 0
+    /// What starts an entrance: a new show (`appearToken`), or the entrance or its
+    /// speed changed (the settings preview).
+    private struct AppearCue: Equatable {
+        let token: Int
+        let style: WheelAppear
+        let speed: Double
+    }
     /// 3D skin only: draw the ring inside this view instead of in a click-through
     /// window under it. Only for the settings-page preview, where clicks do nothing
     /// and the ring has to scroll and clip with the page.
@@ -367,9 +374,15 @@ struct WheelActionsView: View {
             hitRegion?.outerRadius = 0
             // The 3D ring's rising side is drawn ~2pt past the flat edge at full tilt.
             hitRegion?.drawnOverhang = isDonut ? 4 : 0
-            playAppear()
+            playAppear(appear, speed: appearSpeed)
         }
-        .onChange(of: appearToken) { _ in playAppear() }
+        // The entrance to play comes in through the changed value, NOT read off
+        // `self`: this (pre-macOS 14) `onChange` can run with the view from BEFORE
+        // the change, so in the settings preview, switching the entrance from A to
+        // B played A (user 2026-12-09).
+        .onChange(of: AppearCue(token: appearToken, style: appear, speed: appearSpeed)) { cue in
+            playAppear(cue.style, speed: cue.speed)
+        }
     }
 
     /// Start the entrance from nothing. The ring is set to "not there yet" at once,
@@ -382,18 +395,17 @@ struct WheelActionsView: View {
     ///     Liquid ring: sweep and spin run on their own curves; the others run
     ///                  `appearT` evenly from 0 to 1 over their length, and
     ///                  `WheelAppearFrame` turns that back into seconds and eases
-    private func playAppear() {
-        let speed = min(max(appearSpeed, 0.1), 1.25)
+    private func playAppear(_ style: WheelAppear, speed rawSpeed: Double) {
+        let speed = min(max(rawSpeed, 0.1), 1.25)
         if isDonut {
-            motion.startAppear(appear, speed: speed)
+            motion.startAppear(style, speed: speed)
             appearT = 1
             return
         }
-        guard skin == .liquid, appear != .none else { appearT = 1; return }
+        guard skin == .liquid, style != .none else { appearT = 1; return }
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) { appearT = 0 }
-        let style = appear
         // Normal speed: the sweep takes 0.67 s, the spin's spring responds in 0.61 s.
         // (These were 0.5 s / 0.46 s; the user found that too fast and picked three
         // quarters of that speed as normal.)
