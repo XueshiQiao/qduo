@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>QDuo 圆环出现动画 · 第二轮</title>
+<!--
+  用户 2026-12-09 晚：顺时针展开总得有个起点，起点放在哪里很玄妙（12 点没有来由）；
+  旋入是从中间转出来的，没有这个问题。请 Fable 一起想更酷的、没有随意起点的方案。
+  这一页演示第二轮的方案。前两张是 app 里现在的两种，用来对比。
+  圆环尺寸照 app：外半径 114、内半径 54，8 格；第 0 格从 12 点开始，顺时针。
+  玻璃用浏览器的毛玻璃（backdrop-filter）模拟，和 macOS 的水玻璃不完全一样，只看动的方式。
+  ?t=0.4 可以把所有卡片定在动画 40% 的那一帧（截图检查用）。
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0b0e; color: #e9e9ee; font: 14px/1.5 -apple-system, "PingFang SC", sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+           padding: 14px 28px; background: rgba(11,11,14,0.88); backdrop-filter: blur(12px); border-bottom: 1px solid #222; }
+  h1 { font-size: 18px; margin: 0 10px 0 0; font-weight: 650; }
+  .seg { display: inline-flex; border: 1px solid #333; border-radius: 9px; overflow: hidden; }
+  .seg button { background: none; border: 0; color: #bbb; padding: 6px 11px; font: inherit; cursor: pointer; }
+  .seg button.on { background: #2f6bff; color: #fff; }
+  .btn { background: #222; border: 1px solid #333; color: #ddd; padding: 6px 14px; border-radius: 9px; font: inherit; cursor: pointer; }
+  .hint { color: #888; font-size: 13px; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(390px, 1fr)); gap: 22px; padding: 26px 28px 60px; }
+  .card { background: #121216; border: 1px solid #23232a; border-radius: 16px; overflow: hidden; cursor: pointer; }
+  .card.base { border-color: #3a3a44; }
+  .stage { position: relative; height: 400px; overflow: hidden; }
+  .stage .bg { position: absolute; inset: 0; }
+  .light .stage .bg { background: radial-gradient(120% 90% at 20% 0%, #fdfdff 0%, #eef0f6 55%, #e3e6ee 100%); }
+  .dark .stage .bg { background: radial-gradient(120% 90% at 20% 0%, #2a2d3a 0%, #15161c 55%, #0d0d11 100%); }
+  .para { position: absolute; left: 22px; right: 22px; top: 18px; font-size: 15px; line-height: 30px; white-space: nowrap; }
+  .light .para { color: rgba(20,24,40,0.55); }
+  .dark .para { color: rgba(255,255,255,0.42); }
+  .para mark { background: rgba(70,130,255,0.5); color: inherit; border-radius: 2px; padding: 0 1px; }
+  .ring { position: absolute; width: 300px; height: 300px; left: 0; top: 0; pointer-events: none; }
+  .glass { position: absolute; inset: 0; }
+  .light .glass { background: rgba(255,255,255,0.42); backdrop-filter: blur(10px) saturate(1.5); -webkit-backdrop-filter: blur(10px) saturate(1.5); }
+  .dark .glass { background: rgba(40,42,52,0.55); backdrop-filter: blur(10px) saturate(1.4); -webkit-backdrop-filter: blur(10px) saturate(1.4); }
+  .glass svg { position: absolute; inset: 0; width: 300px; height: 300px; }
+  .ico { position: absolute; left: 0; top: 0; width: 60px; margin-left: -30px; margin-top: -17px; text-align: center; will-change: transform, filter, opacity; }
+  .ico i { display: block; font-style: normal; font-size: 15px; font-weight: 600; line-height: 18px; }
+  .ico span { display: block; font-size: 10.5px; line-height: 14px; }
+  .light .ico { color: #1d2540; text-shadow: 0 0 3px rgba(255,255,255,0.8); }
+  .dark .ico { color: #f2f3f8; text-shadow: 0 0 3px rgba(0,0,0,0.6); }
+  .cursor { position: absolute; width: 2px; height: 20px; margin: -10px 0 0 -1px; border-radius: 1px; }
+  .light .cursor { background: #222; } .dark .cursor { background: #eee; }
+  .meta { padding: 14px 18px 16px; }
+  .meta b { font-size: 15.5px; }
+  .meta .tag { display: inline-block; margin-left: 8px; font-size: 11.5px; padding: 1px 8px; border-radius: 99px; background: #2a2a33; color: #aaa; vertical-align: 2px; }
+  .meta .tag.pick { background: rgba(255,170,40,0.2); color: #ffc670; }
+  .meta .tag.now { background: rgba(47,107,255,0.22); color: #9dbbff; }
+  .meta p { margin: 6px 0 0; color: #9a9aa4; font-size: 13px; }
+  .meta p.origin { color: #b9c4a0; }
+</style>
+</head>
+<body class="dark">
+<header>
+  <h1>QDuo 圆环出现动画 · 第二轮</h1>
+  <span class="hint">速度</span>
+  <div class="seg" id="speed">
+    <button data-v="1" class="on">正常</button><button data-v="0.5">0.5×</button><button data-v="0.25">0.25×</button><button data-v="0.1">0.1×</button>
+  </div>
+  <div class="seg" id="theme">
+    <button data-v="dark" class="on">深色</button><button data-v="light">浅色</button>
+  </div>
+  <div class="seg" id="loop">
+    <button data-v="1" class="on">自动循环</button><button data-v="0">只放一次</button>
+  </div>
+  <button class="btn" id="all">全部重放</button>
+  <span class="hint">点卡片单独重放。前两张是 app 里现在的样子。演示里的选区是从左往右拖的，松手的地方就是圆环中心。</span>
+</header>
+<main id="grid"></main>
+
+<script>
+// ---------- 几何（照 app） ----------
+const R_OUT = 114, R_IN = 54, N = 8, MID = (R_OUT + R_IN) / 2, BOX = 300, C = BOX / 2;
+const SLOTS = [['A文','翻译'],['✎','润色'],['¶','写作'],['✦','问 AI'],['⌕','搜索'],['⧉','复制'],['♪','朗读'],['···','更多']];
+// 角度：从 12 点起顺时针的度数（0 = 12 点，90 = 3 点）。第 i 格中间在 (i + 0.5) × 45°。
+const sliceMid = (i) => (i + 0.5) * 360 / N;
+const xy = (r, a) => [r * Math.sin(a * Math.PI / 180), -r * Math.cos(a * Math.PI / 180)];
+// 选区：从左往右拖，松手处就是圆环中心；DRAG_FROM = 开始拖的地方相对圆环中心的位置（按卡片里选区的实际位置算）
+let DRAG_FROM = [-80, 0];
+
+// ---------- 缓动 ----------
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
+const outCubic = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+const backOut = (x, c = 2) => { const y = clamp01(x) - 1; return 1 + (c + 1) * y * y * y + c * y * y; };
+function bezier(x1, y1, x2, y2) {              // CSS cubic-bezier
+  return (x) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let lo = 0, hi = 1, t = x;
+    for (let k = 0; k < 30; k++) {
+      t = (lo + hi) / 2;
+      const bx = 3 * (1 - t) * (1 - t) * t * x1 + 3 * (1 - t) * t * t * x2 + t * t * t;
+      if (bx < x) lo = t; else hi = t;
+    }
+    return 3 * (1 - t) * (1 - t) * t * y1 + 3 * (1 - t) * t * t * y2 + t * t * t;
+  };
+}
+const appCurve = bezier(0.25, 0.6, 0.3, 1);   // app 里顺时针展开用的曲线
+function spring(sec, response, damping) {      // SwiftUI .spring(response:dampingFraction:) 的阶跃响应
+  if (sec <= 0) return 0;
+  const w = 2 * Math.PI / response, z = damping, wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * sec) * (Math.cos(wd * sec) + (z * w / wd) * Math.sin(wd * sec));
+}
+
+// ---------- 遮罩 ----------
+const ringMask = (ri, ro) =>
+  `radial-gradient(circle at ${C}px ${C}px, transparent ${ri - 0.6}px, #000 ${ri + 0.6}px, #000 ${ro - 0.6}px, transparent ${ro + 0.6}px)`;
+function conic(alpha) {                         // alpha(a)：从 12 点顺时针 a 度处显出多少
+  const stops = [];
+  for (let a = 0; a <= 360; a += 2) stops.push(`rgba(0,0,0,${clamp01(alpha(a)).toFixed(3)}) ${a}deg`);
+  return `conic-gradient(from 0deg at ${C}px ${C}px, ${stops.join(',')})`;
+}
+const radialWash = (cx, cy, r, feather) =>
+  `radial-gradient(circle at ${C + cx}px ${C + cy}px, #000 ${Math.max(0, r - feather)}px, transparent ${Math.max(0.1, r)}px)`;
+
+// ---------- 方案 ----------
+// 每个方案：dur = 正常速度下放多久（秒，含弹簧收尾）；frame(sec) 返回这一帧的状态：
+//   ri, ro       玻璃的内外半径
+//   mask         额外的柔和遮罩（CSS mask），没有就是 null
+//   opacity      整个圆环的不透明度
+//   turn         分隔线和图标位置转过的角度
+//   icon(i)      第 i 格图标：{ r 半径, k 0…1 进度, scale, blur }
+const V = [];
+
+V.push({ id: 'sweep', base: true, tag: ['now', 'app 现在'], name: '顺时针展开（现在的）',
+  see: '从 12 点开始，顺时针一点点显出来，两头都是透明渐变。扫到哪一格，那一格的图标就从模糊变清楚。',
+  origin: '起点固定在 12 点，没有来由。这就是这一轮要解决的问题。',
+  dur: 0.667 + 0.15,
+  frame(s) {
+    const t = appCurve(s / 0.667), F = 48, S = 36, head = t * (360 + F + S);
+    const alpha = (a) => Math.max(smooth(a / S) * smooth((head - a) / F), smooth((head - 360 - a) / F));
+    const te = (head - F / 2) / 360;
+    return { ri: R_IN, ro: R_OUT, mask: t >= 1 ? null : conic(alpha), opacity: 1, turn: 0,
+      icon(i) { const k = clamp01((te - (i + 0.5) / N + 0.03) / 0.16); return { r: MID, k, scale: 0.55 + 0.45 * backOut(k), blur: (1 - k) * 4 }; } };
+  } });
+
+V.push({ id: 'spin', base: true, tag: ['now', 'app 现在'], name: '旋入（现在的）',
+  see: '圆环从 55% 大小长到原大，图标和分隔线从往回 150° 的地方转到位，弹簧收尾。',
+  origin: '从中间长出来，没有起点问题。',
+  dur: 1.1,
+  frame(s) {
+    const t = spring(s, 0.613, 0.8), g = 0.55 + 0.45 * t;
+    return { ri: R_IN * g, ro: R_OUT * g, mask: null, opacity: 1, turn: -150 * (1 - t),
+      icon(i) { const k = clamp01((t - (0.12 + i * 0.045)) / 0.35); return { r: MID * g, k, scale: 0.7 + 0.3 * k, blur: 0 }; } };
+  } });
+
+V.push({ id: 'bloom', tag: ['pick', 'Fable 推荐 ①'], name: '向外绽开',
+  see: '先在中间的洞边上出现一圈很细的玻璃，然后向外长宽到原来的宽度，稍微冲过一点再回来。图标跟着玻璃带的中间往外走，落位时变清楚。',
+  origin: '没有起点：从鼠标所在的中心往外长，和旋入一样自然。相当于把「顺时针扫」换成「沿半径往外扫」。',
+  dur: 1.0,
+  frame(s) {
+    const t = spring(s, 0.5, 0.78);
+    const ri = 48 + 6 * t, ro = 62 + (R_OUT - 62) * t;
+    return { ri, ro, mask: null, opacity: clamp01(s / 0.06), turn: 0,
+      icon() { const k = smooth((t - 0.15) / 0.45); return { r: (ri + ro) / 2, k, scale: 0.8 + 0.2 * k, blur: (1 - k) * 3 }; } };
+  } });
+
+V.push({ id: 'swell', tag: ['', 'Fable'], name: '从中线鼓开',
+  see: '先在玻璃带正中间（半径 84）出现一圈细线，同时往里、往外鼓到原来的宽度。图标一直在原位，只是从模糊变清楚。',
+  origin: '没有起点。',
+  dur: 0.6,
+  frame(s) {
+    const e = backOut(s / 0.45, 0.6), hw = 5 + 25 * e;
+    return { ri: MID - hw, ro: MID + hw, mask: null, opacity: clamp01(s / 0.06), turn: 0,
+      icon() { const k = smooth(s / 0.4); return { r: MID, k, scale: 0.85 + 0.15 * k, blur: (1 - k) * 4 }; } };
+  } });
+
+V.push({ id: 'wash', tag: ['', 'Fable'], name: '由内向外雾化显现',
+  see: '圆环一开始就是最终的大小，一道柔和的边从中间的洞往外推，里圈先变实，外圈最后从雾里出来。整体同时从 94% 放大到原大。',
+  origin: '没有起点。',
+  dur: 0.6,
+  frame(s) {
+    const e = outCubic(s / 0.5), r = 40 + 110 * e, F = 35, g = 0.94 + 0.06 * e;
+    return { ri: R_IN * g, ro: R_OUT * g, mask: e >= 1 ? null : radialWash(0, 0, r, F), opacity: 1, turn: 0,
+      icon() { const k = smooth((r - F / 2 - MID) / 30); return { r: (MID - 6 + 6 * k) * g, k, scale: 1, blur: (1 - k) * 3 }; } };
+  } });
+
+V.push({ id: 'fromsel', tag: ['pick', 'Fable 推荐 ②'], name: '从选区那边漫过来',
+  see: '和上一种一样是一道柔和的弧形边在推，但圆心放在你开始拖选的地方：圆环从选中文字那一侧先出现，最后在另一侧合上。推进的边是弧线，不是一刀切。',
+  origin: '起点有来由：就是你刚才选文字的方向。双击选词时没有拖动，起点和鼠标重合，自动变成上一种「由内向外」，不用特殊处理。',
+  dur: 0.7,
+  frame(s) {
+    const len = Math.hypot(...DRAG_FROM), cl = Math.min(len, 130) / len, cx = DRAG_FROM[0] * cl, cy = DRAG_FROM[1] * cl;
+    const off = Math.hypot(cx, cy), F = 50, r0 = off - R_OUT, r1 = off + R_OUT + F;
+    const e = outCubic(s / 0.55), r = r0 + (r1 - r0) * e;
+    return { ri: R_IN, ro: R_OUT, mask: e >= 1 ? null : radialWash(cx, cy, r, F), opacity: 1, turn: 0,
+      icon(i) {
+        const [x, y] = xy(MID, sliceMid(i)), d = Math.hypot(x - cx, y - cy);
+        const k = smooth((r - F / 2 - d) / 24);
+        return { r: MID, k, scale: 0.6 + 0.4 * backOut(k), blur: (1 - k) * 4 };
+      } };
+  } });
+
+V.push({ id: 'allslices', tag: ['pick', 'Fable 推荐 ③'], name: '每格同时张开',
+  see: '8 格同时从各自的中间往两边显出来，相邻两格在分隔线处会合。图标在每格中间，所以最先出现。整体同时从 92% 放大到原大。',
+  origin: '没有单一的起点：8 个起点对称分布，等于没有起点。',
+  dur: 0.55,
+  frame(s) {
+    const e = outCubic(s / 0.45), half = 180 / N, F = half * 0.6, w = e * (half + F), g = 0.92 + 0.08 * e;
+    const alpha = (a) => { const d = Math.abs(((a % (2 * half)) + 2 * half) % (2 * half) - half); return smooth((w - d) / F); };
+    return { ri: R_IN * g, ro: R_OUT * g, mask: e >= 1 ? null : conic(alpha), opacity: 1, turn: 0,
+      icon() { const k = smooth(e / 0.5); return { r: MID * g, k, scale: 0.8 + 0.2 * k, blur: (1 - k) * 3 }; } };
+  } });
+
+V.push({ id: 'twoarms', tag: ['', 'Fable'], name: '从拖动方向两边合拢',
+  see: '还是现在这种柔和的扫，但从你拖过来的那一侧（这里是左边 9 点）开始，同时往上、往下两边绕，最后在鼠标前方的另一侧合上。',
+  origin: '起点有来由，但还是在圆周上。双击选词时没有拖动方向，需要另定一个起点，所以 Fable 觉得不如「从选区那边漫过来」。',
+  dur: 0.7,
+  frame(s) {
+    const t = appCurve(s / 0.55), F = 48, head = t * (180 + F);
+    const a0 = (Math.atan2(DRAG_FROM[0], -DRAG_FROM[1]) * 180 / Math.PI + 360) % 360;
+    const dist = (a) => { const d = Math.abs(((a - a0) % 360 + 540) % 360 - 180); return d; };
+    return { ri: R_IN, ro: R_OUT, mask: t >= 1 ? null : conic((a) => smooth((head - dist(a)) / F)), opacity: 1, turn: 0,
+      icon(i) { const k = smooth((head - F / 2 - dist(sliceMid(i))) / 22); return { r: MID, k, scale: 0.55 + 0.45 * backOut(k), blur: (1 - k) * 4 }; } };
+  } });
+
+V.push({ id: 'deal', tag: ['', 'Fable'], name: '图标从中心发出来',
+  see: '玻璃安静地从 85% 放大并淡入。图标一开始挤在中间的洞边，小而模糊，然后沿着各自的方向一起滑到位，弹簧收尾。',
+  origin: '没有起点。Fable 担心 8 个东西一起动，一天看几十次会累。',
+  dur: 0.8,
+  frame(s) {
+    const e = outCubic(s / 0.25), g = 0.85 + 0.15 * e, t = spring(s, 0.45, 0.75);
+    return { ri: R_IN * g, ro: R_OUT * g, mask: null, opacity: e, turn: 0,
+      icon() { const k = clamp01(t); return { r: 50 + (MID - 50) * t, k: smooth(s / 0.15), scale: 0.5 + 0.5 * k, blur: (1 - k) * 3 }; } };
+  } });
+
+V.push({ id: 'settle', tag: ['', 'Fable'], name: '从上方落定',
+  see: '圆环先略大一点、有点虚，然后缩到原大、变清楚，像系统弹出菜单那样。',
+  origin: '没有起点。稳妥但不算酷，可以当保底。',
+  dur: 0.4,
+  frame(s) {
+    const e = outCubic(s / 0.3), g = 1.07 - 0.07 * e;
+    return { ri: R_IN * g, ro: R_OUT * g, mask: null, opacity: clamp01(s / 0.12), turn: 0,
+      icon() { return { r: MID * g, k: 1, scale: 1, blur: (1 - e) * 5 }; } };
+  } });
+
+// ---------- 页面 ----------
+const PARA = [
+  'Liquid Glass 是 macOS 26 带来的新材质，会折射背后的内容。',
+  '选中一段文字以后，圆环菜单就出现在鼠标松开的地方。',
+  '翻译、润色、问 AI，都在这一圈按钮里，点一下就能用。',
+  '圆环的出现动画要短、要稳，一天会看到几十次。',
+  '这一页只比较圆环怎么出现，玻璃的质感以真机为准。',
+  '外半径 114、内半径 54，一共 8 格，第一格从 12 点开始。',
+  '慢放可以看清<mark>每一帧，正常速度</mark>才是真实的感觉。',
+  '点卡片重放，或者用上面的按钮全部重放。',
+  '选区从左往右拖，松手处就是圆环的中心。',
+  '最后一行占位文字，用来让玻璃后面有内容可以模糊。',
+];
+const grid = document.getElementById('grid');
+const cards = V.map((v) => {
+  const el = document.createElement('div');
+  el.className = 'card' + (v.base ? ' base' : '');
+  el.innerHTML = `
+    <div class="stage"><div class="bg"></div><div class="para">${PARA.join('<br>')}</div>
+      <div class="ring"><div class="glass"><svg viewBox="0 0 ${BOX} ${BOX}"></svg></div>
+        ${SLOTS.map(([a, b]) => `<div class="ico"><i>${a}</i><span>${b}</span></div>`).join('')}
+      </div><div class="cursor"></div></div>
+    <div class="meta"><b>${v.name}</b>${v.tag[1] ? `<span class="tag ${v.tag[0]}">${v.tag[1]}</span>` : ''}
+      <p>${v.see}</p><p class="origin">起点：${v.origin}</p></div>`;
+  grid.appendChild(el);
+  const c = { v, el, start: performance.now(), ring: el.querySelector('.ring'), glass: el.querySelector('.glass'),
+              svg: el.querySelector('svg'), icons: [...el.querySelectorAll('.ico')], stage: el.querySelector('.stage') };
+  el.addEventListener('click', () => { c.start = performance.now(); });
+  return c;
+});
+
+// 圆环中心放在选区末尾（mark 的右端），和 app 一样以松手的地方为中心
+function placeRing(c) {
+  const st = c.stage.getBoundingClientRect(), m = c.stage.querySelector('mark').getBoundingClientRect();
+  const cx = m.right - st.left, cy = m.top + m.height / 2 - st.top;
+  c.ring.style.left = (cx - C) + 'px'; c.ring.style.top = (cy - C) + 'px';
+  const cur = c.stage.querySelector('.cursor'); cur.style.left = cx + 'px'; cur.style.top = cy + 'px';
+  DRAG_FROM = [m.left - m.right, 0];
+}
+
+let speed = 1, loop = true;
+const freeze = new URLSearchParams(location.search).get('t');
+function draw(c, sec) {
+  const f = c.v.frame(sec);
+  let mask = ringMask(f.ri, f.ro);
+  if (f.mask) mask = `${f.mask}, ${mask}`;
+  c.glass.style.webkitMaskImage = c.glass.style.maskImage = mask;
+  c.glass.style.maskComposite = f.mask ? 'intersect' : '';
+  c.glass.style.webkitMaskComposite = f.mask ? 'source-in' : '';
+  c.glass.style.opacity = f.opacity;
+  // 分隔线（app 里默认关；这里画得很淡，好看出旋入转动）
+  let lines = '';
+  for (let i = 0; i < N; i++) {
+    const a = i * 360 / N + f.turn, [x0, y0] = xy(f.ri + 2, a), [x1, y1] = xy(f.ro - 2, a);
+    lines += `<line x1="${C + x0}" y1="${C + y0}" x2="${C + x1}" y2="${C + y1}"/>`;
+  }
+  c.svg.innerHTML = `<g stroke="${document.body.classList.contains('light') ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.14)'}" stroke-width="0.75">${lines}</g>`;
+  c.icons.forEach((el, i) => {
+    const s = f.icon(i), a = sliceMid(i) + f.turn, [x, y] = xy(s.r, a);
+    el.style.transform = `translate(${C + x}px, ${C + y}px) scale(${s.scale})`;
+    el.style.filter = s.blur > 0.05 ? `blur(${s.blur.toFixed(2)}px)` : 'none';
+    el.style.opacity = clamp01(s.k) * f.opacity;
+  });
+}
+function tick(now) {
+  for (const c of cards) {
+    let sec;
+    if (freeze !== null) sec = parseFloat(freeze) * c.v.dur;
+    else {
+      const cycle = c.v.dur / speed + 0.9;
+      let el = (now - c.start) / 1000;
+      if (loop) el = el % cycle;
+      sec = Math.min(el * speed, c.v.dur);
+    }
+    draw(c, sec);
+  }
+  requestAnimationFrame(tick);
+}
+function seg(id, fn) {
+  const box = document.getElementById(id);
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    box.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    fn(b.dataset.v);
+  });
+}
+const restartAll = () => { const now = performance.now(); cards.forEach((c) => (c.start = now)); };
+seg('speed', (v) => { speed = parseFloat(v); restartAll(); });
+seg('loop', (v) => { loop = v === '1'; restartAll(); });
+seg('theme', (v) => { document.body.className = v; });
+document.getElementById('all').addEventListener('click', restartAll);
+const theme = new URLSearchParams(location.search).get('theme');
+if (theme) document.body.className = theme;
+cards.forEach(placeRing);
+window.addEventListener('resize', () => cards.forEach(placeRing));
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
