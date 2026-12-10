@@ -1,13 +1,13 @@
 <h3>What's New in 26.12.38</h3>
 <ul>
-  <li><b>The ring's second level is smooth now</b> — Moving across the ring used to make the second ring stutter as it opened, closed and moved to the next group. On a 144 Hz screen it dropped 35.5% of its frames while the pointer went round the ring for six seconds (307 of 864); it now drops 1.3% (11), about 28 times fewer. The animation is now played by the system's own renderer instead of being redrawn by the app on every frame (macOS 26 and later).</li>
+  <li><b>Ring animation performance</b> — The second ring's opening, closing and moving between groups is now played by the system's own renderer instead of being redrawn by the app on every frame (macOS 26 and later). Measured on a 144 Hz screen with the pointer going round the ring for six seconds, dropped frames went from 35.5% (307 of 864) to 1.3% (11), about 28 times fewer.</li>
   <li><b>Entrance animations for the ring</b> — The liquid-glass and 3D rings can now come in with an animation: clockwise sweep, spin in, bloom outward, swell from the middle, wash outward or icons slide out, at a speed you choose. Pick one under Settings › General; the preview plays it. The default is still to appear at once.</li>
   <li><b>A new popup starts with the second ring closed</b> — When the ring is shown again, the second ring from the last popup no longer folds away as the new one comes in.</li>
 </ul>
 
 <h3>26.12.38 更新内容</h3>
 <ul>
-  <li><b>圆环的二级菜单不卡了</b> — 以前在圆环上移动鼠标，二级菜单展开、收起、转到下一组时会明显卡顿。在 144Hz 屏幕上让鼠标绕圆环转 6 秒，以前 864 帧里掉了 307 帧（35.5%），现在只掉 11 帧（1.3%），掉帧少了大约 28 倍。现在这段动画交给系统的渲染进程来播放，不再由 app 每一帧重画（macOS 26 及以上）。</li>
+  <li><b>圆环动画性能优化</b> — 二级菜单展开、收起、在各组之间移动的动画，现在交给系统的渲染进程播放，不再由 app 每一帧重画（macOS 26 及以上）。在 144Hz 屏幕上让鼠标绕圆环转 6 秒实测，掉帧从 35.5%（864 帧里掉 307 帧）降到 1.3%（11 帧），减少约 28 倍。</li>
   <li><b>圆环出现动画</b> — 水玻璃和立体玻璃圆环现在可以带动画出现：顺时针展开、旋入、向外绽开、从中线鼓开、由内向外雾化、图标从中心发出，速度也可以调。在「设置 › 通用」里选，预览会直接播放。默认仍然是直接出现。</li>
   <li><b>再次弹出时二级菜单从收起状态开始</b> — 圆环再次弹出时，上一次打开的二级菜单不会再在新圆环出现时折叠消失一遍。</li>
 </ul>
