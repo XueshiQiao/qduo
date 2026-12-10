@@ -301,12 +301,13 @@ struct WheelActionsView: View {
     /// When the ring will have finished moving. Until then a child cannot be
     /// picked — see `hit(at:)`.
     @State private var settledAt: Date?
-    /// Whether the pointer is on its way out to the open ring. Owns the sample
-    /// window and the outward-progress run; see `WheelAim.Tracker`.
-    @State private var aim = WheelAim.Tracker()
-    /// Which group's ring `aim` is currently measuring against, so the run can
-    /// restart whenever that changes.
-    @State private var aimRunParent: String?
+    /// What the hover handler remembers between samples (the aim tracker, the last
+    /// position). Held in a plain reference box, NOT as `@State` values: it changes
+    /// on every mouse movement, and nothing drawn depends on it, so writing it must
+    /// not make SwiftUI recompute the wheel. It used to: the last position was
+    /// `@State` and the body read it, so every mouse movement rebuilt the whole
+    /// wheel, both glass rings included (docs/investigation-wheel-submenu-lag.md).
+    @State private var scratch = HoverScratch()
     /// While this is in the future, the pointer is treated as being on its way OUT
     /// to the open ring, and slices it crosses do not steal it.
     @State private var aimingUntil: Date?
@@ -321,7 +322,21 @@ struct WheelActionsView: View {
     /// Last hover location (view-`.local`), used by the `.ended` handler to tell a
     /// genuine outward exit from a spurious one: only a pointer that was actually
     /// at/past the ring's outer edge when the hover ended counts as leaving.
-    @State private var lastHover: CGPoint?
+    /// Lives in `scratch` so that writing it does not redraw anything.
+    private var lastHover: CGPoint? {
+        get { scratch.lastHover }
+        nonmutating set { scratch.lastHover = newValue }
+    }
+    /// Whether the pointer is out past the main ring. The one thing about the
+    /// pointer's position that IS drawn (the open parent's softer tint), so it is
+    /// observed — and written only when it flips.
+    @State private var pointerPastMainRing = false
+    /// The pointer, for the 3D ring only: it leans toward it, so it does need every
+    /// movement. Never written on the other skins.
+    @State private var donutPointer: CGPoint?
+    /// Bumped on every fresh start, so the Core Animation second ring jumps to
+    /// closed instead of folding the last popup's ring away (`SubmenuRingSpec`).
+    @State private var ringResetToken = 0
     /// Donut skin only: the springs behind its tilt, unfold and highlights. Plain
     /// `@State`, not `@StateObject`, on purpose — this view must not re-render on
     /// every animation frame; only the donut's own overlay observes it.
@@ -391,8 +406,11 @@ struct WheelActionsView: View {
         hoveredChild = nil
         settledAt = nil
         aimingUntil = nil
-        aim.restart()
-        aimRunParent = nil
+        scratch.aim.restart()
+        scratch.aimRunParent = nil
+        pointerPastMainRing = false
+        donutPointer = nil
+        ringResetToken &+= 1
         openToken &+= 1
         hitRegion?.outerRadius = 0
         // The 3D ring's rising side is drawn ~2pt past the flat edge at full tilt.
@@ -500,9 +518,12 @@ struct WheelActionsView: View {
                 // wheel". Arm only once the pointer has actually been here, so a
                 // wheel clamped near a screen edge — where the cursor can start
                 // outside it — doesn't vanish on appear.
-                enteredRing = true
+                if !enteredRing { enteredRing = true }
                 if !pointerOnWheel { pointerOnWheel = true }
                 lastHover = loc
+                if isDonut { donutPointer = loc }
+                let past = hypot(loc.x - d / 2, loc.y - d / 2) > layout.outerRadius
+                if past != pointerPastMainRing { pointerPastMainRing = past }
                 updateAim(at: loc)
                 let result = hit(at: loc)
                 apply(result)
@@ -569,8 +590,8 @@ struct WheelActionsView: View {
                 // child under the cursor.
                 hovered = nil
                 hoveredChild = nil
-                aim.restart()
-                aimRunParent = nil
+                scratch.aim.restart()
+                scratch.aimRunParent = nil
                 collapseSubmenu()
                 if autoHideOnExit && enteredRing { onExitRing() }
             }
@@ -601,7 +622,7 @@ struct WheelActionsView: View {
     /// Everything the donut needs to know about the wheel's state, as one value.
     private var donutTargets: DonutTargets {
         var t = DonutTargets()
-        t.pointer = pointerOnWheel ? lastHover : nil
+        t.pointer = pointerOnWheel ? donutPointer : nil
         if let id = hovered {
             t.hoveredIndex = actions.firstIndex { $0.id == id }
             t.parentSoft = pointerOnSecondRing(of: id)
@@ -797,6 +818,33 @@ struct WheelActionsView: View {
     /// group gets one, so it never joins the resting ring.
     @ViewBuilder
     private var openGroupPointer: some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *), usesLayerRing {
+            layerGroupPointer
+        } else {
+            swiftUIGroupPointer
+        }
+        #else
+        swiftUIGroupPointer
+        #endif
+    }
+
+    #if compiler(>=6.2)
+    @available(macOS 26.0, *)
+    private var layerGroupPointer: some View {
+        // The parent stays known while the ring folds away (`submenu` is kept), so
+        // the pointer fades out where it was.
+        let i = submenu.flatMap { open in actions.firstIndex { $0.id == open.parentID } }
+        let color = skin == .liquid ? NSColor(brandGradientColors.top).cgColor : NSColor.controlAccentColor.cgColor
+        return RingPointerLayer(visible: expanded && i != nil,
+                                degrees: i.map { angles($0).mid.degrees } ?? -90,
+                                canvas: canvas, outerRadius: layout.outerRadius, color: color)
+            .frame(width: canvas, height: canvas)
+    }
+    #endif
+
+    @ViewBuilder
+    private var swiftUIGroupPointer: some View {
         let d = canvas, o = layout.outerRadius
         if expanded, let id = submenu?.parentID, let i = actions.firstIndex(where: { $0.id == id }) {
             let mid = angles(i).mid.degrees
@@ -1088,9 +1136,7 @@ struct WheelActionsView: View {
     /// whenever the pointer crosses a divider or waits out the unfold, which made
     /// the parent's tint flicker between soft and full.
     private func pointerOnSecondRing(of id: String) -> Bool {
-        guard expanded, submenu?.parentID == id, let p = lastHover else { return false }
-        let c = canvas / 2
-        return hypot(p.x - c, p.y - c) > layout.outerRadius
+        expanded && submenu?.parentID == id && pointerPastMainRing
     }
 
     /// Glyph paint for the liquid ring, per appearance (`docs/popbar-wheel-liquid.html`
@@ -1242,11 +1288,11 @@ struct WheelActionsView: View {
         // up. `expanded` is part of the key because `collapseSubmenu` deliberately
         // KEEPS `submenu` set while the ring folds away.
         let openRing = expanded ? submenu?.parentID : nil
-        if aimRunParent != openRing {
-            aimRunParent = openRing
-            aim.restart()
+        if scratch.aimRunParent != openRing {
+            scratch.aimRunParent = openRing
+            scratch.aim.restart()
         }
-        let reaching = aim.isReaching(to: point, at: Date(), centre: centre)
+        let reaching = scratch.aim.isReaching(to: point, at: Date(), centre: centre)
 
         guard reaching, expanded, let open = submenu else { return }
         // …and aimed at the arc that is actually open, not away from it.
@@ -1313,7 +1359,7 @@ struct WheelActionsView: View {
             // Already out: travel to the new group the SHORT way round.
             let next = makeSubmenu(action, mid: current.midDegrees + shortWay(from: current.midDegrees, to: target))
             if submenu != next {
-                withAnimation(openSpring) { submenu = next }
+                moveRing { submenu = next }
                 armSettle()
             }
             return
@@ -1327,7 +1373,7 @@ struct WheelActionsView: View {
            Date().timeIntervalSince(at) < 0.35, !current.children.isEmpty {
             let next = makeSubmenu(action, mid: current.midDegrees + shortWay(from: current.midDegrees, to: target))
             openToken &+= 1
-            withAnimation(openSpring) {
+            moveRing {
                 submenu = next
                 expanded = true
             }
@@ -1347,7 +1393,7 @@ struct WheelActionsView: View {
             // Cancelled if the pointer moved off (collapse bumps the token) or moved
             // to a different group (which schedules its own).
             guard openToken == token, let open = submenu, !open.children.isEmpty else { return }
-            withAnimation(openSpring) { expanded = true }
+            moveRing { expanded = true }
             armSettle()
         }
     }
@@ -1406,7 +1452,7 @@ struct WheelActionsView: View {
         openToken &+= 1   // cancel an open that was scheduled for the next pass
         if expanded {
             collapsedAt = Date()
-            withAnimation(openSpring) { expanded = false }
+            moveRing { expanded = false }
         }
         settledAt = nil
         aimingUntil = nil
@@ -1455,7 +1501,31 @@ struct WheelActionsView: View {
         hasSubmenus ? layout.submenuOuterRadius + layout.overshootSlack : layout.outerRadius
     }
 
-    private var openSpring: Animation { .spring(response: 0.36, dampingFraction: 0.9) }
+    /// The spring the second ring moves with. One value, read by both SwiftUI (the
+    /// state changes) and the Core Animation ring (which runs it ahead of time).
+    private static let ringSpring = RingSpring(response: 0.36, dampingFraction: 0.9)
+    private var openSpring: Animation {
+        .spring(response: Self.ringSpring.response, dampingFraction: Self.ringSpring.dampingFraction)
+    }
+
+    /// Whether the second ring (and the open group's pointer) are drawn by Core
+    /// Animation: macOS 26 and later, every skin but the 3D one.
+    private var usesLayerRing: Bool {
+        guard !isDonut else { return false }
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) { return true }
+        #endif
+        return false
+    }
+
+    /// Change the second ring's state. The SwiftUI ring needs that inside
+    /// `withAnimation`; the Core Animation ring must NOT get it, because SwiftUI
+    /// would then animate everything else that reads this state too — the
+    /// invisible click backing, the pointer — and an animation of anything at all
+    /// makes SwiftUI redraw the whole wheel on every frame.
+    private func moveRing(_ change: () -> Void) {
+        if usesLayerRing { change() } else { withAnimation(openSpring, change) }
+    }
 
     /// The arc at its fully-open size. Used ONLY to paint the invisible click
     /// backing, which deliberately does not animate: the ring must be clickable the
@@ -1474,7 +1544,80 @@ struct WheelActionsView: View {
     /// only animate `unfold` up from 0 if the view already existed at 0. Inserting
     /// it into the hierarchy already-open would pop straight to full size with no
     /// animation at all.
+    @ViewBuilder
     private var submenuVisuals: some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            submenuLayerVisuals
+        } else {
+            submenuSwiftUIVisuals
+        }
+        #else
+        submenuSwiftUIVisuals
+        #endif
+    }
+
+    #if compiler(>=6.2)
+    /// macOS 26+: the second ring drawn by Core Animation (`SubmenuRingLayer`), so
+    /// its motion costs the main thread nothing per frame.
+    @available(macOS 26.0, *)
+    private var submenuLayerVisuals: some View {
+        let open = submenu
+        let plan = open?.plan
+        let dark = isDark
+        let spec = SubmenuRingSpec(
+            unfold: expanded ? 1 : 0,
+            span: expanded ? (plan?.span ?? 0) : 0,
+            mid: open?.midDegrees ?? -90,
+            items: open?.children.map {
+                SubmenuItem(id: $0.id, title: $0.title, symbol: $0.iconSymbol, image: $0.iconImage)
+            } ?? [],
+            isFullRing: plan?.isFullRing ?? false,
+            canvas: canvas,
+            ringOuterRadius: layout.outerRadius,
+            seam: layout.submenuSeam,
+            thickness: layout.submenuThickness,
+            corner: layout.submenuCorner,
+            showIcons: layout.showIcons,
+            showLabels: layout.showLabels,
+            labelWidth: layout.submenuLabelWidth(stepDegrees: plan?.step ?? layout.submenuStepDegrees),
+            hoveredIndex: open.flatMap { hoveredChildIndex($0) },
+            dark: dark,
+            glyphShadow: skin == .liquid,
+            resetToken: ringResetToken,
+            prewarm: actions.filter { $0.hasChildren }.map { a in
+                let step = layout.submenuStepDegrees(count: a.children.count)
+                let plan = SubmenuPlan(count: a.children.count, midDegrees: 0, stepDegrees: step)
+                return SubmenuPrewarmGroup(
+                    items: a.children.map {
+                        SubmenuItem(id: $0.id, title: $0.title, symbol: $0.iconSymbol, image: $0.iconImage)
+                    },
+                    labelWidth: layout.submenuLabelWidth(stepDegrees: plan.step))
+            })
+        return SubmenuRingLayer(
+            spec: spec,
+            spring: Self.ringSpring,
+            dividerColor: Self.resolvedPrimary(dark: dark, opacity: skin == .liquid ? 0.16 : 0.12),
+            glyphColor: { hot in childGlyphColor(hot: hot, dark: dark) },
+            glyphShadow: skin == .liquid ? (dark ? .black.opacity(0.55) : .white.opacity(0.6)) : nil)
+            .frame(width: canvas, height: canvas)
+    }
+    #endif
+
+    /// `Color.primary.opacity(opacity)` as a fixed colour for one appearance —
+    /// Core Animation has no notion of a colour that follows the appearance.
+    private static func resolvedPrimary(dark: Bool, opacity: Double) -> CGColor {
+        var out = CGColor(gray: dark ? 1 : 0, alpha: opacity)
+        NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
+            if let c = NSColor.labelColor.usingColorSpace(.sRGB) {
+                out = c.withAlphaComponent(c.alphaComponent * opacity).cgColor
+            }
+        }
+        return out
+    }
+
+    /// Before macOS 26: the SwiftUI ring, as it always was.
+    private var submenuSwiftUIVisuals: some View {
         let open = submenu
         let plan = open?.plan
         return SubmenuRing(
@@ -1582,4 +1725,15 @@ private struct LiquidGlassBlur: NSViewRepresentable {
 private struct DonutPathShape: Shape {
     let path: Path
     func path(in rect: CGRect) -> Path { path }
+}
+
+/// The hover handler's memory between samples. A class on purpose: the wheel holds
+/// it in `@State` only to keep the same instance, and writing into it is invisible
+/// to SwiftUI, which is the point — it changes on every mouse movement.
+final class HoverScratch {
+    var aim = WheelAim.Tracker()
+    /// Which group's ring `aim` is measuring against, so the run can restart
+    /// whenever that changes.
+    var aimRunParent: String?
+    var lastHover: CGPoint?
 }

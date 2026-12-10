@@ -139,6 +139,7 @@ targets:
     sources:
       - Tests
       - path: Sources/PopBar/Window/WheelSubmenu.swift
+      - path: Sources/PopBar/Window/SubmenuRingGeometry.swift
       - path: Sources/PopBar/Window/WheelAppearFrame.swift
       - path: Sources/PopBar/Selection/SelectionText.swift
       - path: Sources/Core/Config/JSONValue.swift
