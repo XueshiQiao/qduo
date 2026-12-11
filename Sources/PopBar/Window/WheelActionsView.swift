@@ -269,19 +269,12 @@ struct WheelActionsView: View {
     /// the first implementation only baked in the light palette — so in dark mode the
     /// dark-navy glyphs vanished against the dark ring.
     ///
-    /// IMPORTANT: this reads the SYSTEM dark-mode setting directly, NOT SwiftUI's
-    /// `@Environment(\.colorScheme)` nor the window/app `effectiveAppearance`. On
-    /// macOS 26 the Liquid Glass material promotes the popup WINDOW to a light "glass"
-    /// appearance, which flips BOTH the SwiftUI colorScheme AND the effective
-    /// appearance of the popup's content to light even while the system is in dark
-    /// mode (verified: dark-branch glyph tint + ring scrim never applied when keyed off
-    /// either). The global `AppleInterfaceStyle` default is the raw OS setting, immune
-    /// to that per-window promotion, so it's the reliable dark signal. The popup is
-    /// transient (rebuilt on every show), so not auto-reacting to a live switch is
-    /// fine — the next popup picks up the new value.
-    private var isDark: Bool {
-        UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
-    }
+    /// Read from the raw OS setting and WATCHED, through `SystemDarkMode` (which says
+    /// why neither SwiftUI's colour scheme nor the window's appearance will do). The
+    /// popup's panel is reused, not rebuilt on every show, so a value read once went
+    /// stale when the system switched appearance on its own.
+    @ObservedObject private var darkMode = SystemDarkMode.shared
+    private var isDark: Bool { darkMode.isDark }
 
     /// id of the hovered slice (nil = none).
     @State private var hovered: String?

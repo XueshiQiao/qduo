@@ -134,6 +134,8 @@ final class CapsuleSubmenuModel: ObservableObject {
 struct CapsuleSubmenuView: View {
     let items: [PopBarActionConfig]
     @ObservedObject var model: CapsuleSubmenuModel
+    /// Watched so the ink follows a dark/light switch (see `SystemDarkMode`).
+    @ObservedObject private var darkMode = SystemDarkMode.shared
 
     // No scroll view, on purpose: rows inside an `NSScrollView` are hit-tested
     // to AppKit subviews that do not accept the first click, and in a window
@@ -164,7 +166,7 @@ struct CapsuleSubmenuView: View {
                 Spacer(minLength: 0)
             }
             // Marked like the bar: no fill, the icon and name take the brand gradient.
-            .foregroundStyle(LiquidInk.glyph(hot: model.highlighted == item.id))
+            .foregroundStyle(LiquidInk.glyph(hot: model.highlighted == item.id, dark: darkMode.isDark))
             .padding(.horizontal, 8)
             .frame(height: CapsuleSubmenu.rowHeight)
             // The whole row is the target, not just the icon and the text.

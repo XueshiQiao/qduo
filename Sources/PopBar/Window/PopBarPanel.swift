@@ -282,6 +282,8 @@ final class PopBarPanel {
         // Pick up the current presentation style and its knobs for this show
         // (capsule vs wheel). Read here so a change in settings affects the next popup.
         model.loadAppearance()
+        // Dark or light, re-read in case the system's change notification was missed.
+        SystemDarkMode.shared.refresh()
         // Pick up the current auto-expand preference for this show (the user may
         // have toggled it in settings since the last popup).
         model.autoExpandHeight = PopBarPreferences.autoExpandHeight

@@ -617,6 +617,8 @@ private struct CapsuleActionButton: View {
     let model: PopBarPanelModel
     let iconSize: Double
     let labelSize: Double
+    /// Watched so the ink follows a dark/light switch (see `SystemDarkMode`).
+    @ObservedObject private var darkMode = SystemDarkMode.shared
     @State private var hovering = false
     /// This button's frame in the hosting view, kept current so a group's
     /// dropdown can be placed under it.
@@ -661,7 +663,7 @@ private struct CapsuleActionButton: View {
                     }
                 }
             }
-            .foregroundStyle(LiquidInk.glyph(hot: hovering))
+            .foregroundStyle(LiquidInk.glyph(hot: hovering, dark: darkMode.isDark))
             .frame(width: tileWidth, height: tileHeight)
             .contentShape(Rectangle())
         }
@@ -696,11 +698,9 @@ private struct CapsuleActionButton: View {
 /// gradient when hovered.
 ///
 /// Dark mode is read from the raw OS setting rather than the view's colour
-/// scheme; see `WheelActionsView.isDark` for why.
+/// scheme; see `SystemDarkMode` for why.
 enum LiquidInk {
-    static var isDark: Bool {
-        UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
-    }
+    static var isDark: Bool { SystemDarkMode.shared.isDark }
 
     /// The app icon's own gradient (`scripts/make-icon.py`: #2563EB above, #06B6D4
     /// below, leaning slightly right). Lifted a step in dark mode so it reads on the
@@ -722,6 +722,50 @@ enum LiquidInk {
     }
 }
 
+/// Whether the system is in dark mode, as something SwiftUI can watch.
+///
+/// Read from the raw OS setting (`AppleInterfaceStyle`), NOT SwiftUI's
+/// `colorScheme` nor the window's `effectiveAppearance`: on macOS 26 Liquid Glass
+/// promotes the popup window to a light "glass" appearance, which flips both of
+/// those to light even while the system is dark.
+///
+/// It has to be WATCHED, not just read. The capsule's panel and its dropdown are
+/// built once and reused, and SwiftUI only re-runs a view whose inputs changed. A
+/// plain read inside `body` therefore kept whatever value each view first saw:
+/// after the system switched appearance on its own schedule (2026-12-11), the
+/// bar's backdrop kept the old dark scrim, each button kept its old ink until it
+/// was hovered (so a bar showed light and dark buttons side by side), and the
+/// dropdown drew new ink on an old backdrop — dark text on a scrimmed, grey panel.
+/// Every view that picks colours from this observes it, so a switch repaints all
+/// of them at once, even while the popup is on screen.
+///
+/// Main thread only.
+final class SystemDarkMode: ObservableObject {
+    static let shared = SystemDarkMode()
+
+    @Published private(set) var isDark = SystemDarkMode.read()
+
+    private init() {
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.refresh()
+        }
+    }
+
+    /// Re-read the setting. Also called before a popup shows, in case the
+    /// notification was missed.
+    func refresh() {
+        let now = Self.read()
+        if now != isDark { isDark = now }
+    }
+
+    private static func read() -> Bool {
+        UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
+    }
+}
+
 /// The capsule bar's (and its dropdown's) backdrop: the Liquid ring's material on
 /// a rounded rectangle — system Liquid Glass with no outline, plus the ring's dark
 /// scrim in dark mode so light glyphs read on any backdrop. Older systems get the
@@ -731,18 +775,19 @@ struct LiquidBarBackground: View {
     /// The optional very thin outline (`capsule.border`): a 0.5 pt line, faint
     /// enough to sit with the ring's hairline dividers rather than frame the bar.
     var bordered = false
+    @ObservedObject private var darkMode = SystemDarkMode.shared
 
     var body: some View {
         ZStack {
             GlassPanelBackground(cornerRadius: cornerRadius, bordered: false)
-            if LiquidInk.isDark {
+            if darkMode.isDark {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(Color.black.opacity(0.34))
                     .allowsHitTesting(false)
             }
             if bordered {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(LiquidInk.isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.12),
+                    .strokeBorder(darkMode.isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.12),
                                   lineWidth: 0.5)
                     .allowsHitTesting(false)
             }
