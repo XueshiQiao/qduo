@@ -779,7 +779,13 @@ struct LiquidBarBackground: View {
 
     var body: some View {
         ZStack {
-            GlassPanelBackground(cornerRadius: cornerRadius, bordered: false)
+            // Pinned light, like the ring's glass: in a dark appearance Liquid
+            // Glass gets darker the taller it is, so a 2-row dropdown and a 9-row
+            // one came out visibly different greys next to the same bar
+            // (measured 2026-12-11 on one white page: bar and 2 rows ≈ 135, 3+
+            // rows ≈ 100). Light glass is the same at every size; dark mode is
+            // the scrim below, as on the ring.
+            GlassPanelBackground(cornerRadius: cornerRadius, bordered: false, pinnedLight: true)
             if darkMode.isDark {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(Color.black.opacity(0.34))
@@ -877,13 +883,16 @@ struct GlassPanelBackground: View {
     var cornerRadius: CGFloat
     /// The pre-macOS-26 frost's hairline outline. Liquid Glass has none either way.
     var bordered: Bool = true
+    /// Draw the glass in the light appearance whatever the system's (Liquid
+    /// Glass only). See `LiquidBarBackground`.
+    var pinnedLight: Bool = false
 
     var body: some View {
         // `NSGlassEffectView` only exists in the macOS 26 SDK, so it is gated at
         // compile time as well as at run time (see WheelActionsView).
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
-            DraggableGlass(cornerRadius: cornerRadius)
+            DraggableGlass(cornerRadius: cornerRadius, pinnedLight: pinnedLight)
         } else {
             VisualEffectBlur(cornerRadius: cornerRadius, bordered: bordered)
         }
@@ -897,6 +906,7 @@ struct GlassPanelBackground: View {
 @available(macOS 26.0, *)
 private struct DraggableGlass: NSViewRepresentable {
     var cornerRadius: CGFloat
+    var pinnedLight = false
 
     final class GlassView: NSGlassEffectView {
         override var mouseDownCanMoveWindow: Bool { true }
@@ -906,11 +916,13 @@ private struct DraggableGlass: NSViewRepresentable {
         let view = GlassView()
         view.style = .regular
         view.cornerRadius = cornerRadius
+        view.appearance = pinnedLight ? NSAppearance(named: .aqua) : nil
         return view
     }
 
     func updateNSView(_ view: GlassView, context: Context) {
         view.cornerRadius = cornerRadius
+        view.appearance = pinnedLight ? NSAppearance(named: .aqua) : nil
     }
 }
 #endif
