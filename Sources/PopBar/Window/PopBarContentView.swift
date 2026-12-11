@@ -702,6 +702,12 @@ private struct CapsuleActionButton: View {
 enum LiquidInk {
     static var isDark: Bool { SystemDarkMode.shared.isDark }
 
+    /// How dark the black scrim over the glass is in dark mode, on the ring, its
+    /// second ring, the capsule bar and the capsule's dropdowns alike. Was 0.34
+    /// until 2026-12-11; raised when the capsule's glass was pinned light (which
+    /// made the dark bar paler than it had been) because the user wanted it darker.
+    static let darkScrimOpacity = 0.45
+
     /// The app icon's own gradient (`scripts/make-icon.py`: #2563EB above, #06B6D4
     /// below, leaning slightly right). Lifted a step in dark mode so it reads on the
     /// dark glass.
@@ -788,7 +794,7 @@ struct LiquidBarBackground: View {
             GlassPanelBackground(cornerRadius: cornerRadius, bordered: false, pinnedLight: true)
             if darkMode.isDark {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(Color.black.opacity(0.34))
+                    .fill(Color.black.opacity(LiquidInk.darkScrimOpacity))
                     .allowsHitTesting(false)
             }
             if bordered {

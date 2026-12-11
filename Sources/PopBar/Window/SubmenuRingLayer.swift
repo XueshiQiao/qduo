@@ -172,7 +172,7 @@ final class SubmenuRingLayerView: NSView {
         scrim.frame = ringBox.bounds
         scrim.autoresizingMask = [.width, .height]
         scrim.wantsLayer = true
-        scrim.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.34).cgColor
+        scrim.layer?.backgroundColor = NSColor.black.withAlphaComponent(LiquidInk.darkScrimOpacity).cgColor
         ringBox.addSubview(scrim)
 
         outline.fillColor = NSColor.black.cgColor

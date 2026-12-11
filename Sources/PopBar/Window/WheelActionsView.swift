@@ -956,7 +956,7 @@ struct WheelActionsView: View {
                 // the bright glass untouched. Masked to the annulus so the hollow centre
                 // stays clear.
                 if isDark {
-                    Annulus(innerRadius: ir, outerRadius: o).fill(Color.black.opacity(0.34), style: FillStyle(eoFill: true))
+                    Annulus(innerRadius: ir, outerRadius: o).fill(Color.black.opacity(LiquidInk.darkScrimOpacity), style: FillStyle(eoFill: true))
                         .frame(width: o * 2, height: o * 2)
                 }
 
@@ -1650,7 +1650,7 @@ struct WheelActionsView: View {
                 // Same reason as the main ring: macOS 26 Liquid Glass samples the
                 // backdrop, so over dark content it goes near-black and the glyphs
                 // lose contrast. A controlled scrim pins it to predictable glass.
-                shape.fill(Color.black.opacity(0.34))
+                shape.fill(Color.black.opacity(LiquidInk.darkScrimOpacity))
             }
         }
     }
