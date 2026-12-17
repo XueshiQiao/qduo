@@ -113,7 +113,7 @@
 <tr><td>一次调用</td><td>用户点了一次插件动作（或者 QDuo 调用了一次插件提供的翻译引擎），从开始到出结果、出错或被取消，叫一次调用。每次调用有一个编号，这次调用期间插件发出的消息都带着这个编号。</td></tr>
 <tr><td>能力</td><td>插件请主进程替它做的事，比如调用 AI、弹一个选择列表、写剪贴板。</td></tr>
 <tr><td>权限</td><td>插件在清单里声明它要用哪些能力、要访问哪些网站。用户安装时看到并同意；没声明的能力，主进程一律拒绝。</td></tr>
-<tr><td>disclaim 启动</td><td>用 <code>posix_spawn</code> 启动子进程时，调用系统的私有函数 <code>responsibility_spawnattrs_setdisclaim</code>，让 macOS 不把这个子进程算在 QDuo 头上。这样子进程就不继承 QDuo 已经拿到的辅助功能和录屏权限（第 19 节有实测）。</td></tr>
+<tr><td>disclaim 启动</td><td>macOS 管权限（辅助功能、录屏、读「文稿」文件夹）时，会先看一个进程「算在哪个 App 头上」。QDuo 默认启动的子进程算在 QDuo 头上，所以 QDuo 有的权限它也有。disclaim（意思是「声明不负责」）启动，就是 QDuo 在启动子进程时告诉系统「这个进程不算在我头上」：系统把它当成一个独立的程序，QDuo 的权限它一项都没有，它要用这些权限时系统会单独弹窗问用户。具体做法是用 <code>posix_spawn</code> 启动子进程，事先调用系统未公开的函数 <code>responsibility_spawnattrs_setdisclaim</code>；Chromium、iTerm2、苹果自己的 LLDB 都在用。第 19 节有实测。</td></tr>
 </table>
 
 <h2 id="arch">3. 整体结构</h2>
@@ -906,7 +906,7 @@ runtime 或 command 变了：同样视为需要重新确认的变化，弹窗里
   <li><strong>分块实现</strong>，每一块做完、这一块的测试全部通过、覆盖率 100% 就提交：
     <ol>
       <li>清单和插件包：解析、校验、本地化、版本、权限和白名单</li>
-      <li>出现条件：<code>when</code> 树和三态求值</li>
+      <li>出现条件：<code>when</code> 树和三态求值；普通动作也接上 <code>when</code></li>
       <li>协议：消息编解码、按行拆分、请求和回复的配对</li>
       <li>插件调度：进程管理、调用状态、超时、崩溃、内存检查、权限检查、界面更新合并</li>
       <li>JS 运行环境：JavaScriptCore 桥、Web API、<code>fetch</code>、计时器；两个宿主程序、沙箱 entitlements、打进 App 包</li>
@@ -932,7 +932,6 @@ runtime 或 command 变了：同样视为需要重新确认的变化，弹窗里
 <tr><td>JS 宿主里的 WebSocket</td><td>以后按需加</td></tr>
 <tr><td>Python 等语言的 SDK；把类型定义发布到 npm</td><td>文档里给完整例子；类型定义先放在仓库里</td></tr>
 <tr><td>双击或拖拽 <code>.qduoplugin</code> 安装</td><td>设置页有「从文件安装…」按钮</td></tr>
-<tr><td>普通动作（非插件动作）也能写 <code>when</code></td><td>出现条件的求值本来就是通用的，以后给 <code>PopBarActionConfig</code> 加 <code>when</code> 字段就行（需要用户决定，见第 20 节）</td></tr>
 </table>
 
 <h2 id="verify">19. 已经验证的和还要验证的</h2>
@@ -984,7 +983,8 @@ runtime 或 command 变了：同样视为需要重新确认的变化，弹窗里
 </ul>
 <p>两轮讨论后，双方对整份设计没有剩下的分歧。</p>
 
-<p><strong>需要用户决定的</strong>：普通动作要不要也支持 <code>when</code>（求值代码是通用的，接上几乎没有额外工作量，但这会改变用户自己的动作的行为，调研文档里也列为待决定）。</p>
+<h3>用户的决定（2026-12-17）</h3>
+<p><strong>普通动作也支持 <code>when</code>。</strong>给 <code>PopBarActionConfig</code> 加一个可选的 <code>when</code> 字段，所有 kind 都能用，语法和求值规则就是第 9 节「出现条件」那一套（照 <code>docs/research-conditional-actions.html</code> 第 5 节）；普通动作不能用 <code>js</code> 叶子，<code>js</code> 叶子只对插件动作有效。没写 <code>when</code> 的动作和现在完全一样，一直显示。旧版本 QDuo 读到 <code>when</code> 会靠 <code>extra</code> 原样保留。这一项排进第三步「出现条件」那一块一起做，设置页的编辑界面排进「界面」那一块。</p>
 
 </div>
 </body>
