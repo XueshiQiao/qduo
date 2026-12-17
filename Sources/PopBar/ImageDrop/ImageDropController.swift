@@ -118,8 +118,8 @@ final class ImageDropController {
         guard promises.isEmpty else { return }
         Self.log.info("drop #\(drop.generation) on the circle from \(drop.origin.appBundleID ?? "?") — reading it in the background")
         readQueue.async { [self] in
-            let types = (pb.types ?? []).map(\.rawValue)
-            Self.log.info("drop #\(drop.generation) types (\(types.count)): \(types.joined(separator: ", "))")
+            // Development: everything the drop handed over, into the log and to disk.
+            ImageDropDump.dump(pb, label: "drop\(drop.generation)")
             if let image = DroppedImageReader.read(pb, note: { Self.log.info("drop #\(drop.generation) read: \($0)") }) {
                 recognize(image, drop)
             } else {
@@ -229,6 +229,7 @@ final class ImageDropController {
         let pb = NSPasteboard(name: .init(name))
         Self.log.info("dry run: checking a pasteboard")
         readQueue.async { [self] in
+            ImageDropDump.dump(pb, label: "dryrun")
             if let image = DroppedImageReader.read(pb) {
                 recognize(image, drop)
             } else {

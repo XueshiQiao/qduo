@@ -62,8 +62,10 @@ final class ImageDropCircle {
 
         target.onState = { [weak self] state in
             guard let self else { return }
-            if state != self.disc.state, state != .idle || self.disc.state == .hovering {
-                Self.log.info("circle for drag #\(self.gesture): \(self.disc.state) → \(state) (\(self.sinceShown) after it appeared)")
+            // Values captured now: the log builds its message later, on its own queue.
+            let before = self.disc.state, n = self.gesture, since = self.sinceShown
+            if state != before, state != .idle || before == .hovering {
+                Self.log.info("circle for drag #\(n): \(before) → \(state) (\(since) after it appeared)")
             }
             self.disc.state = state
         }

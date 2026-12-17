@@ -116,6 +116,9 @@ final class DragSessionWatcher {
         guard decision.isImage else { return }
         let n = g.number
         DispatchQueue.main.async { [weak self] in self?.onImageDrag?(n) }
+        // Development: everything the drag offers while it is still going on,
+        // into the log and to disk (after the circle is already on its way).
+        ImageDropDump.dump(pb, label: "drag\(n)")
     }
 
     private func end(via signal: String) {
