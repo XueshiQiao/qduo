@@ -967,14 +967,22 @@ runtime 或 command 变了：同样视为需要重新确认的变化，弹窗里
 <tr><td>裸 JSContext 有没有 <code>fetch</code>、计时器、<code>URL</code>、<code>require</code>；支不支持 <code>import</code> / <code>export</code>；有没有公开的打断接口、未处理 Promise 报错的公开回调（Fable 实测，我核对头文件）</td><td>都没有；但有 <code>WebAssembly</code>，要删掉</td></tr>
 </table>
 
-<h3>第二步开始前要验证的</h3>
+<h3>第二步开始前又验证的（2026-12-17）</h3>
+<table>
+<tr><th>问题</th><th>结果</th></tr>
+<tr><td>在 Codex 的沙箱里启动开了沙箱的宿主程序</td><td><span class="no">崩溃</span>（<code>Abort trap: 6</code>，沙箱初始化失败），和苹果的说明一致。所以第 14 节的退路是必须的</td></tr>
+<tr><td>在 Codex 的沙箱里运行不开沙箱的 JavaScriptCore 程序（命令行进程内运行的退路）</td><td><span class="yes">正常</span>：启动约 330 毫秒，来回一次约 0.01 毫秒</td></tr>
+<tr><td>在 Codex 的沙箱里用 disclaim 启动子进程</td><td><span class="yes">正常</span>：启动成功，子进程没有辅助功能权限</td></tr>
+<tr><td>开了沙箱、没有网络、没有 JIT 的进程里，<code>JSContextGroupSetExecutionTimeLimit</code> 能不能用</td><td><span class="yes">能</span>：用 <code>dlsym</code> 找得到；10 毫秒限时下，死循环 11.1 毫秒被掐断，之后同一个环境还能继续用；对 300 万个元素的数组排序也在 11.4 毫秒被掐断（JavaScriptCore 的排序是用 JS 写的）。进程级限时照样保留，兜住其他掐不断的情况</td></tr>
+<tr><td>条件判断每次用全新的 JSContext 要多久</td><td>新建环境并加载 <code>conditions.js</code>：中位数 0.033 毫秒，最慢的 1% 是 0.9 毫秒；调用一个判断函数 0.007 毫秒。加上管道来回（0.01 毫秒），10 个动作远低于 5 毫秒的目标。所以不需要预先建好环境，用到时现建就行（第 9 节的「空闲时预先建好」可以省掉，实现时再按实测决定）</td></tr>
+<tr><td>删掉全局的 <code>WebAssembly</code></td><td><span class="yes">有效</span>：删掉后 <code>typeof WebAssembly</code> 是 <code>undefined</code></td></tr>
+<tr><td>带隔离标记的进程插件文件（Gatekeeper）</td><td>系统评估（<code>spctl --assess</code>）对带隔离标记的可执行程序和脚本都给出「拒绝」。但通过解释器运行（<code>python3 script.py</code>）照样能跑：系统只检查解释器，不检查它读进来的脚本。<code>command</code> 直接指向带隔离标记的脚本或程序时真的启动会怎样，要真的启动一次才知道，可能弹出系统窗口，<strong>留到第三步做进程插件那一块时、征得用户同意后再测</strong></td></tr>
+</table>
+
+<h3>还在验证的</h3>
 <ol>
-  <li><strong>disclaim 在旧系统上是否有效</strong>：QDuo 支持 macOS 13 以上，上面只在当前系统上验证过。用 GitHub 的 macOS 14、15 运行器跑同一个实验程序；macOS 13 如果没有运行器，就在文档里写明没有验证。</li>
-  <li><strong>Agent 沙箱里的命令行</strong>：在 Codex 的沙箱里启动开沙箱的宿主进程是否真的崩溃；命令行进程里直接跑 JavaScriptCore 是否正常。</li>
-  <li><strong><code>JSContextGroupSetExecutionTimeLimit</code></strong> 在开了沙箱、关了 JIT 的条件判断进程里能不能掐断死循环（调研文档是在普通进程里测的）。</li>
-  <li><strong>Gatekeeper</strong>：带隔离标记的进程插件，脚本和未签名的可执行程序分别会怎样。</li>
-  <li><strong>条件判断进程的往返时间</strong>：一次选中、10 个插件动作都有 js 叶子时（每次判断都用预先建好的全新 JSContext），全部算完要多久，目标 5 毫秒以内。</li>
-  <li><strong>Agent 沙箱里用 disclaim 启动进程插件</strong>是否正常（<code>plugin run</code> 跑进程插件时会这么做）。</li>
+  <li><strong>disclaim 在旧系统上是否有效</strong>：用 GitHub 的 macOS 14、15 运行器跑同一个实验程序（后台进行中，结果出来后补进这里）。不管结果如何，宿主程序启动时都会自查权限（第 12 节），旧系统上 disclaim 不生效时插件不会运行，而不是悄悄拿到权限。</li>
+  <li><strong>Gatekeeper 真的启动</strong>：见上表最后一行。</li>
 </ol>
 
 <h2 id="review">20. 评审记录</h2>
