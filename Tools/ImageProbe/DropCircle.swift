@@ -3,38 +3,62 @@ import UniformTypeIdentifiers
 
 /// The small circle that appears beside the pointer when an image drag starts.
 /// Dropping the image on it is where QDuo would open the full ring; here it
-/// logs everything the drop hands over, saves the files, and flashes green.
+/// logs everything the drop hands over, saves the files, and shows a
+/// checkmark for two seconds.
 ///
-/// The panel never becomes key or active, so the app the drag came from stays
-/// in front for the whole drag.
+/// It is TWO windows, because one window cannot be both on top of the dragged
+/// picture and a place to drop it:
+/// - the disc window sits one level above the system's dragging level, so the
+///   picture that follows the pointer does not cover the circle. It ignores the
+///   mouse; the second test run showed a window at that level never receives
+///   drag events at all.
+/// - the target window sits at the old level, under the dragged picture, at the
+///   same centre and larger than the circle, so a drop near the circle counts.
+///   It is almost fully transparent (fully transparent pixels let drags fall
+///   through to the window behind).
+/// Neither window becomes key or active, so the app the drag came from stays in
+/// front for the whole drag.
 final class DropCircle {
     static let diameter: CGFloat = 52
+    /// Side of the invisible square that accepts the drop.
+    static let targetSide: CGFloat = 120
     /// Where the circle's centre sits relative to the pointer: up and to the
     /// right, so it is near but not under the pointer and does not block a drop
     /// the user meant for something else.
     static let offset = CGVector(dx: 56, dy: 44)
 
-    private let panel: NSPanel
+    private let discPanel: NSPanel
+    let disc: DiscView
+    private let targetPanel: NSPanel
     private let view: CircleView
     private var shownFor = 0
     private var shownAt = Date()
 
     init() {
-        let size = NSSize(width: Self.diameter + 16, height: Self.diameter + 16)
-        panel = NSPanel(contentRect: NSRect(origin: .zero, size: size),
-                        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        // The picture that follows the pointer during a drag lives in a window
-        // at the system's dragging level; one above it keeps the circle visible
-        // instead of hidden under a large dragged image.
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.draggingWindow)) + 1)
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.hidesOnDeactivate = false
-        view = CircleView(frame: NSRect(origin: .zero, size: size))
-        panel.contentView = view
+        let discSize = NSSize(width: Self.diameter + 16, height: Self.diameter + 16)
+        discPanel = Self.makePanel(size: discSize)
+        discPanel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.draggingWindow)) + 1)
+        discPanel.ignoresMouseEvents = true
+        disc = DiscView(frame: NSRect(origin: .zero, size: discSize))
+        discPanel.contentView = disc
+
+        let targetSize = NSSize(width: Self.targetSide, height: Self.targetSide)
+        targetPanel = Self.makePanel(size: targetSize)
+        targetPanel.level = .popUpMenu
+        view = CircleView(frame: NSRect(origin: .zero, size: targetSize))
+        targetPanel.contentView = view
         view.owner = self
+    }
+
+    private static func makePanel(size: NSSize) -> NSPanel {
+        let p = NSPanel(contentRect: NSRect(origin: .zero, size: size),
+                        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.hasShadow = false
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        p.hidesOnDeactivate = false
+        return p
     }
 
     var gesture: Int { shownFor }
@@ -44,30 +68,36 @@ final class DropCircle {
         shownFor = gesture
         shownAt = Date()
         view.state = .idle
-        let size = panel.frame.size
-        var origin = CGPoint(x: pointer.x + Self.offset.dx - size.width / 2,
-                             y: pointer.y + Self.offset.dy - size.height / 2)
+        var centre = CGPoint(x: pointer.x + Self.offset.dx, y: pointer.y + Self.offset.dy)
         if let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) {
             let f = screen.visibleFrame
-            origin.x = min(max(origin.x, f.minX), f.maxX - size.width)
-            origin.y = min(max(origin.y, f.minY), f.maxY - size.height)
+            let half = Self.targetSide / 2
+            centre.x = min(max(centre.x, f.minX + half), f.maxX - half)
+            centre.y = min(max(centre.y, f.minY + half), f.maxY - half)
         }
-        panel.setFrameOrigin(origin)
-        panel.alphaValue = 1
-        panel.orderFrontRegardless()
-        log("circle", "shown for gesture #\(gesture), centre at (\(Int(origin.x + size.width / 2)),\(Int(origin.y + size.height / 2))), pointer at (\(Int(pointer.x)),\(Int(pointer.y)))")
+        for panel in [targetPanel, discPanel] {
+            let size = panel.frame.size
+            panel.setFrameOrigin(CGPoint(x: centre.x - size.width / 2, y: centre.y - size.height / 2))
+            panel.orderFrontRegardless()
+        }
+        log("circle", "shown for gesture #\(gesture), centre at (\(Int(centre.x)),\(Int(centre.y))), pointer at (\(Int(pointer.x)),\(Int(pointer.y))); disc level \(discPanel.level.rawValue), drop target level \(targetPanel.level.rawValue) \(Int(Self.targetSide))x\(Int(Self.targetSide))pt")
+    }
+
+    private func hide() {
+        targetPanel.orderOut(nil)
+        discPanel.orderOut(nil)
     }
 
     /// The drag ended. If nothing was dropped on the circle, hide it now; if a
-    /// drop is being handled, the drop hides it after its green flash.
+    /// drop is being handled, the drop hides it after the checkmark.
     func gestureEnded(_ gesture: Int) {
-        guard gesture == shownFor, panel.isVisible else { return }
+        guard gesture == shownFor, targetPanel.isVisible else { return }
         // The drop callback and the mouse-up arrive in either order; wait a
         // moment so a drop that is about to arrive is not cut off.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [self] in
-            guard gesture == shownFor, panel.isVisible, view.state != .dropped else { return }
+            guard gesture == shownFor, targetPanel.isVisible, view.state != .dropped else { return }
             log("circle", "gesture #\(gesture) ended without a drop on the circle (circle was up \(sinceShown)) — hidden")
-            panel.orderOut(nil)
+            hide()
         }
     }
 
@@ -79,34 +109,19 @@ final class DropCircle {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.checkmarkSeconds) { [self] in
             // A newer drag may already have reused the circle.
             guard gesture == shownFor else { return }
-            panel.orderOut(nil)
+            hide()
             view.state = .idle
             log("circle", "checkmark shown for \(Int(Self.checkmarkSeconds))s — circle hidden")
         }
     }
 }
 
-private final class CircleView: NSView {
-    enum State { case idle, hovering, dropped }
-    weak var owner: DropCircle?
-    var state = State.idle { didSet { needsDisplay = true } }
+enum DropState { case idle, hovering, dropped }
 
-    private static let promiseQueue: OperationQueue = {
-        let q = OperationQueue()
-        q.name = "probe.promises"
-        return q
-    }()
-    private static var dropSerial = 0
-    private static let analysis = DispatchQueue(label: "probe.drop")
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        var types: [NSPasteboard.PasteboardType] = NSFilePromiseReceiver.readableDraggedTypes.map { .init($0) }
-        types += [.fileURL, .URL, .tiff, .png, .html, .string, .rtf,
-                  .init("public.jpeg"), .init("public.image"), .init("NSFilenamesPboardType")]
-        registerForDraggedTypes(types)
-    }
-    required init?(coder: NSCoder) { fatalError() }
+/// Draws the circle; dark when waiting, accent colour while a drag is over the
+/// drop target, green with a checkmark after a drop.
+final class DiscView: NSView {
+    var state = DropState.idle { didSet { needsDisplay = true } }
 
     override func draw(_ dirtyRect: NSRect) {
         let d = DropCircle.diameter
@@ -128,6 +143,36 @@ private final class CircleView: NSView {
             let s = img.size
             img.draw(in: NSRect(x: bounds.midX - s.width / 2, y: bounds.midY - s.height / 2, width: s.width, height: s.height))
         }
+    }
+}
+
+/// The invisible drop target. Its state is mirrored onto the disc.
+private final class CircleView: NSView {
+    weak var owner: DropCircle?
+    var state = DropState.idle { didSet { owner?.disc.state = state } }
+
+    private static let promiseQueue: OperationQueue = {
+        let q = OperationQueue()
+        q.name = "probe.promises"
+        return q
+    }()
+    private static var dropSerial = 0
+    private static let analysis = DispatchQueue(label: "probe.drop")
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        var types: [NSPasteboard.PasteboardType] = NSFilePromiseReceiver.readableDraggedTypes.map { .init($0) }
+        types += [.fileURL, .URL, .tiff, .png, .html, .string, .rtf,
+                  .init("public.jpeg"), .init("public.image"), .init("NSFilenamesPboardType")]
+        registerForDraggedTypes(types)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// Almost transparent, not fully: a fully transparent window lets the drag
+    /// fall through to whatever is behind it.
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor(white: 0, alpha: 0.02).setFill()
+        NSBezierPath(ovalIn: bounds).fill()
     }
 
     // MARK: - Dragging destination
