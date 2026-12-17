@@ -979,10 +979,18 @@ runtime 或 command 变了：同样视为需要重新确认的变化，弹窗里
 <tr><td>带隔离标记的进程插件文件（Gatekeeper）</td><td>系统评估（<code>spctl --assess</code>）对带隔离标记的可执行程序和脚本都给出「拒绝」。但通过解释器运行（<code>python3 script.py</code>）照样能跑：系统只检查解释器，不检查它读进来的脚本。<code>command</code> 直接指向带隔离标记的脚本或程序时真的启动会怎样，要真的启动一次才知道，可能弹出系统窗口，<strong>留到第三步做进程插件那一块时、征得用户同意后再测</strong></td></tr>
 </table>
 
+<h3>旧系统上的 disclaim（2026-12-17，GitHub Actions）</h3>
+<table>
+<tr><th>系统</th><th>测试程序自己</th><th>普通启动的子进程</th><th>disclaim 启动的子进程</th></tr>
+<tr><td>macOS 15.8（Apple 芯片、Intel 各一台）</td><td>有辅助功能和录屏，真的截到了屏</td><td>继承了，真的截到了屏</td><td><span class="yes">都没有</span>，截屏失败</td></tr>
+<tr><td>macOS 26.7（Apple 芯片）</td><td>同上</td><td>继承了</td><td><span class="yes">都没有</span></td></tr>
+<tr><td>macOS 14、13</td><td colspan="3">GitHub 已经不提供这两个版本的机器，<strong>没有验证</strong>。靠第 12 节「宿主程序启动时自查权限」兜底：这两个系统上万一 disclaim 不生效，插件不会运行，而不是悄悄拿到权限</td></tr>
+</table>
+<p>在这几台机器上，<code>dlsym</code> 都找得到 <code>responsibility_spawnattrs_setdisclaim</code>，<code>posix_spawn</code> 都成功。测试同时用私有函数查了「谁对这个进程负责」：普通启动的子进程算在运行器头上，disclaim 启动的子进程算在它自己头上，和第 12 节的解释一致。</p>
+
 <h3>还在验证的</h3>
 <ol>
-  <li><strong>disclaim 在旧系统上是否有效</strong>：用 GitHub 的 macOS 14、15 运行器跑同一个实验程序（后台进行中，结果出来后补进这里）。不管结果如何，宿主程序启动时都会自查权限（第 12 节），旧系统上 disclaim 不生效时插件不会运行，而不是悄悄拿到权限。</li>
-  <li><strong>Gatekeeper 真的启动</strong>：见上表最后一行。</li>
+  <li><strong>Gatekeeper 真的启动</strong>：见上表最后一行，第三步做进程插件那一块时、征得用户同意后再测。</li>
 </ol>
 
 <h2 id="review">20. 评审记录</h2>
