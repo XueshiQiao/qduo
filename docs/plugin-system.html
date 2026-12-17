@@ -915,6 +915,40 @@ runtime 或 command 变了：同样视为需要重新确认的变化，弹窗里
   <li>CI：<code>.github/workflows/build.yml</code> 加一步跑这个包的测试和覆盖率检查。</li>
 </ul>
 
+<h3>第二步定下的接口细节（2026-12-17，已按 Fable 5.2 评审修改）</h3>
+<p>写接口和测试时，把文档里没写到的细节定了下来。实现以 <code>Packages/QDuoPluginKit</code> 里的接口和测试为准，下面是和前面各节相比新增或改动的地方。</p>
+<table>
+<tr><th>哪里</th><th>定下来的做法</th></tr>
+<tr><td>清单里的标识（动作 id、翻译引擎 id、设置项 id、条件函数名）</td><td>字母开头，只能有字母、数字、<code>_</code>、<code>-</code>，1 到 64 个字符。插件导出只认自有属性：<code>toString</code>、<code>constructor</code> 这类原型链上的名字永远不算动作或条件函数</td></tr>
+<tr><td>清单里的路径</td><td>读清单时统一成同一种写法（去掉开头的 <code>./</code>），和安装记录里钉住的文件名对得上；<code>command</code> 本身按原样执行</td></tr>
+<tr><td><code>when</code> 的写法</td><td>一个对象里写了几个键，等于这几个条件的 <code>all</code>；<code>script</code> 可以写成 <code>{"of": ["han"], "only": true}</code>；<code>regex</code> 可以写成 <code>{"pattern": "…", "flags": "i"}</code>。求值时先算内置条件，再算 js 条件；一棵树里的 js 条件一次性发给条件判断进程，共用一个全新的 JS 环境。同一条正则超时只记一次日志</td></tr>
+<tr><td>条件判断进程</td><td>App 这边有一个客户端 <code>ConditionHostClient</code>，负责启动、加载、一次只跑一个请求（方便追责；排队到弹出层已经不等了的请求直接回「不知道」，不再把选中的文字发过去）、进程级限时、超时后重启、按插件记三次后停用、128 MB 内存上限、崩溃后按 1、2、4…30 秒退避重启并重新加载。进程没准备好时直接回答「不知道」，弹出层从不等它启动。条件函数写成 <code>async</code> 时 validate 会提示（它永远只能是「不知道」）</td></tr>
+<tr><td>安装时钉住哪些文件</td><td>JS 插件：包里的<strong>每一个</strong>文件；进程插件：只有清单和 <code>conditions.js</code>。<code>__MACOSX/</code> 和 <code>.DS_Store</code> 一律不算。文件夹里任何一个符号链接指向外面（不管有没有被引用）都拒绝安装</td></tr>
+<tr><td>安装记录文件</td><td><code>{"record": {…}, "hmac": "…"}</code>。签名算的是文件里 <code>record</code> 那一段<strong>原样</strong>的 JSON，新版本写进去的字段旧版本原样保留、写回，Debug 版和正式版共用这个文件也不会互相弄坏。保存时如果记录已经被别人改过（序号对不上），拒绝并要求重读。QDuo 恰好在写完文件、还没写钥匙串时崩溃，文件序号会比钥匙串多 1：签名正确时接受；App 启动时立刻补写钥匙串里的序号（<code>repairSequenceIfNeeded</code>，命令行不调用），堵住「把崩溃前那份文件放回去」的空隙；更旧的文件仍然判为被改过。读取不写任何东西，备份坏文件由 App 单独调用。钥匙串里的密钥丢了时，插件全部不加载，用户在设置页确认「重新开始」后才生成新密钥</td></tr>
+<tr><td>开发模式的插件启动前</td><td><code>LaunchPlanner</code> 拼启动参数时自己先调用 <code>LaunchGate</code>，接线代码忘不掉这一步。<code>LaunchGate</code> 比较安装记录里用户同意过的和文件夹里现在的清单：插件 id、<code>runtime</code>、<code>command</code> 变了，或者权限变多了，都要重新确认才启动。被关在沙箱里的 Agent 不能靠改清单把 JS 插件变成在沙箱外运行的进程插件</td></tr>
+<tr><td>启动参数</td><td><code>LaunchPlanner</code> 把安装记录、清单、核对过的文件拼成启动参数：JS 插件的环境变量只有 <code>LANG</code>，进程插件按第 7 节的白名单；权限一律取安装记录里的；<code>requires</code> 里的工具找不到就不启动</td></tr>
+<tr><td>App 提供给插件的服务</td><td>所有回调（<code>reply</code>、AI 的增量）都必须在调度队列上调用，由 App 负责跳转。读密钥、读写存储都是异步的：没有共享访问组的构建里钥匙串可能弹窗，不能堵住调度队列</td></tr>
+<tr><td>调用被取消以后</td><td>宽限期内这个调用只能回答，不能再花钱（AI）、写剪贴板、打开链接，一律回「调用已结束」。挂着的 <code>ui.choose</code> / <code>ui.input</code> 会被告知原因：用户取消回 -32002，超时回 -32003。插件不理会取消信号时，宿主进程在 1.5 秒后自己回答「已取消」，免得整个进程（连同其他调用）被结束</td></tr>
+<tr><td>工作时间从什么时候算</td><td>从发出 <code>action.run</code> 开始，不算插件进程启动的时间</td></tr>
+<tr><td>面板刷新</td><td>上一份内容画完（App 报告 <code>didRender</code>）才发下一份，2 秒没有报告就照发；流式阶段被截到 256 KB 的，结束时补发 1 MB 上限的完整版。截断的提示文字由 App 来写，包里只给「被截断了」的标记</td></tr>
+<tr><td>图片结果</td><td>只读文件头拿尺寸（PNG 和 JPEG），不解码；格式和 <code>mime</code> 对不上、边长超过 4096 像素都按「结果格式不对」处理</td></tr>
+<tr><td>密钥不进日志</td><td><code>SecretRedactor</code>：交给插件的每个密钥值，在写插件日志、标准错误、协议错误和命令行输出之前都换成 <code>&lt;secret&gt;</code>。这是防手误；插件把密钥当结果返回仍然挡不住，文档如实写明</td></tr>
+<tr><td><code>fetch</code></td><td><code>Host</code>、<code>Cookie</code> 这类禁止的请求头直接报 TypeError，防止借同一家 CDN 绕过白名单。加载 <code>main.js</code> 时（没有调用在进行）的 <code>fetch</code> 和计时器会被拒绝，并在启动结果里作为警告报出来</td></tr>
+<tr><td>网络白名单</td><td>补了几种主机名写法的测试：IP 末尾带点、百分号编码、全角句号、不带方括号的 IPv6、空用户名；最后一段是数字却不是合法 IP 的主机名直接拒绝</td></tr>
+<tr><td>AI 流式输出</td><td>比较「是不是接着上次往后写」时按 Unicode 标量比，不按字符比：表情的肤色、泰文元音、组合重音、<code>\r</code> 后面的 <code>\n</code> 都是接着写，不算改写。JS 里迭代得到 <code>{delta, text, restarted}</code>，<code>text</code> 永远是到目前为止的全文，插件直接 <code>qduo.ui.set(chunk.text)</code> 就不用管改写</td></tr>
+<tr><td>插件抛出的错误</td><td><code>Error</code> 只显示 message；其他类型显示「类型名: message」。<code>qduo.*</code> 的错误有固定的 <code>name</code>（<code>UserCancelled</code>、<code>PermissionDenied</code>…）和数字 <code>code</code></td></tr>
+<tr><td>协议的小规定</td><td>没有参数的方法，参数可以不写也可以是 <code>null</code>。只能当通知的方法（如 <code>ui.append</code>）被带着 id 发来时，回 -32600 并且不执行，免得插件一直等一个不会来的回复。调用编号在整个调度器里唯一</td></tr>
+<tr><td>zip</td><td>补了真正触发每种损坏的测试：解出来比声明的大（解压炸弹的手法）、数据损坏、条目超出文件末尾、完全同名的两个条目、本地文件头和中央目录名字不一致、<code>a</code> 既是文件又是文件夹。压缩包先查大小再读，超过上限不读进内存。文件夹来源的隔离标记也保留</td></tr>
+<tr><td>命令行 <code>plugin run</code></td><td>新增 <code>--text -</code>、<code>--data</code>、<code>--timeout</code>、<code>--when</code>。效果只记录、不执行。<strong>只有开发模式的插件</strong>、并且文件夹就是记录里那个时，才读真密钥、才允许 <code>--ai-live</code>（已安装的插件命令行不核对文件，改过的 <code>main.js</code> 不能借这条路拿密钥）；带 <code>--config</code> 时拒绝 <code>--ai-live</code>。输出全部经过密钥替换</td></tr>
+<tr><td>命令行在 Agent 沙箱里</td><td>用 <code>InProcessHostLauncher</code> 在命令行进程里跑 JavaScriptCore。命令行的一切（调度、计时、JS）跑在一个运行循环 <code>RunLoopDriver</code> 上；测试用确定性的实现。死循环由适配层的看门狗结束进程</td></tr>
+<tr><td>导出检查</td><td><code>JSExportInspector</code> 只在 Agent 沙箱里用（在命令行进程里执行插件代码），带时间限制；沙箱外 <code>plugin validate</code> 通过真正的宿主进程拿导出，宿主进程起不来时退出码是 4（环境问题）。QDuo App 里绝不调用它。App 现有的 <code>AgentCLI</code> 会先解析 <code>--config</code>，接线时必须把它传给 <code>PluginCLI</code>，并在 App 的测试里加一条</td></tr>
+<tr><td><code>plugin pack</code></td><td>QDuo 自己写 zip：按路径排序、时间戳固定，同一个文件夹总是打出同样的字节。用系统 <code>unzip</code> 解开的检查放进集成测试</td></tr>
+<tr><td>适配层</td><td>拆成两块：<code>HostAdapters</code>（两个宿主程序用：标准输入输出、JS 线程、URLSession、启动自查）和 <code>AppAdapters</code>（App 和命令行用：posix_spawn、内存、文件、钥匙串、登录 shell、看门狗）。宿主程序不再带钥匙串和启动进程的代码</td></tr>
+<tr><td>类型定义</td><td>唯一的一份在 <code>Packages/QDuoPluginKit/Sources/PluginCLI/Resources/qduo.d.ts</code>，<code>sdk/typescript/qduo.d.ts</code> 是指向它的链接。新增 <code>conditions.js</code> 的类型（<code>Conditions</code>、<code>Selection</code>）。用 TypeScript 5 检查过：正确的示例没有错误，故意写错的代码会报错</td></tr>
+<tr><td>覆盖率</td><td>例外是两块适配层、两个可执行文件的 <code>main.swift</code>、测试用的 <code>PluginTestSupport</code>，其余 100% 行覆盖。<code>scripts/plugin-coverage.sh</code> 列出没覆盖的行时带文件名；同时打印区域覆盖率作参考（单行的 <code>guard … else { return }</code> 行覆盖看不出 else 分支）；源码里还有 <code>unimplemented()</code> 或者 <code>Unimplemented.swift</code> 还在时直接失败</td></tr>
+<tr><td>第二步的测试怎么跑</td><td>接口的函数体暂时是 <code>unimplemented()</code>（直接终止）。用 <code>swift test --parallel</code> 跑，每个测试在单独的进程里，一个测试撞到未实现只让它自己失败；需要私有接口真的掐断死循环的测试，在找不到这个接口的系统上跳过而不是卡住。第二步结束时一共 570 个测试</td></tr>
+</table>
+
 <h2 id="plan">17. 工作安排</h2>
 <p>整个插件系统在单独的 git worktree 里做（分支 <code>feature/plugin-system</code>），不在 main 上做。</p>
 <ol>
@@ -1015,6 +1049,10 @@ runtime 或 command 变了：同样视为需要重新确认的变化，弹窗里
   <li><strong>其他</strong>：两个宿主程序启动时自查辅助功能和录屏权限，有就拒绝运行（第 12 节）；读 PATH 的 shell 加超时、接空输入、用标记行和 <code>printenv</code>（第 7 节）；打开网页也要声明（第 5、12 节）；历史记录截断的说法、<code>ui.notify</code> 次数、顶层 <code>fetch</code> 的提示、命令行进程内运行时的看门狗、Agent 沙箱里 disclaim 的验证、翻译失败不退回系统翻译。</li>
 </ul>
 <p>两轮讨论后，双方对整份设计没有剩下的分歧。</p>
+
+<h3>Fable 5.2 评审第二步的接口和测试（2026-12-17）</h3>
+<p>必须改的 9 条全部照改：AI 增量按 Unicode 标量比较；回调必须回到调度队列、读密钥和存储改成异步；条件判断进程的客户端放进包里并有测试；命令行的运行循环和看门狗改成可注入；安装记录对原样的 JSON 签名、处理崩溃窗口和过期保存、读取不写盘；开发模式启动前的 <code>LaunchGate</code>；面板等画完再发；命令行输出替换密钥、只给开发模式真密钥、<code>--config</code> 只有一个来源；取消后的调用一律拒绝。应该改的也基本照改（见上表）。只有一处做得比建议保守：区域覆盖率只打印作参考，不作为必须过的门槛，因为用户定的是 100% 行覆盖。</p>
+<p>复核（第二轮）：9 条里 8 条确认解决；剩下的「启动参数拼装没有强制过 <code>LaunchGate</code>」改成由 <code>LaunchPlanner</code> 自己调用。复核另外指出 <code>plugin validate</code> 在沙箱外怎么拿导出，注释和测试互相矛盾，定为「沙箱外走真的宿主进程，起不来是环境问题」，测试跟着改。几条应该改的（崩溃窗口的重放空隙、排队请求的截止时间、<code>--config</code> 的传递、生成密钥不留失败分支）也照改。Fable 对区域覆盖率只打印不强制没有异议。</p>
 
 <h3>用户的决定（2026-12-17）</h3>
 <p><strong>普通动作也支持 <code>when</code>。</strong>给 <code>PopBarActionConfig</code> 加一个可选的 <code>when</code> 字段，所有 kind 都能用，语法和求值规则就是第 9 节「出现条件」那一套（照 <code>docs/research-conditional-actions.html</code> 第 5 节）；普通动作不能用 <code>js</code> 叶子，<code>js</code> 叶子只对插件动作有效。没写 <code>when</code> 的动作和现在完全一样，一直显示。旧版本 QDuo 读到 <code>when</code> 会靠 <code>extra</code> 原样保留。这一项排进第三步「出现条件」那一块一起做，设置页的编辑界面排进「界面」那一块。</p>

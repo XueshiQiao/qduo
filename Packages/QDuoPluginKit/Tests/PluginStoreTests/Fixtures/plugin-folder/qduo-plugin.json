@@ -1,0 +1,2 @@
+{"id":"com.example.zipped","name":"Zipped","version":"1.0.0","runtime":"js","main":"main.js","apiVersion":1,
+ "actions":[{"id":"go","title":"Go","icon":"icon.png"}]}

@@ -1,0 +1,1 @@
+../../Packages/QDuoPluginKit/Sources/PluginCLI/Resources/qduo.d.ts
