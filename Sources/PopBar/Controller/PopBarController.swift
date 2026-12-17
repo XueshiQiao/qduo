@@ -59,6 +59,11 @@ final class PopBarController {
     /// A popup's Settings action was used. The menu bar controller answers it,
     /// since it owns the settings window.
     var onSettingsRequested: (() -> Void)?
+    /// The image-drop experiment (`ImageDropSetting`): live only while the popup
+    /// is (not paused, monitor running) and the switch is on.
+    private lazy var imageDrop = ImageDropController { [weak self] in
+        PopBarPreferences.popupEnabled && (self?.monitor.isRunning ?? false)
+    }
 
     init(llm: LLMService, actionStore: ActionStore) {
         self.llm = llm
@@ -123,6 +128,7 @@ final class PopBarController {
     /// this one check is what keeps a pause from being undone by a permission
     /// refresh.
     func start() {
+        defer { imageDrop.reconcile() }
         guard !monitor.isRunning else { return }
         guard wantsMonitor else {
             Self.log.info("paused — not starting")
@@ -140,6 +146,7 @@ final class PopBarController {
     /// if the popup hotkey still needs it. What a pause does, and what turning
     /// the hotkey off while paused does.
     func stop() {
+        defer { imageDrop.reconcile() }
         resolveTask?.cancel()
         resolveGeneration &+= 1
         windows.closeAll()

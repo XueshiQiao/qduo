@@ -15,6 +15,7 @@ struct AdvancedPage: View {
 
     #if DEBUG
     @AppStorage(DebugReadViaBadge.enabledKey) private var showReadViaBadge = true
+    @AppStorage(ImageDropSetting.key) private var imageDrop = ImageDropSetting.defaultValue
     #endif
     /// Set when the recorded popup hotkey could not be registered (another app,
     /// or the screenshot-OCR hotkey, has it), so the field can say so.
@@ -257,6 +258,10 @@ struct AdvancedPage: View {
             // Debug builds only: the AX / Clipboard / ⌘C label under the popup.
             Toggle(isOn: $showReadViaBadge) {
                 iconLabel("tag", .orange, L("diagnostics.readViaBadge"))
+            }
+            // Debug builds only: the image-drop experiment (ImageDropSetting).
+            Toggle(isOn: $imageDrop) {
+                iconLabel("photo.badge.plus", .purple, L("diagnostics.imageDrop"))
             }
             #endif
         } header: {
