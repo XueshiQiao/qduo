@@ -86,11 +86,13 @@ final class ImageDropController {
     func reconcile() {
         let want = ImageDropSetting.isEnabled && shouldRun()
         if want, !watcher.isRunning {
+            Self.log.info("image drop on (switch \(ImageDropSetting.isEnabled), popup live)")
             watcher.start()
             // The first recognition after an install or update can take 10+
             // seconds; get it out of the way before the first drop.
             TextRecognizer.warmUp()
         } else if !want, watcher.isRunning {
+            Self.log.info("image drop off (switch \(ImageDropSetting.isEnabled), popup live \(self.shouldRun()))")
             watcher.stop()
             circle.hide()
             generation &+= 1
@@ -114,11 +116,14 @@ final class ImageDropController {
         // for Chrome's promise, and nothing after it in this callback ran.
         defer { if let promise = promises.first { receive(promise, drop) } }
         guard promises.isEmpty else { return }
+        Self.log.info("drop #\(drop.generation) on the circle from \(drop.origin.appBundleID ?? "?") — reading it in the background")
         readQueue.async { [self] in
-            if let image = DroppedImageReader.read(pb) {
+            let types = (pb.types ?? []).map(\.rawValue)
+            Self.log.info("drop #\(drop.generation) types (\(types.count)): \(types.joined(separator: ", "))")
+            if let image = DroppedImageReader.read(pb, note: { Self.log.info("drop #\(drop.generation) read: \($0)") }) {
                 recognize(image, drop)
             } else {
-                Self.log.info("drop held no readable image (\((pb.types ?? []).count) types)")
+                Self.log.info("drop #\(drop.generation) held no readable image — \(DroppedImageReader.diagnose(pb))")
                 fail(drop)
             }
         }
@@ -145,12 +150,14 @@ final class ImageDropController {
 
     /// Off the main thread: decode, then hand the pixels to the recognizer.
     private func recognize(_ image: DroppedImage, _ drop: Drop) {
-        Self.log.info("dropped image ready \(Self.ms(since: drop.at)) after the drop: \(image.summary)")
+        Self.log.info("drop #\(drop.generation) image ready \(Self.ms(since: drop.at)) after the drop: \(image.summary)")
+        let decodeStart = Date()
         guard let cgImage = image.cgImage() else {
-            Self.log.warn("dropped image did not decode")
+            Self.log.warn("drop #\(drop.generation) image did not decode to pixels")
             fail(drop)
             return
         }
+        Self.log.info("drop #\(drop.generation) decoded to \(cgImage.width)x\(cgImage.height)px in \(Self.ms(since: decodeStart)) — recognizing text")
         DispatchQueue.main.async { [self] in
             guard drop.dryRun || drop.generation == generation else { return }
             let progress = RegionProgressHint(L("popbar.ocr.recognizing"), atGlobalCocoa: drop.anchor, delay: 0.4)
@@ -161,7 +168,7 @@ final class ImageDropController {
                 guard let self else { return }
                 if self.progressHint === progress { self.progressHint = nil }
                 guard drop.dryRun || drop.generation == self.generation else {
-                    Self.log.info("discarding the text of an older drop")
+                    Self.log.info("drop #\(drop.generation): discarding its text, a newer drop (#\(self.generation)) took over")
                     return
                 }
                 let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -171,11 +178,11 @@ final class ImageDropController {
                 }
                 self.circle.hide()
                 guard !trimmed.isEmpty else {
-                    Self.log.info("no text in the dropped image (\(Self.ms(since: drop.at)) after the drop)")
+                    Self.log.info("drop #\(drop.generation): no text in the image (\(Self.ms(since: drop.at)) after the drop) → \"no text\" toast")
                     RegionToast.show(L("popbar.ocr.noText"), atGlobalCocoa: drop.anchor)
                     return
                 }
-                Self.log.info("recognized \(trimmed.count) chars \(Self.ms(since: drop.at)) after the drop → popup")
+                Self.log.info("drop #\(drop.generation): recognized \(trimmed.count) chars, \(trimmed.split(whereSeparator: \.isNewline).count) lines, \(Self.ms(since: drop.at)) after the drop → popup at (\(Int(drop.anchor.x)),\(Int(drop.anchor.y)))")
                 self.windows.showTransient(text: trimmed, url: nil, source: .ocr, anchor: drop.anchor,
                                            actions: self.actionStore.actions, origin: drop.origin)
             }
@@ -190,6 +197,7 @@ final class ImageDropController {
                 Self.log.info("dry run: no usable image — would show the could-not-read toast")
                 return
             }
+            Self.log.info("drop #\(drop.generation): no usable image \(Self.ms(since: drop.at)) after the drop → \"could not read\" toast")
             circle.hide()
             RegionToast.show(L("imageDrop.noImage"), atGlobalCocoa: drop.anchor)
         }
@@ -201,13 +209,39 @@ final class ImageDropController {
     /// Launch argument `--image-drop-check <path>` (see `AppState`), so the
     /// pipeline can be checked without anyone dragging.
     func debugCheck(file url: URL) {
-        var drop = Drop(generation: generation, at: Date(), anchor: .zero,
-                        origin: HistoryOrigin(trigger: .ocr, app: nil))
-        drop.dryRun = true
+        let drop = dryRunDrop()
         Self.log.info("dry run: checking a dropped file")
         readQueue.async { [self] in
-            if let image = DroppedImageReader.fromFile(url, source: .file) { recognize(image, drop) } else { fail(drop) }
+            if let image = DroppedImageReader.fromFile(url, source: .file) {
+                recognize(image, drop)
+            } else {
+                Self.log.info("dry run: file unreadable — \(DroppedImageReader.whyUnreadable(url))")
+                fail(drop)
+            }
         }
+    }
+
+    /// Debug builds: read a named pasteboard exactly as a drop is read
+    /// (`--image-drop-check-pasteboard <name>`): another process puts file URLs
+    /// or image bytes there, as a dragging app would.
+    func debugCheck(pasteboard name: String) {
+        let drop = dryRunDrop()
+        let pb = NSPasteboard(name: .init(name))
+        Self.log.info("dry run: checking a pasteboard")
+        readQueue.async { [self] in
+            if let image = DroppedImageReader.read(pb) {
+                recognize(image, drop)
+            } else {
+                Self.log.info("dry run: no readable image — \(DroppedImageReader.diagnose(pb))")
+                fail(drop)
+            }
+        }
+    }
+
+    private func dryRunDrop() -> Drop {
+        var drop = Drop(generation: generation, at: Date(), anchor: .zero, origin: HistoryOrigin(trigger: .ocr, app: nil))
+        drop.dryRun = true
+        return drop
     }
     #endif
 

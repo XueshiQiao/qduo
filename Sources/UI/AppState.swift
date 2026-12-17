@@ -144,10 +144,15 @@ final class AppState: ObservableObject {
         // the drop (read → decode → recognise) and log the outcome, showing
         // nothing. `--image-drop-check <path>`, repeatable.
         let args = CommandLine.arguments
-        for (i, arg) in args.enumerated() where arg == "--image-drop-check" && i + 1 < args.count {
-            let url = URL(fileURLWithPath: args[i + 1])
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2 + Double(i) * 0.1) { [controller] in
-                controller.checkImageDrop(file: url)
+        // `--image-drop-check-pasteboard <name>` reads a named pasteboard the way
+        // a drop is read.
+        for (i, arg) in args.enumerated() where i + 1 < args.count {
+            let value = args[i + 1]
+            let delay = DispatchTime.now() + 2 + Double(i) * 0.1
+            if arg == "--image-drop-check" {
+                DispatchQueue.main.asyncAfter(deadline: delay) { [controller] in controller.checkImageDrop(file: URL(fileURLWithPath: value)) }
+            } else if arg == "--image-drop-check-pasteboard" {
+                DispatchQueue.main.asyncAfter(deadline: delay) { [controller] in controller.checkImageDrop(pasteboard: value) }
             }
         }
         #endif

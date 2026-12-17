@@ -164,6 +164,7 @@ final class PopBarController {
     #if DEBUG
     /// Debug: `--image-drop-check <path>` — see `ImageDropController.debugCheck`.
     func checkImageDrop(file url: URL) { imageDrop.debugCheck(file: url) }
+    func checkImageDrop(pasteboard name: String) { imageDrop.debugCheck(pasteboard: name) }
     #endif
 
     // MARK: - Screenshot OCR (independent front-step)

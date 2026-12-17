@@ -54,20 +54,89 @@ struct DroppedImage {
 /// data to the app that owns it: call off the main thread.
 enum DroppedImageReader {
 
-    static func read(_ pb: NSPasteboard) -> DroppedImage? {
-        let items = pb.pasteboardItems ?? []
-        for item in items {
-            guard let s = item.string(forType: .fileURL), let url = URL(string: s),
-                  ImageDragClassifier.isImageFile(url) else { continue }
-            if let image = fromFile(url, source: .file) { return image }
+    /// - Parameter note: receives one line per step (what was tried, how it
+    ///   went, how long it took) for the development log. Never a path or bytes.
+    static func read(_ pb: NSPasteboard, note: (String) -> Void = { _ in }) -> DroppedImage? {
+        // File URLs through `readObjects`, not as strings: a dropped file URL may
+        // carry the system's permission to open that one file, and only this call
+        // takes it up. WeChat's files live in its own container, which macOS keeps
+        // other apps out of: opened by path, every WeChat drop failed with
+        // "Operation not permitted". Whether this call fixes it is still to be
+        // confirmed with a real drag (docs/image-input.md).
+        var t = Date()
+        let urls = fileURLs(pb)
+        note("file URLs via readObjects: \(urls.count) (\(elapsed(t)))")
+        for (i, url) in urls.enumerated() {
+            let ext = url.pathExtension.lowercased()
+            guard ImageDragClassifier.isImageFile(url) else {
+                note("  file[\(i)] .\(ext.isEmpty ? "?" : ext): not an image type — skipped")
+                continue
+            }
+            t = Date()
+            if let image = fromFile(url, source: .file) {
+                note("  file[\(i)] .\(ext): decoded in \(elapsed(t)) — \(image.summary)")
+                return image
+            }
+            note("  file[\(i)] .\(ext): unusable — \(whyUnreadable(url))")
         }
-        for item in items {
+        let items = pb.pasteboardItems ?? []
+        note("items: \(items.count)")
+        for (i, item) in items.enumerated() {
             let imageTypes = item.types.map(\.rawValue).filter(ImageDragClassifier.isImageType)
+            note("  item[\(i)] \(item.types.count) types, image types: \(imageTypes.isEmpty ? "none" : imageTypes.joined(separator: ", "))")
             for type in imageTypes.sorted(by: { isTIFF($1) && !isTIFF($0) }) {
-                if let data = item.data(forType: .init(type)), let image = fromData(data) { return image }
+                t = Date()
+                guard let data = item.data(forType: .init(type)) else {
+                    note("    \(type): the app handed over no data (\(elapsed(t)))")
+                    continue
+                }
+                if let image = fromData(data) {
+                    note("    \(type): \(data.count) bytes read and decoded in \(elapsed(t)) — \(image.summary)")
+                    return image
+                }
+                note("    \(type): \(data.count) bytes that ImageIO cannot decode (\(elapsed(t)))")
             }
         }
+        note("no usable image on the pasteboard")
         return nil
+    }
+
+    private static func elapsed(_ since: Date) -> String {
+        String(format: "%.1fms", Date().timeIntervalSince(since) * 1000)
+    }
+
+    static func fileURLs(_ pb: NSPasteboard) -> [URL] {
+        pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+    }
+
+    /// Why nothing usable came out of a drop, for the log: per file, whether it
+    /// exists and why opening it failed — never the path.
+    static func diagnose(_ pb: NSPasteboard) -> String {
+        let urls = fileURLs(pb)
+        let types = (pb.types ?? []).count
+        guard !urls.isEmpty else { return "\(types) types, no file URL, no decodable image bytes" }
+        let files = urls.prefix(5).map { url -> String in
+            let ext = url.pathExtension.lowercased()
+            return ".\(ext.isEmpty ? "?" : ext): \(whyUnreadable(url))"
+        }
+        return "\(types) types, \(urls.count) file(s): " + files.joined(separator: "; ")
+    }
+
+    /// "missing", "opens, but ImageIO cannot decode it", or the open error as
+    /// domain/code and the POSIX reason (e.g. "Operation not permitted").
+    static func whyUnreadable(_ url: URL) -> String {
+        guard FileManager.default.fileExists(atPath: url.path) else { return "missing" }
+        do {
+            let handle = try FileHandle(forReadingFrom: url)
+            try? handle.close()
+            return "opens, but ImageIO cannot decode it"
+        } catch let error as NSError {
+            var reason = "open failed: \(error.domain) \(error.code)"
+            if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError, underlying.domain == NSPOSIXErrorDomain {
+                reason += " (POSIX \(underlying.code) \(String(cString: strerror(Int32(underlying.code)))))"
+            }
+            return reason
+        }
     }
 
     static func fromFile(_ url: URL, source: DroppedImage.Source) -> DroppedImage? {
