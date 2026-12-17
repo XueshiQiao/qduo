@@ -1,29 +1,45 @@
 import AppKit
 
 /// Runs the image-drop experiment (see `ImageDropSetting`): watches for image
-/// drags, shows the drop circle, and reads the dropped image.
+/// drags, shows the drop circle, reads the dropped image, recognises its text
+/// and opens the popup with that text.
 ///
 /// ```
 /// runs only while: the experiment is switched on
 ///                  AND the popup is not paused
 ///                  AND QDuo's input monitor is running (Accessibility granted)
 /// an image drag starts → the circle appears beside the pointer
-/// the image is dropped on the circle → checkmark for 2s, then the circle goes;
-///     in the background the best image is read out of the drop: a file the
-///     app handed over > the image's bytes > a file promise
 /// the drag ends anywhere else → the circle goes
+/// the image is dropped on the circle → checkmark; then, in the background:
+///     read the best image out of the drop: a file the app handed over >
+///         the image's bytes > a file promise
+///     recognise its text (the same recognizer as the screenshot OCR)
+///     if there is text: the circle goes and the usual popup opens where the
+///         circle was, with that text — every action works on it, as on a
+///         screenshot OCR
+///     else if no text: the circle goes, "No text recognized" is shown there
+///     else (no readable image): the circle goes, "Could not read the image"
 /// ```
 ///
-/// What QDuo does with the image is not decided yet; for now it is logged
-/// (source, format, pixel size, size in bytes — never a path) and dropped.
+/// A dedicated popup for images is still being designed; until then a dropped
+/// image means its text. Nothing is written to the clipboard.
 final class ImageDropController {
 
     private static let log = FileLog("PopBar.ImageDrop")
 
     private let watcher = DragSessionWatcher()
     private let circle = ImageDropCircle()
+    private let windows: PopBarWindowManager
+    private let actionStore: ActionStore
     private let shouldRun: () -> Bool
     private var defaultsObserver: NSObjectProtocol?
+
+    /// Bumped per drop, and when the feature stops, so a slow read or
+    /// recognition of an earlier drop cannot open a popup after a newer drop
+    /// (or after the feature was switched off). Main thread.
+    private var generation = 0
+    /// The "Recognizing…" label of the drop being worked on.
+    private var progressHint: RegionProgressHint?
 
     private static let promiseQueue: OperationQueue = {
         let q = OperationQueue()
@@ -32,9 +48,24 @@ final class ImageDropController {
     }()
     private let readQueue = DispatchQueue(label: "qduo.imagedrop.read")
 
+    /// One drop, as captured inside the drop callback.
+    private struct Drop {
+        let generation: Int
+        let at: Date
+        /// Where the circle was: the popup opens here.
+        let anchor: CGPoint
+        /// The app the image was dragged from (still frontmost: the circle never
+        /// takes the focus).
+        let origin: HistoryOrigin
+        /// Debug check: log what would be shown instead of showing it.
+        var dryRun = false
+    }
+
     /// - Parameter shouldRun: whether the popup machinery is live (not paused,
     ///   monitor running). Read on the main thread; must be cheap.
-    init(shouldRun: @escaping () -> Bool) {
+    init(windows: PopBarWindowManager, actionStore: ActionStore, shouldRun: @escaping () -> Bool) {
+        self.windows = windows
+        self.actionStore = actionStore
         self.shouldRun = shouldRun
         watcher.onImageDrag = { [weak self] gesture in
             self?.circle.show(near: NSEvent.mouseLocation, gesture: gesture)
@@ -56,9 +87,15 @@ final class ImageDropController {
         let want = ImageDropSetting.isEnabled && shouldRun()
         if want, !watcher.isRunning {
             watcher.start()
+            // The first recognition after an install or update can take 10+
+            // seconds; get it out of the way before the first drop.
+            TextRecognizer.warmUp()
         } else if !want, watcher.isRunning {
             watcher.stop()
             circle.hide()
+            generation &+= 1
+            progressHint?.dismiss()
+            progressHint = nil
         }
     }
 
@@ -66,18 +103,23 @@ final class ImageDropController {
 
     /// Inside AppKit's drop callback (main thread).
     private func received(_ pb: NSPasteboard, promises: [NSFilePromiseReceiver]) {
-        let droppedAt = Date()
+        generation &+= 1
+        progressHint?.dismiss()
+        progressHint = nil
+        let drop = Drop(generation: generation, at: Date(), anchor: circle.centre,
+                        origin: HistoryOrigin(trigger: .ocr, app: NSWorkspace.shared.frontmostApplication))
         // A promise has to be asked for while the drop is still being handled.
         // The circle only passes promises when the drop has no file and no image
         // bytes. It is asked for last: in the probe this call raised an exception
         // for Chrome's promise, and nothing after it in this callback ran.
-        defer { if let promise = promises.first { receive(promise, droppedAt: droppedAt) } }
+        defer { if let promise = promises.first { receive(promise, drop) } }
         guard promises.isEmpty else { return }
         readQueue.async { [self] in
             if let image = DroppedImageReader.read(pb) {
-                deliver(image, after: droppedAt)
+                recognize(image, drop)
             } else {
                 Self.log.info("drop held no readable image (\((pb.types ?? []).count) types)")
+                fail(drop)
             }
         }
     }
@@ -85,24 +127,89 @@ final class ImageDropController {
     /// Asks the app to write its promised file into the temporary folder (which
     /// always exists, so nothing is created on the main thread). The app writes
     /// in the background and the answer arrives on `promiseQueue`.
-    private func receive(_ promise: NSFilePromiseReceiver, droppedAt: Date) {
+    private func receive(_ promise: NSFilePromiseReceiver, _ drop: Drop) {
         Self.log.info("drop offers only a promised file (\(promise.fileTypes.joined(separator: ","))) — asking the app to write it")
         promise.receivePromisedFiles(atDestination: FileManager.default.temporaryDirectory, options: [:],
                                      operationQueue: Self.promiseQueue) { [self] url, error in
             if let error {
-                Self.log.warn("promised file failed after \(Self.ms(since: droppedAt)): \(error.localizedDescription)")
+                Self.log.warn("promised file failed after \(Self.ms(since: drop.at)): \(error.localizedDescription)")
+                fail(drop)
             } else if let image = DroppedImageReader.fromFile(url, source: .promise) {
-                deliver(image, after: droppedAt)
+                recognize(image, drop)
             } else {
                 Self.log.info("promised file arrived but is not an image ImageIO can read")
+                fail(drop)
             }
         }
     }
 
-    /// Called off the main thread.
-    private func deliver(_ image: DroppedImage, after droppedAt: Date) {
-        Self.log.info("dropped image ready \(Self.ms(since: droppedAt)) after the drop: \(image.summary)")
+    /// Off the main thread: decode, then hand the pixels to the recognizer.
+    private func recognize(_ image: DroppedImage, _ drop: Drop) {
+        Self.log.info("dropped image ready \(Self.ms(since: drop.at)) after the drop: \(image.summary)")
+        guard let cgImage = image.cgImage() else {
+            Self.log.warn("dropped image did not decode")
+            fail(drop)
+            return
+        }
+        DispatchQueue.main.async { [self] in
+            guard drop.dryRun || drop.generation == generation else { return }
+            let progress = RegionProgressHint(L("popbar.ocr.recognizing"), atGlobalCocoa: drop.anchor, delay: 0.4)
+            progressHint = progress
+            // Calls back on the main thread.
+            TextRecognizer.recognize(cgImage) { [weak self] text in
+                progress.dismiss()
+                guard let self else { return }
+                if self.progressHint === progress { self.progressHint = nil }
+                guard drop.dryRun || drop.generation == self.generation else {
+                    Self.log.info("discarding the text of an older drop")
+                    return
+                }
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if drop.dryRun {
+                    Self.log.info("dry run: recognized \(trimmed.count) chars \(Self.ms(since: drop.at)) after the drop — \(trimmed.isEmpty ? "would show the no-text toast" : "would open the popup")")
+                    return
+                }
+                self.circle.hide()
+                guard !trimmed.isEmpty else {
+                    Self.log.info("no text in the dropped image (\(Self.ms(since: drop.at)) after the drop)")
+                    RegionToast.show(L("popbar.ocr.noText"), atGlobalCocoa: drop.anchor)
+                    return
+                }
+                Self.log.info("recognized \(trimmed.count) chars \(Self.ms(since: drop.at)) after the drop → popup")
+                self.windows.showTransient(text: trimmed, url: nil, source: .ocr, anchor: drop.anchor,
+                                           actions: self.actionStore.actions, origin: drop.origin)
+            }
+        }
     }
+
+    /// Any thread: the drop gave no image QDuo could use.
+    private func fail(_ drop: Drop) {
+        DispatchQueue.main.async { [self] in
+            guard drop.dryRun || drop.generation == generation else { return }
+            if drop.dryRun {
+                Self.log.info("dry run: no usable image — would show the could-not-read toast")
+                return
+            }
+            circle.hide()
+            RegionToast.show(L("imageDrop.noImage"), atGlobalCocoa: drop.anchor)
+        }
+    }
+
+    #if DEBUG
+    /// Debug builds: run a dropped file through everything after the drop —
+    /// read, decode, recognise — and log the outcome without showing anything.
+    /// Launch argument `--image-drop-check <path>` (see `AppState`), so the
+    /// pipeline can be checked without anyone dragging.
+    func debugCheck(file url: URL) {
+        var drop = Drop(generation: generation, at: Date(), anchor: .zero,
+                        origin: HistoryOrigin(trigger: .ocr, app: nil))
+        drop.dryRun = true
+        Self.log.info("dry run: checking a dropped file")
+        readQueue.async { [self] in
+            if let image = DroppedImageReader.fromFile(url, source: .file) { recognize(image, drop) } else { fail(drop) }
+        }
+    }
+    #endif
 
     private static func ms(since date: Date) -> String { "\(Int(Date().timeIntervalSince(date) * 1000))ms" }
 }

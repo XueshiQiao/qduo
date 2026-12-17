@@ -23,6 +23,17 @@ struct DroppedImage {
     let pixelHeight: Int
     let byteCount: Int
 
+    /// The pixels, for text recognition. Decodes the whole image: call off the
+    /// main thread. Nil if the file has gone or no longer decodes.
+    func cgImage() -> CGImage? {
+        let src: CGImageSource?
+        if let data { src = CGImageSourceCreateWithData(data as CFData, nil) }
+        else if let fileURL { src = CGImageSourceCreateWithURL(fileURL as CFURL, nil) }
+        else { src = nil }
+        guard let src else { return nil }
+        return CGImageSourceCreateImageAtIndex(src, 0, nil)
+    }
+
     /// For the log: never the path or the bytes.
     var summary: String {
         "\(source.rawValue), \(typeIdentifier), \(pixelWidth)x\(pixelHeight)px, \(byteCount) bytes"

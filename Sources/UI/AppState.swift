@@ -139,6 +139,19 @@ final class AppState: ObservableObject {
             }
         }
 
+        #if DEBUG
+        // Dev affordance: run image files through the image-drop pipeline after
+        // the drop (read → decode → recognise) and log the outcome, showing
+        // nothing. `--image-drop-check <path>`, repeatable.
+        let args = CommandLine.arguments
+        for (i, arg) in args.enumerated() where arg == "--image-drop-check" && i + 1 < args.count {
+            let url = URL(fileURLWithPath: args[i + 1])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2 + Double(i) * 0.1) { [controller] in
+                controller.checkImageDrop(file: url)
+            }
+        }
+        #endif
+
         // The store was built before any of the above ran, so its snapshot of
         // "is the hotkey registered / is the popup monitoring" is from before the
         // answer existed. Without this the OCR page opens claiming the shortcut is

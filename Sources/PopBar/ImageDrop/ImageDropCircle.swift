@@ -1,8 +1,9 @@
 import AppKit
 
 /// The small circle shown beside the pointer while an image is dragged. Drop
-/// the image on it: it turns green with a checkmark for two seconds, then goes
-/// away. (What happens to the image after that is still being designed.)
+/// the image on it: it turns green with a checkmark, and goes away as soon as
+/// the popup for the image opens at the same spot (at the latest after two
+/// seconds).
 ///
 /// Two windows, because one cannot be both on top of the dragged picture and a
 /// place to drop it (measured, `docs/image-input.md`):
@@ -37,6 +38,9 @@ final class ImageDropCircle {
     private let target: DropTargetView
     /// The drag gesture the circle is showing for; a later one takes it over.
     private var gesture = 0
+    /// Where the circle is on screen (global Cocoa coordinates). The popup for a
+    /// dropped image opens here.
+    private(set) var centre = CGPoint.zero
 
     private static let log = FileLog("PopBar.ImageDrop")
 
@@ -87,6 +91,7 @@ final class ImageDropCircle {
             centre.x = min(max(centre.x, f.minX + half), f.maxX - half)
             centre.y = min(max(centre.y, f.minY + half), f.maxY - half)
         }
+        self.centre = centre
         for panel in [targetPanel, discPanel] {
             let size = panel.frame.size
             panel.setFrameOrigin(CGPoint(x: centre.x - size.width / 2, y: centre.y - size.height / 2))

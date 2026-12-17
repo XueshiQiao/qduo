@@ -39,6 +39,7 @@
 "diagnostics.revealLog" = "在访达中显示";
 "diagnostics.readViaBadge" = "弹窗下显示读取方式（AX / Clipboard / ⌘C，仅调试版）";
 "diagnostics.imageDrop" = "拖动图片时显示一个可以放图片的小圆圈（实验中，仅调试版）";
+"imageDrop.noImage" = "没有读到这张图片";
 "GitHub Repository" = "GitHub 仓库";
 "about.analytics.toggle" = "分享匿名使用统计";
 "about.analytics.subtitle" = "帮助改进这个 App。你选中的文字、进程名、路径和任何个人数据都不会离开你的设备。";

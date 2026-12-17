@@ -61,7 +61,7 @@ final class PopBarController {
     var onSettingsRequested: (() -> Void)?
     /// The image-drop experiment (`ImageDropSetting`): live only while the popup
     /// is (not paused, monitor running) and the switch is on.
-    private lazy var imageDrop = ImageDropController { [weak self] in
+    private lazy var imageDrop = ImageDropController(windows: windows, actionStore: actionStore) { [weak self] in
         PopBarPreferences.popupEnabled && (self?.monitor.isRunning ?? false)
     }
 
@@ -160,6 +160,11 @@ final class PopBarController {
         // hotkey. Full OCR teardown happens via `stopScreenOCR()` on tool shutdown.
         Self.log.info("stopped")
     }
+
+    #if DEBUG
+    /// Debug: `--image-drop-check <path>` — see `ImageDropController.debugCheck`.
+    func checkImageDrop(file url: URL) { imageDrop.debugCheck(file: url) }
+    #endif
 
     // MARK: - Screenshot OCR (independent front-step)
 
