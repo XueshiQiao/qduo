@@ -91,12 +91,13 @@ Debug 版可以不拖动就检查放下以后的流程：`open QDuo-Debug.app --
 
 ## 还没弄清的
 
-- **微信拖进 QDuo 读不到文件（2026-12-17，正在查）**：
+- **微信拖进 QDuo 读不到文件（2026-12-17，已查清，拖动这条路走不通）**：
   - 现象：从微信拖图片放到小圆圈上，提示「没有读到这张图片」；Chrome 正常。
-  - 原因（已验证）：微信给的是它自己容器目录里的临时文件，macOS 不让别的 App 读这个目录。让 QDuo 直接按路径读这个文件，报 `Operation not permitted`（POSIX 1）。检测工具当时能读到，是因为它在终端里运行，终端有权限。
-  - 试的修法：拖放过来的文件可能带着系统给的、只开这一个文件的许可，只有通过 `readObjects(forClasses: [NSURL])` 读文件 URL 才会用上这个许可；原来的代码按文字读出路径，用不上它。
-  - 验证情况：从终端往一个命名剪贴板里放同一个文件，再让 QDuo 用新接口读，仍然被拒绝。但终端是普通程序，放进去的东西不带许可，这个结果不能说明真实拖动的情况。还要等用户从微信真拖一次。
-  - 如果真拖也读不到，下一步再上网查「非沙盒 App 怎么读拖进来的、别的 App 容器里的文件」。
+  - 微信拖动时交出的全部内容（完整记录在 Debug 日志的 `PopBar.ImageDrop.Dump` 里）：一项，`public.file-url` 是一段普通的路径文字（`file://localhost` 开头，指向微信容器里临时文件夹的 PNG）；两个 Qt 类型都是 0 字节；另外 5 个类型是系统从这个路径自动生成的别名。没有 bookmark（原始数据里找不到 bookmark 的开头标记 `book`），没有图片数据，没有「稍后交付文件」的承诺。
+  - QDuo 用六种方式打开这个文件，全部报 `Operation not permitted`（POSIX 1）：直接打开；`startAccessingSecurityScopedResource`（返回 true，但读仍被拒）；用路径做 security-scoped bookmark（做不出来）；`NSFileCoordinator`；ImageIO；`NSImage(contentsOf:)`。终端能读，是因为终端有完全磁盘访问权限。
+  - 被推翻的猜测：以为用 `readObjects(forClasses: [NSURL])` 读文件 URL 能用上拖放附带的访问许可。真拖实测仍然被拒，微信根本没有附带许可。
+  - 和网上一致：[Lody #4266](https://github.com/LodyAI/Lody/issues/4266) 报告新版 macOS 不让读别的 App 容器里的文件、也不弹窗询问，而微信拖动只给路径。
+  - **出路：微信的「复制」带原图数据。** 右键复制一张图以后，剪贴板里有同一个读不了的文件路径，外加 `public.tiff` 图片数据，2215×2082 像素（和拖动时那个 PNG 文件尺寸一样，是原图），约 13.8 MB（TIFF 不压缩）。现有取图顺序「文件读不了就用图片数据」可以直接用上。
 
 - **兑现 Chrome 的承诺没有结果**：调用 `receivePromisedFiles` 以后，既没有回调，也没有返回，`stderr.log` 和系统日志里都没有报错。Chrome 在拖动时已经给了图片数据，用不上这个承诺，所以先不查。以后遇到只给承诺的 App（比如照片、邮件附件），再回来查。
 - 邮件 App 还没测。
