@@ -13,6 +13,12 @@ import Foundation
 /// 2026-12-17: most "capture and copy" runs over Chrome ended with the previous
 /// clipboard back). The system screenshot UI never reaches the global monitor,
 /// which is why the same drag in other screenshot tools went unnoticed.
+///
+/// Accepted on purpose (decided 2026-12-17): panels that never become frontmost —
+/// Spotlight, Alfred, the Dock — are other apps' windows too, so a selection
+/// made inside them no longer opens the popup. Reading them over AX only (no ⌘C)
+/// when the keyboard focus is in the dragged window's app was considered and
+/// turned down to keep this one simple rule.
 enum GestureTarget {
     /// The pid of the window `windowID` belongs to, or nil if the window server no
     /// longer knows it. A window-server round trip: call it off the main thread.
