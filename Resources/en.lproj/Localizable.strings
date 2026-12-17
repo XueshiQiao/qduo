@@ -38,6 +38,7 @@
 "diagnostics.log.title" = "Log file";
 "diagnostics.log.subtitle" = "%1$@ writes a diagnostic log to %2$@.";
 "diagnostics.readViaBadge" = "Show how the selection was read under the popup (AX / Clipboard / ⌘C, debug builds only)";
+"diagnostics.imageDrop" = "Show a drop circle when an image is dragged (experimental, debug builds only)";
 "diagnostics.revealLog" = "Reveal in Finder";
 "GitHub Repository" = "GitHub Repository";
 "about.analytics.toggle" = "Share anonymous usage statistics";

@@ -16,6 +16,10 @@ guard let out = argument("--out") else {
     exit(2)
 }
 ProbeLog.shared = try ProbeLog(dir: URL(fileURLWithPath: out, isDirectory: true))
+// AppKit reports exceptions it swallows (for example inside a drop callback)
+// on stderr; keep them next to the log instead of losing them in the terminal.
+// This file is NOT masked — check it with a filter before reading it back.
+freopen(URL(fileURLWithPath: out).appendingPathComponent("stderr.log").path, "a", stderr)
 
 if args.contains("--selftest") {
     exit(SelfTest.run() ? 0 : 1)

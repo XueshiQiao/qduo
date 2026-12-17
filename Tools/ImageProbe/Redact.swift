@@ -3,26 +3,29 @@ import Foundation
 /// Everything that might identify the user is masked before it reaches the log:
 /// the log is read back into AI conversations, where no private value may appear.
 ///
+/// The rule is an allowlist — only what is known to be harmless is kept:
 /// - Text content (clipboard text, alt text, element titles) is never written,
 ///   only its length.
-/// - File paths: the home folder becomes `~`, long hex/ID-looking folder names
-///   (WeChat keeps a per-account hash in its paths) become `<id N>`, and the
-///   file name becomes `<name N>.ext` — only the extension is kept.
-/// - URLs: query values become `<N>` (they often carry tokens), long ID-looking
-///   path segments become `<seg N>`, the last segment keeps only its extension.
-/// - IPv4 / IPv6 addresses, emails and Tailscale host names are replaced.
+/// - File paths: the home folder becomes `~`; a folder name is kept only if it
+///   is a common system folder (`Library`, `Containers`, `temp`…), a bundle ID
+///   or a date — anything else (an account name, a hash, a person's name)
+///   becomes `<seg N>`. The file name becomes `<name N>.ext`.
+/// - URLs: the host becomes `<host N>.tld`; path segments follow the same
+///   allowlist; query values become `<N>`.
+/// - Then, over every string: the login name and each word of the user's
+///   full name (they show up in domains and bundle IDs of the user's own
+///   apps), emails, IPv4/IPv6 addresses and Tailscale host names.
 enum Redact {
 
     static let home = NSHomeDirectory()
-    static let user = NSUserName()
 
     static func path(_ raw: String) -> String {
         var p = raw
         if p.hasPrefix(home) { p = "~" + p.dropFirst(home.count) }
-        p = p.replacingOccurrences(of: "/Users/\(user)", with: "/Users/<user>")
         var parts = p.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         for i in parts.indices {
-            if i == parts.count - 1 { parts[i] = fileName(parts[i]) } else { parts[i] = segment(parts[i], label: "id") }
+            if i == 0, parts[i] == "~" { continue }
+            parts[i] = i == parts.count - 1 ? fileName(parts[i]) : segment(parts[i])
         }
         return scrub(parts.joined(separator: "/"))
     }
@@ -39,22 +42,26 @@ enum Redact {
         }
         if scheme == "file" { return "file://" + path(c.path) }
         var out = scheme + "://"
-        if let h = c.host { out += h }
+        if let h = c.host {
+            let tld = h.split(separator: ".").last.map(String.init) ?? ""
+            let shownTLD = tld.count <= 6 && tld.allSatisfy(\.isLetter) ? "." + tld : ""
+            out += "<host \(h.count)>\(shownTLD)"
+        }
         if let port = c.port { out += ":\(port)" }
         var parts = c.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         for i in parts.indices {
-            if i == parts.count - 1 { parts[i] = fileName(parts[i]) } else { parts[i] = segment(parts[i], label: "seg") }
+            parts[i] = i == parts.count - 1 ? fileName(parts[i]) : segment(parts[i])
         }
         out += parts.joined(separator: "/")
         if let items = c.queryItems, !items.isEmpty {
-            out += "?" + items.prefix(12).map { "\($0.name.prefix(24))=<\($0.value?.count ?? 0)>" }.joined(separator: "&")
+            out += "?" + items.prefix(12).map { "\(segment($0.name))=<\($0.value?.count ?? 0)>" }.joined(separator: "&")
             if items.count > 12 { out += "&…(\(items.count) params)" }
         }
         if let f = c.fragment { out += "#<\(f.count)>" }
         return scrub(out)
     }
 
-    /// Masks addresses and accounts in any string that is about to be logged.
+    /// Masks names, addresses and accounts in any string about to be logged.
     static func scrub(_ s: String) -> String {
         var out = s
         for (pattern, replacement) in patterns {
@@ -65,12 +72,40 @@ enum Redact {
 
     // MARK: - Helpers
 
-    private static let patterns: [(NSRegularExpression, String)] = [
-        (try! NSRegularExpression(pattern: "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"), "<email>"),
-        (try! NSRegularExpression(pattern: "[A-Za-z0-9.-]+\\.ts\\.net"), "<tailnet-host>"),
-        (try! NSRegularExpression(pattern: "[0-9]{1,3}(\\.[0-9]{1,3}){3}"), "<ip>"),
-        (try! NSRegularExpression(pattern: "[0-9a-fA-F]{0,4}(:[0-9a-fA-F]{0,4}){3,7}"), "<ipv6>"),
+    /// The login name and every word of the full name, at least 3 letters long.
+    static let nameWords: [String] = {
+        let words = ([NSUserName()] + NSFullUserName().components(separatedBy: .whitespaces))
+            .filter { $0.count >= 3 }
+        return Array(Set(words.map { $0.lowercased() }))
+    }()
+
+    private static let patterns: [(NSRegularExpression, String)] = {
+        var list: [(NSRegularExpression, String)] = [
+            (try! NSRegularExpression(pattern: "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"), "<email>"),
+            (try! NSRegularExpression(pattern: "[A-Za-z0-9.-]+\\.ts\\.net"), "<tailnet-host>"),
+            (try! NSRegularExpression(pattern: "[0-9]{1,3}(\\.[0-9]{1,3}){3}"), "<ip>"),
+            (try! NSRegularExpression(pattern: "[0-9a-fA-F]{0,4}(:[0-9a-fA-F]{0,4}){3,7}"), "<ipv6>"),
+        ]
+        for word in nameWords {
+            list.append((try! NSRegularExpression(pattern: NSRegularExpression.escapedPattern(for: word), options: .caseInsensitive), "<user>"))
+        }
+        return list
+    }()
+
+    /// Folder names that say where a file lives without saying whose it is.
+    private static let knownFolders: Set<String> = [
+        "Users", "Library", "Containers", "Group Containers", "Data", "Documents", "Application Support",
+        "Caches", "Cache", "tmp", "temp", "Temp", "TemporaryItems", "T", "var", "folders", "private",
+        "Downloads", "Desktop", "Pictures", "Movies", "Music", "Volumes", "Applications", "Code", "build",
+        "files", "RWTemp", "xwechat_files", "Message", "MessageTemp", "msg", "attach", "file", "img",
+        "image", "images", "Image", "Images", "File", "Files", "Attachments", "Mail", "Mail Downloads",
+        "Media", "media", "originals", "resources", "derivatives", "thumbnails", "Thumbnails", "static",
+        "assets", "uploads", "upload", "content", "public", "photos", "Photos", "WebKit", "Cookies",
+        "Screenshots", "image-probe-runs", "drop", "promised",
     ]
+
+    private static let bundleID = try! NSRegularExpression(pattern: "^[A-Za-z]{2,}(\\.[A-Za-z0-9-]+){2,}$")
+    private static let dateLike = try! NSRegularExpression(pattern: "^[0-9]{4}(-[0-9]{1,2}){0,2}$")
 
     /// `IMG_2041.jpg` → `<name 8>.jpg`. An empty segment stays empty.
     private static func fileName(_ name: String) -> String {
@@ -82,17 +117,10 @@ enum Redact {
         return "<name \(stem.count)>\(shownExt)"
     }
 
-    /// A folder or URL segment that looks like an identifier (long, mostly
-    /// letters and digits with no spaces) is replaced; ordinary words are kept,
-    /// so the log still shows WHERE a file lives (`Library/Containers/…`).
-    private static func segment(_ s: String, label: String) -> String {
-        let idChars = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_=%."))
-        let looksLikeID = s.count >= 16 && s.unicodeScalars.allSatisfy { idChars.contains($0) }
-            && s.contains(where: \.isNumber)
-        if looksLikeID { return "<\(label) \(s.count)>" }
-        // Non-ASCII folder names can be a person's name (a chat's download folder).
-        if s.unicodeScalars.contains(where: { !$0.isASCII }) { return "<non-ascii \(s.count)>" }
-        if s.contains("@") { return scrub(s) }
-        return s
+    private static func segment(_ s: String) -> String {
+        if s.isEmpty || knownFolders.contains(s) { return s }
+        let r = NSRange(s.startIndex..., in: s)
+        if bundleID.firstMatch(in: s, range: r) != nil || dateLike.firstMatch(in: s, range: r) != nil { return s }
+        return "<seg \(s.count)>"
     }
 }

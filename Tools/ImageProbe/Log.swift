@@ -27,7 +27,11 @@ final class ProbeLog {
         handle = try FileHandle(forWritingTo: file)
     }
 
+    /// Every message passes through `Redact.scrub` once more on its way out, so
+    /// a name, address or account that slipped past the per-field masking (an
+    /// app's bundle ID, a window owner name) still never reaches the file.
     func log(_ tag: String, _ message: String) {
+        let message = Redact.scrub(message)
         let now = Date()
         let thread = Thread.isMainThread ? "M" : "B"
         queue.async { [self] in
