@@ -113,7 +113,7 @@
 <tr><td>一次调用</td><td>用户点了一次插件动作（或者 QDuo 调用了一次插件提供的翻译引擎），从开始到出结果、出错或被取消，叫一次调用。每次调用有一个编号，这次调用期间插件发出的消息都带着这个编号。</td></tr>
 <tr><td>能力</td><td>插件请主进程替它做的事，比如调用 AI、弹一个选择列表、写剪贴板。</td></tr>
 <tr><td>权限</td><td>插件在清单里声明它要用哪些能力、要访问哪些网站。用户安装时看到并同意；没声明的能力，主进程一律拒绝。</td></tr>
-<tr><td>disclaim 启动</td><td>macOS 管权限（辅助功能、录屏、读「文稿」文件夹）时，会先看一个进程「算在哪个 App 头上」。QDuo 默认启动的子进程算在 QDuo 头上，所以 QDuo 有的权限它也有。disclaim（意思是「声明不负责」）启动，就是 QDuo 在启动子进程时告诉系统「这个进程不算在我头上」：系统把它当成一个独立的程序，QDuo 的权限它一项都没有，它要用这些权限时系统会单独弹窗问用户。具体做法是用 <code>posix_spawn</code> 启动子进程，事先调用系统未公开的函数 <code>responsibility_spawnattrs_setdisclaim</code>；Chromium、iTerm2、苹果自己的 LLDB 都在用。第 19 节有实测。</td></tr>
+<tr><td>disclaim 启动</td><td>macOS 管权限（辅助功能、录屏、读「文稿」文件夹）时，会先看一个进程「算在哪个 App 头上」。QDuo 默认启动的子进程算在 QDuo 头上，所以 QDuo 有的权限它也有。disclaim（意思是「声明不负责」）启动，就是 QDuo 在启动子进程时告诉系统「这个进程不算在我头上」：系统把它当成一个独立的程序，QDuo 的权限它一项都没有，它要用这些权限时系统会单独弹窗问用户。具体做法是用 <code>posix_spawn</code> 启动子进程，事先调用系统未公开的函数 <code>responsibility_spawnattrs_setdisclaim</code>；Chromium、iTerm2、苹果自己的 LLDB 都在用。第 12 节「什么是 disclaim」有几个实测的例子。</td></tr>
 </table>
 
 <h2 id="arch">3. 整体结构</h2>
@@ -583,6 +583,23 @@ module.exports = {
 <p>QDuo 没开沙箱，而且已经拿到了「辅助功能」和「录屏」两项权限。实测：QDuo 普通方式启动的子进程，<strong>就算开了沙箱</strong>，也照样继承这两项权限，真的能截屏（第 19 节）。所以所有插件相关的进程都用 disclaim 启动。</p>
 <p>disclaim 只在当前系统上实测过，QDuo 要支持 macOS 13 以上。所以两个宿主程序启动时自己再查一次：<code>AXIsProcessTrusted()</code> 或 <code>CGPreflightScreenCaptureAccess()</code> 有任何一个返回真，就拒绝运行插件代码，回复主进程「这台 Mac 上无法隔离插件」，插件设置页写明原因。这两个检查都不会触发系统弹窗。这样每个系统版本上都有保证，不只靠实验。</p>
 
+<h3>什么是 disclaim，用几个例子说明</h3>
+<p>macOS 管一部分权限时（辅助功能、录屏、读「文稿」「桌面」「下载」文件夹等，系统里统称 TCC），先看一个进程<strong>算在哪个 App 头上</strong>，再看那个 App 有没有权限。系统管被算到头上的那个 App 叫这个进程的「责任 App」。默认规则是：一个程序启动的子进程，算在启动它的那个 App 头上。</p>
+<p>disclaim 的意思是「声明不负责」。QDuo 启动子进程时告诉系统「这个进程不算在我头上」，系统就把这个子进程当成一个独立的程序，用它自己的身份去查权限、弹窗。</p>
+<table>
+<tr><th>例子</th><th>系统算在谁头上</th><th>结果</th></tr>
+<tr><td>在「终端」里运行 <code>python3</code>，读「文稿」文件夹</td><td>终端</td><td>弹窗问的是「终端想访问文稿」。给终端点了允许以后，终端里运行的所有程序都能读</td></tr>
+<tr><td>QDuo 用普通方式启动一个插件进程，插件去截屏</td><td>QDuo</td><td>QDuo 有录屏权限，所以插件<strong>直接截到了屏，没有任何弹窗</strong>（2026-12-17 实测；开不开沙箱都一样）</td></tr>
+<tr><td>QDuo 用 disclaim 方式启动同一个插件进程，插件去截屏</td><td>插件自己</td><td>截屏被系统拒绝，<code>AXIsProcessTrusted()</code> 也返回 false（实测）</td></tr>
+<tr><td>QDuo 用 disclaim 方式启动一个 Python 进程插件，插件去读「文稿」文件夹</td><td><code>python3.14</code> 这个解释器</td><td>系统弹窗：「"python3.14" would like to access files in your Documents folder」。用户点了不允许，插件拿到 <code>PermissionError</code>（实测，用户截图确认）</td></tr>
+</table>
+<p>最后一个例子说明了两个要告诉用户的地方：</p>
+<ul>
+  <li><strong>弹窗上看不出是哪个插件。</strong>弹窗只写解释器的名字（<code>python3.14</code>、<code>node</code>），既没有 QDuo 也没有插件名，用户可能不知道这个窗口是怎么来的。所以安装进程插件的确认窗口里要写明：「这个插件运行时，系统可能以 python3.14 的名义问你要权限，那就是这个插件在请求」；插件设置页也写一遍。</li>
+  <li><strong>权限按解释器给，不按插件给。</strong>用户对 <code>python3.14</code> 点了允许以后，所有用同一个 Python 的进程插件都有这项权限。进程插件本来就是完全信任的，这一点不改变它的安全级别，但要如实写清楚。</li>
+</ul>
+<p>具体怎么做到的：用 <code>posix_spawn</code> 启动子进程，启动前调用系统未公开的函数 <code>responsibility_spawnattrs_setdisclaim</code>。Chromium、iTerm2、苹果自己的 LLDB 调试器都这么做。因为是未公开的函数，QDuo 用 <code>dlsym</code> 按名字找它；找不到时不启动任何插件，而不是退回普通方式启动。</p>
+
 <h3>两种插件的信任程度</h3>
 <table>
 <tr><th></th><th>JS 插件</th><th>进程插件</th></tr>
@@ -941,6 +958,8 @@ runtime 或 command 变了：同样视为需要重新确认的变化，弹窗里
 <tr><td>开了沙箱的命令行小程序（内嵌 Info.plist），由没开沙箱的父进程启动，沙箱生不生效</td><td><span class="yes">生效</span>：读不到 <code>~/Documents</code> 和 QDuo 的配置文件，有网络权限时能上网</td></tr>
 <tr><td>沙箱能不能挡住从父进程继承来的辅助功能和录屏权限</td><td><span class="no">挡不住</span>：普通方式启动时，开不开沙箱都能拿到这两项权限，真的截到了屏</td></tr>
 <tr><td>disclaim 启动以后还有没有这两项权限</td><td><span class="yes">没有了</span>：<code>AXIsProcessTrusted()</code> 返回 false，截屏被系统拒绝；开不开沙箱都一样</td></tr>
+<tr><td>disclaim 启动的 Python 子进程读「文稿」文件夹时，系统弹什么窗</td><td>弹窗写「"python3.14" would like to access files in your Documents folder」，没有 QDuo 也没有插件名；用户点不允许后，Python 拿到 <code>PermissionError</code>（等了 57 秒，读取一直卡到用户点了按钮才返回）。见第 12 节「什么是 disclaim」</td></tr>
+<tr><td>钥匙串里的 HMAC 密钥 Debug 版、正式版、命令行能不能都读到</td><td>按现有行为推断能：<code>project.yml</code> 里写明 Debug 和正式版共用钥匙串条目（现在的 API Key 就是共用的），命令行是同一个可执行文件、带同样的 entitlements。第三步实现时用集成测试再确认一次</td></tr>
 <tr><td>宿主进程的启动时间</td><td>安装后第一次约 420 毫秒（建沙箱容器），之后每次约 28 毫秒</td></tr>
 <tr><td>一条消息来回一次</td><td>约 0.01 毫秒</td></tr>
 <tr><td>加载 1 MB 脚本后的内存</td><td>33 MB</td></tr>
@@ -951,9 +970,7 @@ runtime 或 command 变了：同样视为需要重新确认的变化，弹窗里
 <h3>第二步开始前要验证的</h3>
 <ol>
   <li><strong>disclaim 在旧系统上是否有效</strong>：QDuo 支持 macOS 13 以上，上面只在当前系统上验证过。用 GitHub 的 macOS 14、15 运行器跑同一个实验程序；macOS 13 如果没有运行器，就在文档里写明没有验证。</li>
-  <li><strong>disclaim 启动的 Python 子进程去读 <code>~/Documents</code> 时，系统弹什么窗、显示谁的名字</strong>，以及用户以前给过 <code>python3</code> 的权限时会不会直接放行。<strong>这个实验会触发系统弹窗，做之前先告诉用户、等用户同意。</strong></li>
   <li><strong>Agent 沙箱里的命令行</strong>：在 Codex 的沙箱里启动开沙箱的宿主进程是否真的崩溃；命令行进程里直接跑 JavaScriptCore 是否正常。</li>
-  <li><strong>钥匙串里的 HMAC 密钥</strong>：Debug 版、正式版、命令行三者都能读到同一把（它们共用访问组）。</li>
   <li><strong><code>JSContextGroupSetExecutionTimeLimit</code></strong> 在开了沙箱、关了 JIT 的条件判断进程里能不能掐断死循环（调研文档是在普通进程里测的）。</li>
   <li><strong>Gatekeeper</strong>：带隔离标记的进程插件，脚本和未签名的可执行程序分别会怎样。</li>
   <li><strong>条件判断进程的往返时间</strong>：一次选中、10 个插件动作都有 js 叶子时（每次判断都用预先建好的全新 JSContext），全部算完要多久，目标 5 毫秒以内。</li>
