@@ -46,6 +46,19 @@ final class GlobalInputMonitor {
     /// (NSEvent monitors fire on main), so the read is cheap and thread-safe.
     private(set) var gestureStartClipboardChangeCount: Int = NSPasteboard.general.changeCount
 
+    /// The pid owning the window the most recent mouse-DOWN landed on, or nil while
+    /// unknown. Looked up off the main thread (a window-server round trip) the
+    /// moment the press arrives, while that window still exists — a capture
+    /// overlay is gone by the time the trigger fires. See `GestureTarget`.
+    var gestureStartWindowOwnerPID: pid_t? {
+        ownerLock.lock(); defer { ownerLock.unlock() }
+        return gestureOwner.pid
+    }
+    private let ownerLock = NSLock()
+    /// Guarded by `ownerLock`. `press` numbers the mouse-downs so a slow lookup for
+    /// an earlier press cannot land on a later one.
+    private var gestureOwner: (press: UInt64, pid: pid_t?) = (0, nil)
+
     init(gestures: [SelectionGesture], debounce: TimeInterval = 0.1) {
         self.gestures = gestures
         self.debounce = debounce
@@ -93,6 +106,7 @@ final class GlobalInputMonitor {
             // Snapshot the clipboard at gesture start so a later strategy can
             // detect a "copy on select" write that lands before we read.
             gestureStartClipboardChangeCount = NSPasteboard.general.changeCount
+            noteWindowOwner(of: event)
             // A press is the start of something new: a trigger still waiting out
             // its debounce must not fire while the button is down (issue #13).
             pendingTrigger?.cancel()
@@ -134,6 +148,28 @@ final class GlobalInputMonitor {
             }
             pendingTrigger = work
             DispatchQueue.main.asyncAfter(deadline: .now() + debounce, execute: work)
+        }
+    }
+
+    /// Start the lookup of who owns the window under this mouse-down. The window
+    /// number travels in the event itself; mapping it to a pid asks the window
+    /// server, so that runs on a background queue.
+    private func noteWindowOwner(of event: NSEvent) {
+        let windowID: Int64 = event.cgEvent.map { c in
+            let handling = c.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent)
+            return handling != 0 ? handling : c.getIntegerValueField(.mouseEventWindowUnderMousePointer)
+        } ?? 0
+        ownerLock.lock()
+        let press = gestureOwner.press &+ 1
+        gestureOwner = (press, nil)
+        ownerLock.unlock()
+        guard windowID > 0 else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let pid = GestureTarget.ownerPID(ofWindow: CGWindowID(windowID))
+            guard let self else { return }
+            self.ownerLock.lock()
+            if self.gestureOwner.press == press { self.gestureOwner.pid = pid }
+            self.ownerLock.unlock()
         }
     }
 

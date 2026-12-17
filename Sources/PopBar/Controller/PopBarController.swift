@@ -315,6 +315,21 @@ final class PopBarController {
             windows.dismissTransient()
             return
         }
+        // The drag landed on ANOTHER app's window (a screenshot tool's region
+        // overlay floating over the frontmost app): nothing is selected in the
+        // frontmost app, and pressing ⌘C there would race that tool's own clipboard
+        // write (see `GestureTarget`).
+        let windowOwner = monitor.gestureStartWindowOwnerPID
+        if source == .gesture,
+           GestureTarget.landedOnAnotherApp(windowOwner: windowOwner,
+                                            frontmost: front?.processIdentifier,
+                                            ourselves: ProcessInfo.processInfo.processIdentifier) {
+            Self.log.debug("trigger ignored — the drag was on another app's window (pid \(windowOwner ?? 0)), not on the frontmost \(front?.bundleIdentifier ?? "?")")
+            resolveTask?.cancel()
+            resolveGeneration &+= 1
+            windows.dismissTransient()
+            return
+        }
         // Places the popup should stay away from (a browser's address bar, the
         // user's own rules). Read here; matched off the main thread below, since
         // it asks the other app over accessibility.
