@@ -9,7 +9,10 @@ import UniformTypeIdentifiers
 enum SelfTest {
     static func run() -> Bool {
         let secret = "SECRET-TOKEN-8f3a"
-        let planted = [secret, "probe-user@example.com", "198.51.100.23", "Private Person Name", NSUserName()]
+        let account = "acct_ab12"
+        let host = "privatehost-example"
+        var planted = [secret, "probe-user@example.com", "198.51.100.23", "Private Person Name", account, host]
+        planted += Redact.nameWords
         var ok = true
         func check(_ cond: Bool, _ what: String) {
             log("selftest", "\(cond ? "PASS" : "FAIL") \(what)")
@@ -27,6 +30,7 @@ enum SelfTest {
         let itemFile = NSPasteboardItem()
         itemFile.setString(imageFile.absoluteString, forType: .fileURL)
         let itemHTML = NSPasteboardItem()
+        // (also carries the user's own domain, which must not survive)
         itemHTML.setString("<p>Private Person Name</p><img src=\"https://198.51.100.23/a/b.png?token=\(secret)&amp;w=10\" width=\"300\" alt=\"Private Person Name\">", forType: .html)
         itemHTML.setString("Private Person Name probe-user@example.com", forType: .string)
         let itemURL = NSPasteboardItem()
@@ -34,6 +38,13 @@ enum SelfTest {
         pb.writeObjects([itemImage, itemFile, itemHTML, itemURL])
 
         let v = Dumper.dump(pb, tag: "selftest", savePrefix: "selftest")
+
+        // The two shapes that leaked in the first real run: a short account
+        // folder inside a chat app's path, and the user's own domain / bundle ID.
+        let nameWord = Redact.nameWords.first ?? "nobody"
+        log("selftest", "path: " + Redact.path(NSHomeDirectory() + "/Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/\(account)/temp/2026-12/a.png"))
+        log("selftest", "url: " + Redact.url("https://\(host).dev/images/\(nameWord)/x.jpg?sig=\(secret)"))
+        log("selftest", "bundle id: me.\(nameWord).someapp")
         check(v.imageData.count == 1, "PNG data recognised (\(v.imageData.count))")
         check(v.imageData.first?.contains("300x200px") == true, "PNG pixel size read")
         check(v.imageFiles.count == 1, "file URL to an image recognised (\(v.imageFiles.count))")
@@ -52,7 +63,7 @@ enum SelfTest {
         ProbeLog.shared.flush()
         let logText = (try? String(contentsOf: ProbeLog.shared.dir.appendingPathComponent("probe.log"), encoding: .utf8)) ?? ""
         for value in planted {
-            check(!logText.contains(value), "private value of \(value.count) chars is not in the log")
+            check(!logText.lowercased().contains(value.lowercased()), "private value of \(value.count) chars is not in the log")
         }
         check(!logText.contains(NSHomeDirectory()), "home folder path is not in the log")
 

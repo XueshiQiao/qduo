@@ -26,7 +26,10 @@ final class DropCircle {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        panel.level = .popUpMenu
+        // The picture that follows the pointer during a drag lives in a window
+        // at the system's dragging level; one above it keeps the circle visible
+        // instead of hidden under a large dragged image.
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.draggingWindow)) + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.hidesOnDeactivate = false
         view = CircleView(frame: NSRect(origin: .zero, size: size))
@@ -68,10 +71,17 @@ final class DropCircle {
         }
     }
 
+    /// How long the checkmark stays after a drop before the circle goes away.
+    static let checkmarkSeconds: TimeInterval = 2
+
     func hideAfterDrop() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [self] in
+        let gesture = shownFor
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.checkmarkSeconds) { [self] in
+            // A newer drag may already have reused the circle.
+            guard gesture == shownFor else { return }
             panel.orderOut(nil)
             view.state = .idle
+            log("circle", "checkmark shown for \(Int(Self.checkmarkSeconds))s — circle hidden")
         }
     }
 }
@@ -151,13 +161,22 @@ private final class CircleView: NSView {
         log("circle", "════ DROP #\(n) on the circle (circle was up \(owner?.sinceShown ?? "?")) — \(receivers.count) file promise(s); main thread spent \(ms(since: droppedAt)) reading them")
         log("circle", "  → here QDuo would open the full ring")
 
+        // Hide-timer and full dump first: in the first test run Chrome's drops
+        // logged the promise and then nothing at all — no dump, no file, the
+        // checkmark stuck — which points at the promise call below raising an
+        // exception that AppKit swallowed. Doing these first means a failure
+        // there can no longer take them down; stderr now goes to stderr.log.
+        owner?.hideAfterDrop()
+        Self.analysis.async {
+            Dumper.dump(pb, tag: "drop", savePrefix: "drop\(n)")
+        }
+
         let dest = ProbeLog.shared.filesDir.appendingPathComponent("drop\(n)-promised", isDirectory: true)
         if !receivers.isEmpty {
             try? FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
         }
         for (i, r) in receivers.enumerated() {
-            let names = r.fileNames.map { Redact.path("/" + $0) }
-            log("circle", "  promise[\(i)] types=\(r.fileTypes) names=\(names)")
+            log("circle", "  promise[\(i)] types=\(r.fileTypes) — calling receivePromisedFiles")
             r.receivePromisedFiles(atDestination: dest, options: [:], operationQueue: Self.promiseQueue) { url, error in
                 if let error {
                     log("circle", "  promise[\(i)] FAILED after \(ms(since: droppedAt)): \(error.localizedDescription)")
@@ -166,11 +185,8 @@ private final class CircleView: NSView {
                     log("circle", "  promise[\(i)] file arrived \(ms(since: droppedAt)) after the drop: \(desc)")
                 }
             }
+            log("circle", "  promise[\(i)] receivePromisedFiles returned; waiting for the app to write the file")
         }
-        Self.analysis.async {
-            Dumper.dump(pb, tag: "drop", savePrefix: "drop\(n)")
-        }
-        owner?.hideAfterDrop()
         return true
     }
 }
