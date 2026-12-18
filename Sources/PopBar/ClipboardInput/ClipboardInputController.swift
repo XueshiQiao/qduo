@@ -110,6 +110,44 @@ final class ClipboardInputController {
         }
     }
 
+    /// Off the main thread, after a selection was read for the hotkey. The user
+    /// often presses the hotkey right after copying, with the text still
+    /// selected: the selection is then what was copied, and the popup works on
+    /// the selection (Replace still works) with the clipboard card shown too.
+    ///
+    /// ```
+    /// if the clipboard's text is the selection (whitespace aside): its card
+    /// else (the selection is something else): nil — the plain popup
+    /// ```
+    func cardIfJustCopied(_ selection: String) -> ClipboardCard? {
+        guard isEnabled else { return nil }
+        let pb = NSPasteboard.general
+        let count = pb.changeCount
+        if pb.types?.contains(.init(ClipboardReader.concealedType)) == true { return nil }
+        guard let clip = pb.string(forType: .string), Self.sameText(clip, selection) else {
+            Self.log.debug("hotkey read a selection (\(selection.count) chars) that is not what the clipboard holds → no card")
+            return nil
+        }
+        let copy = watcher.isRunning ? watcher.copy(for: count) : nil
+        let trimmed = selection.trimmingCharacters(in: .whitespacesAndNewlines)
+        Self.log.info("hotkey read a selection (\(selection.count) chars) that is what the clipboard holds (counter \(count), copied \(copy.map { "in \($0.appName ?? "nil"), \(Int(Date().timeIntervalSince($0.at))) s ago" } ?? "before QDuo watched")) → popup on the selection, with the card")
+        if let url = ClipboardReader.singleLink(trimmed) {
+            return ClipboardCard(kind: .link, sourceApp: copy?.appName, copiedAt: copy?.at,
+                                 title: url.host, subtitle: Self.rest(of: url), detail: nil, thumbnail: nil)
+        }
+        return ClipboardCard(kind: .text, sourceApp: copy?.appName, copiedAt: copy?.at,
+                             title: String(trimmed.prefix(400)), subtitle: nil,
+                             detail: String(format: L("clipboardCard.chars"), trimmed.count), thumbnail: nil)
+    }
+
+    /// Equal apart from whitespace: a copy and a selection of the same text can
+    /// differ in line breaks.
+    static func sameText(_ a: String, _ b: String) -> Bool {
+        let squeeze = { (s: String) in s.filter { !$0.isWhitespace } }
+        let x = squeeze(a)
+        return !x.isEmpty && x == squeeze(b)
+    }
+
     // MARK: - Steps (any thread unless noted)
 
     private func show(text: String, url: URL?, source: SelectionSource?, card: ClipboardCard, anchor: CGPoint,

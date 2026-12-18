@@ -385,6 +385,8 @@ final class PopBarController {
 
         let isHotKey = source == .hotKey
         let origin = HistoryOrigin(trigger: isHotKey ? .hotkey : .selection, app: front)
+        // Captured here, on the main thread, for the read below.
+        let clipboardInput = isHotKey && self.clipboardInput.isEnabled ? self.clipboardInput : nil
         resolveTask?.cancel()
         resolveGeneration &+= 1
         let generation = resolveGeneration
@@ -425,6 +427,9 @@ final class PopBarController {
             // Read here, off the main thread, like the link: it is one or two AX
             // calls against the app that owns the selection.
             let source = SelectionSource.capture(element: result?.sourceElement, pid: context.pid, via: result?.via)
+            // The hotkey right after a copy, the copied text still selected: the
+            // clipboard card goes with the popup (ClipboardInputController).
+            let card = result.flatMap { r in r.text.isEmpty ? nil : clipboardInput?.cardIfJustCopied(r.text) }
             if Task.isCancelled { return }
             await MainActor.run {
                 // A pause (or shutdown) bumps the generation, so a read that was
@@ -449,7 +454,8 @@ final class PopBarController {
                 } else {
                     self.lastAnchor = loc
                     self.windows.showTransient(text: result.text, url: url, source: source, element: focused, anchor: loc,
-                                               actions: self.actionStore.actions, origin: origin, linked: linked)
+                                               actions: self.actionStore.actions, origin: origin, linked: linked,
+                                               card: card)
                 }
             }
         }
