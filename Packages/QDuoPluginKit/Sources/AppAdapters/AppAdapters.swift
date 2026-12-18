@@ -524,3 +524,40 @@ public final class BlockingConditionRunner: JSConditionRunner {
         return answer!
     }
 }
+
+/// For the command line: starts processes with `PosixSpawnLauncher` and hands
+/// their events to the CLI's run loop, the one thread `plugin run` uses for
+/// everything.
+public final class RunLoopLauncher: ProcessLauncher {
+    private let loop: RunLoopDriver
+    private let inner = PosixSpawnLauncher(queue: DispatchQueue(label: "qduo.cli.process-events"))
+
+    public init(loop: RunLoopDriver) { self.loop = loop }
+
+    public func launch(_ spec: LaunchSpec, events: ProcessEvents) throws -> RunningProcess {
+        let forwarder = Forwarder(target: events, loop: loop)
+        return Handle(process: try inner.launch(spec, events: forwarder), forwarder: forwarder)
+    }
+
+    private final class Forwarder: ProcessEvents {
+        weak var target: ProcessEvents?
+        let loop: RunLoopDriver
+        init(target: ProcessEvents, loop: RunLoopDriver) { self.target = target; self.loop = loop }
+        func processWroteStdout(_ data: Data) { loop.async { [weak target] in target?.processWroteStdout(data) } }
+        func processWroteStderr(_ data: Data) { loop.async { [weak target] in target?.processWroteStderr(data) } }
+        func processClosedStdout() { loop.async { [weak target] in target?.processClosedStdout() } }
+        func processExited(_ status: ExitStatus) { loop.async { [weak target] in target?.processExited(status) } }
+    }
+
+    /// Keeps the forwarder alive as long as the process is used.
+    private final class Handle: RunningProcess {
+        let process: RunningProcess
+        let forwarder: Forwarder
+        init(process: RunningProcess, forwarder: Forwarder) { self.process = process; self.forwarder = forwarder }
+        var pid: Int32 { process.pid }
+        func enqueueWrite(_ data: Data) -> Bool { process.enqueueWrite(data) }
+        var queuedWriteBytes: Int { process.queuedWriteBytes }
+        func closeStdin() { process.closeStdin() }
+        func send(_ signal: ProcessSignal) { process.send(signal) }
+    }
+}

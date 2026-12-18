@@ -1,0 +1,20 @@
+{
+  "$schema": "https://qduo.app/schema/plugin-1.json",
+  "id": "com.example.claude-handoff",
+  "name": { "en": "Hand to Claude Code", "zh-Hans": "交给 Claude Code" },
+  "version": "1.0.0",
+  "description": { "en": "Ask Claude Code about the selection; it keeps working after you close the panel.",
+                   "zh-Hans": "把选中的内容交给 Claude Code 处理；关掉面板后它会继续在后台做完。" },
+  "author": "QDuo examples",
+  "runtime": "process",
+  "command": ["./main.py"],
+  "requires": ["python3", "claude"],
+  "apiVersion": 1,
+  "permissions": {
+    "context": ["browser", "app"]
+  },
+  "actions": [
+    { "id": "ask", "title": { "en": "Claude Code", "zh-Hans": "交给 Claude Code" }, "icon": "symbol:terminal",
+      "longRunning": true, "timeoutSeconds": 1800 }
+  ]
+}

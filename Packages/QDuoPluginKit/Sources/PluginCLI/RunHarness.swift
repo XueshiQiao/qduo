@@ -295,12 +295,19 @@ public struct RunEnvironment {
     public var qduoVersion: String
     public var locale: String
     public var ownURLSchemes: [String]
+    /// Where `requires` tools are looked for, and how.
+    public var toolPath: String
+    public var isExecutable: (String) -> Bool
 
     public init(fileSystemRead: @escaping (String) throws -> Data, resolve: @escaping (String) -> String,
                 launcher: ProcessLauncher, loop: RunLoopDriver, watchdog: Watchdog, inProcessLauncher: ProcessLauncher,
                 limiter: ExecutionLimiter, memory: MemoryProbe, records: @escaping () -> InstallRecordStore.LoadResult,
                 realSecret: @escaping (PluginID, String) -> String?, liveAI: LiveAIProvider?,
-                hostExecutable: String, sandboxed: Bool, qduoVersion: String, locale: String, ownURLSchemes: [String]) {
+                hostExecutable: String, sandboxed: Bool, qduoVersion: String, locale: String, ownURLSchemes: [String],
+                toolPath: String = ProcessPluginEnvironment.fallbackPath,
+                isExecutable: @escaping (String) -> Bool = FileManager.default.isExecutableFile(atPath:)) {
+        self.toolPath = toolPath
+        self.isExecutable = isExecutable
         self.fileSystemRead = fileSystemRead; self.resolve = resolve; self.launcher = launcher; self.loop = loop
         self.watchdog = watchdog; self.inProcessLauncher = inProcessLauncher; self.limiter = limiter
         self.memory = memory

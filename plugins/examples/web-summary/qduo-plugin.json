@@ -1,0 +1,33 @@
+{
+  "$schema": "https://qduo.app/schema/plugin-1.json",
+  "id": "com.example.web-summary",
+  "name": { "en": "Web page summary", "zh-Hans": "网页总结" },
+  "version": "1.0.0",
+  "description": { "en": "Summarize the page a link points to, or the page you are reading.",
+                   "zh-Hans": "总结选中的网址指向的网页，或者正在看的网页。" },
+  "author": "QDuo examples",
+  "runtime": "js",
+  "main": "main.js",
+  "conditions": "conditions.js",
+  "apiVersion": 1,
+  "permissions": {
+    "network": ["*"],
+    "ai": true,
+    "clipboard": "write",
+    "context": ["browser", "links"]
+  },
+  "preferences": [
+    { "id": "language", "type": "choice", "title": { "en": "Summary language", "zh-Hans": "总结用的语言" },
+      "values": [ { "value": "auto", "title": { "en": "Same as QDuo", "zh-Hans": "跟随 QDuo" } },
+                  { "value": "en", "title": "English" }, { "value": "zh-Hans", "title": "简体中文" } ],
+      "default": "auto" }
+  ],
+  "actions": [
+    { "id": "summarize", "title": { "en": "Summarize page", "zh-Hans": "总结网页" }, "icon": "symbol:doc.text.magnifyingglass",
+      "when": { "any": [ { "js": "isWebAddress" }, { "app": ["com.apple.Safari", "com.google.Chrome", "company.thebrowser.Browser",
+                                                             "org.mozilla.firefox", "com.microsoft.edgemac", "com.brave.Browser"] } ] },
+      "timeoutSeconds": 120 },
+    { "id": "copySummary", "title": { "en": "Copy summary", "zh-Hans": "复制总结" }, "icon": "symbol:doc.on.doc",
+      "when": { "length": { "max": 0 } } }
+  ]
+}

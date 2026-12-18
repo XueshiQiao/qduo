@@ -451,6 +451,15 @@ final class CLIEdgeCaseTests: XCTestCase {
         ExportProbe.Sink().processClosedStdout()
     }
 
+    func testRequiredToolsAreLookedFor() {
+        sandboxed = false
+        fs.addFile("/work/p/qduo-plugin.json", #"{"id":"com.example.p","name":"P","version":"1.0.0","runtime":"process","command":["./main.py"],"requires":["python3","no-such-tool"],"apiVersion":1,"actions":[{"id":"go","title":"Go"}]}"#)
+        fs.addFile("/work/p/main.py", "#!/usr/bin/env python3", mode: 0o755)
+        XCTAssertEqual(exec(["validate", "/work/p"]), .validationFailed)
+        XCTAssertTrue(output.contains("\"no-such-tool\" was not found"), output)
+        XCTAssertFalse(output.contains("\"python3\" was not found"), output)
+    }
+
     func testMissingMainWithAValidManifest() {
         plugin()
         try? fs.removeItem("/work/p/main.js")

@@ -57,6 +57,11 @@ struct FolderCheck {
                 check.issues.append(ValidationIssue(.error, "", .iconInvalid, [icon, problem]))
             }
         }
+        if case .process(_, let requires) = manifest.runtime {
+            for (i, tool) in requires.enumerated() where LoginShellPath.find(tool, on: env.toolPath, isExecutable: env.isExecutable) == nil {
+                check.issues.append(ValidationIssue(.error, "requires[\(i)]", .toolNotFound, [tool]))
+            }
+        }
         check.checkConditions(manifest, files: files, limiter: env.limiter)
         if case .js(let main) = manifest.runtime {
             check.checkExports(manifest, source: files[ManifestPath.normalized(main)]!, path: main, environment: env)

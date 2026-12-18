@@ -1,0 +1,36 @@
+{
+  "$schema": "https://qduo.app/schema/plugin-1.json",
+  "id": "com.example.deepl",
+  "name": { "en": "DeepL", "zh-Hans": "DeepL 翻译" },
+  "version": "1.0.0",
+  "description": { "en": "Translate the selection with DeepL, and add DeepL as a translation engine.",
+                   "zh-Hans": "用 DeepL 翻译选中的文字，并把 DeepL 加进系统翻译的引擎列表。" },
+  "author": "QDuo examples",
+  "runtime": "js",
+  "main": "main.js",
+  "apiVersion": 1,
+  "permissions": {
+    "network": ["api.deepl.com", "api-free.deepl.com"]
+  },
+  "preferences": [
+    { "id": "apiKey", "type": "secret", "title": { "en": "DeepL API key", "zh-Hans": "DeepL API Key" }, "required": true,
+      "description": { "en": "Free keys end with :fx.", "zh-Hans": "免费版的 Key 以 :fx 结尾。" } },
+    { "id": "formality", "type": "choice", "title": { "en": "Formality", "zh-Hans": "语气" },
+      "values": [ { "value": "default", "title": { "en": "Default", "zh-Hans": "默认" } },
+                  { "value": "prefer_more", "title": { "en": "More formal", "zh-Hans": "更正式" } },
+                  { "value": "prefer_less", "title": { "en": "Less formal", "zh-Hans": "更随意" } } ],
+      "default": "default" },
+    { "id": "endpoint", "type": "string", "title": { "en": "API address (for a proxy)", "zh-Hans": "API 地址（用代理时填）" },
+      "default": "" }
+  ],
+  "actions": [
+    { "id": "translate", "title": { "en": "DeepL", "zh-Hans": "DeepL 翻译" }, "icon": "symbol:character.bubble",
+      "when": { "length": { "min": 1, "max": 20000 } }, "timeoutSeconds": 30 }
+  ],
+  "services": {
+    "translators": [
+      { "id": "deepl", "title": "DeepL",
+        "languages": ["zh", "zh-Hans", "zh-Hant", "zh-TW", "en", "en-US", "en-GB", "ja", "ko", "de", "fr", "es", "it", "pt", "pt-BR", "ru"] }
+    ]
+  }
+}

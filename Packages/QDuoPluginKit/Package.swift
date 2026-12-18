@@ -54,6 +54,6 @@ let package = Package(
         // adapters, which the line-coverage rule leaves out.
         .testTarget(name: "PluginIntegrationTests", dependencies: ["AppAdapters", "HostAdapters", "PluginSupervisor",
                                                                    "PluginStore", "PluginJSRuntime", "PluginProtocol",
-                                                                   "PluginModel", "Conditions"]),
+                                                                   "PluginModel", "Conditions", "PluginCLI"]),
     ]
 )
