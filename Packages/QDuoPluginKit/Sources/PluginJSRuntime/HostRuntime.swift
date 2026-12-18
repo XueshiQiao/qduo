@@ -120,7 +120,6 @@ public final class PluginHostRuntime {
     private let transport: HostTransport
     private let network: NetworkClient
     private let scheduler: JSThreadScheduler
-    private let now: () -> TimeInterval
 
     private var context: JSContext?
     private var hooks: JSValue?
@@ -141,12 +140,10 @@ public final class PluginHostRuntime {
     private var fetches: [Int: Cancellable] = [:]
     private var timers: [Int: Cancellable] = [:]
 
-    public init(transport: HostTransport, network: NetworkClient, scheduler: JSThreadScheduler,
-                now: @escaping () -> TimeInterval) {
+    public init(transport: HostTransport, network: NetworkClient, scheduler: JSThreadScheduler) {
         self.transport = transport
         self.network = network
         self.scheduler = scheduler
-        self.now = now
     }
 
     /// True after `shutdown` was answered; the process exits.

@@ -13,5 +13,5 @@ let queue = DispatchQueue(label: "qduo.plugin.js")
 let scheduler = DispatchQueueScheduler(queue: queue)
 let stdio = StdioHost(scheduler: scheduler)
 let runtime = PluginHostRuntime(transport: stdio.transport, network: URLSessionNetworkClient(scheduler: scheduler),
-                                scheduler: scheduler, now: { scheduler.now })
+                                scheduler: scheduler)
 stdio.run(receive: { runtime.receive($0) }, isFinished: { runtime.isFinished })

@@ -456,12 +456,12 @@ public enum LaunchGate {
 }
 
 /// Rules shared by staging, verification and archives.
-enum PackageFiles {
+public enum PackageFiles {
     /// `__MACOSX/` and `.DS_Store` anywhere: ignored, never pinned.
-    static func isNoise(_ relativePath: String) -> Bool { ZipArchive.isMacNoise(relativePath) }
+    public static func isNoise(_ relativePath: String) -> Bool { ZipArchive.isMacNoise(relativePath) }
 
     /// Why an icon cannot be used, or nil: PNG, at most 512 KB and 1024 px a side.
-    static func iconProblem(_ data: Data) -> String? {
+    public static func iconProblem(_ data: Data) -> String? {
         if data.count > PluginLimits.maxIconBytes { return "larger than \(PluginLimits.maxIconBytes) bytes" }
         guard let header = ImageHeader.dimensions(of: data), header.format == .png else { return "not a PNG file" }
         let edge = PluginLimits.maxIconEdge

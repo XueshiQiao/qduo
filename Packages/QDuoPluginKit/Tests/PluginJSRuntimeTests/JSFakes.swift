@@ -100,8 +100,7 @@ final class HostHarness {
     let transport = FakeTransport()
     let network = FakeNetwork()
     let scheduler = ManualJSScheduler()
-    lazy var runtime = PluginHostRuntime(transport: transport, network: network, scheduler: scheduler,
-                                         now: { [unowned self] in self.scheduler.now })
+    lazy var runtime = PluginHostRuntime(transport: transport, network: network, scheduler: scheduler)
     var nextID = 1000
     var callCounter = 0
 
