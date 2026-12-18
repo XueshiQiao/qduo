@@ -95,6 +95,7 @@ final class PopBarWindowManager {
         // little above the anchor). The wheel is centred ON its anchor instead, and
         // should stay on the pointer, so it is never nudged.
         let placed = PopBarPreferences.style.isWheel ? anchor : offsetAwayFromPinned(anchor)
+        Self.log.debug("show transient: style \(PopBarPreferences.style.rawValue), anchor (\(Int(placed.x)),\(Int(placed.y))), \(actions.count) actions, card \(card.map { "\($0.kind)" } ?? "none")")
         transient.show(text: text, url: url, source: source, element: element, anchor: placed, actions: actions,
                        origin: origin, linked: linked, card: card)
     }
@@ -119,13 +120,15 @@ final class PopBarWindowManager {
 
     /// Dismiss the transient window (outside click / auto-dismiss). Pinned windows
     /// are untouched.
-    func dismissTransient() {
+    func dismissTransient(file: StaticString = #fileID, line: UInt = #line) {
+        if transient.isVisible { Self.log.debug("transient closed by \(file):\(line)") }
         transient.hide()
     }
 
     /// A click outside every popup: the transient goes, and so does every
     /// un-pinned window. Pinned ones stay.
     func dismissOnOutsideClick() {
+        if transient.isVisible { Self.log.debug("transient closed by a click or drag outside") }
         transient.hide()
         for session in loose { closeLoose(session) }
     }
@@ -185,6 +188,7 @@ final class PopBarWindowManager {
         // dismiss the result panel we just opened (the auto-hide must not touch results).
         session.panel.model.onExitRing = { [weak self, weak session] in
             guard let session, session.isShowingActions else { return }
+            Self.log.debug("the pointer left the ring (auto-hide on exit)")
             self?.dismissTransient()
         }
         // Copying never closes a window — pinned, un-pinned or transient.

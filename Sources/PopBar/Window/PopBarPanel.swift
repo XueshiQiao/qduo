@@ -115,6 +115,8 @@ final class PopBarPanel {
     /// floating panel, not above it.
     static let level = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue - 1)
 
+    private static let log = FileLog("PopBar.Panel")
+
     let model = PopBarPanelModel()
 
     private let panel: NSPanel
@@ -314,6 +316,11 @@ final class PopBarPanel {
             self?.placeReadViaBadge()
             #endif
             self?.placeClipboardCard()
+            if let self {
+                let f = self.panel.frame
+                let onScreen = NSScreen.screens.contains { $0.frame.intersects(f) }
+                Self.log.debug("shown: style \(self.model.style.rawValue), phase \(self.model.phase), frame (\(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height))), visible \(self.panel.isVisible), on a screen \(onScreen), occlusion visible \(self.panel.occlusionState.contains(.visible)), level \(self.panel.level.rawValue)")
+            }
         }
     }
 
@@ -510,6 +517,7 @@ final class PopBarPanel {
     }
 
     func hide() {
+        if panel.isVisible { Self.log.debug("hidden (was style \(self.model.style.rawValue), phase \(self.model.phase))") }
         submenu.close()
         panel.orderOut(nil)
         #if DEBUG
