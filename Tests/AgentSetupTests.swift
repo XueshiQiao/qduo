@@ -1096,8 +1096,9 @@ final class SkillInstallerTests: XCTestCase {
         let text = try String(contentsOf: dir.appendingPathComponent("SKILL.md"), encoding: .utf8)
         XCTAssertTrue(text.hasPrefix("---\nname: qduo\ndescription: "))
         XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("references/actions.md").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("references/plugins.md").path))
         // Every command the skill tells agents about exists.
-        for command in ["info", "schema", "validate", "apply", "reload", "backups", "rollback", "providers", "languages", "install-skill", "prompt"] {
+        for command in ["info", "schema", "validate", "apply", "reload", "backups", "rollback", "providers", "languages", "install-skill", "prompt", "plugin"] {
             XCTAssertTrue(text.contains("`cli \(command)"), command)
             XCTAssertTrue(AgentCLI.usage.contains("  \(command)"), command)
         }

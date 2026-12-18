@@ -1,6 +1,6 @@
 ---
 name: qduo
-description: Configure, inspect, validate and apply settings of QDuo (QDuo-Debug for development builds), the macOS app that pops up a ring or bar of actions when text is selected — AI actions with prompts, translation, web search, read-aloud, text transforms, Shortcuts, shell scripts, keystrokes, groups, hotkeys, excluded apps, default model and per-action models. Use when the user mentions QDuo or Q多, its popup/ring/capsule actions, ~/.config/qduo/config.json, or asks what QDuo can do.
+description: Configure, inspect, validate and apply settings of QDuo (QDuo-Debug for development builds), the macOS app that pops up a ring or bar of actions when text is selected — AI actions with prompts, translation, web search, read-aloud, text transforms, Shortcuts, shell scripts, keystrokes, groups, hotkeys, excluded apps, default model and per-action models; and write, test, install and configure QDuo plugins (JS or process plugins adding actions and translation engines, `cli plugin`). Use when the user mentions QDuo or Q多, its popup/ring/capsule actions, ~/.config/qduo/config.json, asks what QDuo can do, or wants a QDuo plugin.
 ---
 
 # QDuo Agent Skill
@@ -20,6 +20,9 @@ one in place and uses it at once. **The app does not restart.**
 
 Read [`references/actions.md`](references/actions.md) before adding or changing
 actions: one example per kind, groups, outputs, per-action models.
+Read [`references/plugins.md`](references/plugins.md) before writing,
+installing or configuring a **plugin** (code that adds actions or translation
+engines; `cli plugin …`).
 
 ## The command line
 
@@ -51,6 +54,7 @@ BIN="/Applications/QDuo.app/Contents/MacOS/QDuo"
 | `cli languages` | Target languages of the free Bilibili translation engine. |
 | `cli install-skill [--agent <name>]` | Installs this skill to `~/.agents/skills/qduo` and links it for local agents. |
 | `cli prompt [--lang zh\|en]` | Prints the set-up prompt the app's AI Setup page copies. |
+| `cli plugin <command>` | Plugins: `new`, `validate`, `run`, `install`, `dev`, `list`, `logs`, `uninstall`, `pack`. See `references/plugins.md`; its exit codes are its own (0–5). |
 
 Add `--json` to any command for machine-readable output. Exit status: 0 done,
 1 refused or failed (the message says why), 2 the command line was wrong.
@@ -190,6 +194,7 @@ When the user asks what is possible, answer from this list.
 | `quickLook`, `revealInFinder` | Act on a file path in the selection. |
 | `pause`, `settings`, `inspect` | Pause the popup; open QDuo's settings; show the selection's accessibility element. |
 | `group` | Holds `children` (a second ring / dropdown). Any action with children is a group that also runs when clicked. |
+| `plugin` | Runs an action of an installed plugin (`plugin`, `action`). Plugins are code (JS, or any program) that can call web APIs, the user's AI models, local tools and other agents; write one with `cli plugin new` (`references/plugins.md`). |
 
 **Where results go** (`output`, for ai, transform, shortcut, script,
 systemTranslate): `panel` (default; shows the result with a Replace button),
@@ -217,6 +222,10 @@ The two hotkeys must differ.
 **Other ways in**: an action with a `urlName` can be run by other apps through
 `qduo://run/<urlName>?text=<percent-encoded text>` (only when the user asks
 for it — see the rules).
+
+**When an action shows**: any action may have `when`, a condition on the
+selection (language, script, URL/email/…, length, lines, regex, app, links),
+e.g. `"when": { "is": "url" }`; see `references/plugins.md`.
 
 **Not possible**: more than two rings (groups inside groups), and actions
 that run on a schedule. Every action works on text: a selection, text read off
