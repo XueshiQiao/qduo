@@ -1,4 +1,5 @@
 import AppKit
+import PluginModel
 
 /// The running app's side of `AgentIPC`: answers `cli info`, and is the one
 /// that puts a config from `cli apply` in place — after asking the user.
@@ -67,6 +68,12 @@ final class AgentIPCServer {
         on(AgentIPC.Wire.wait, AgentIPC.WaitRequest.self) { [weak self] in self?.wait($0) }
         on(AgentIPC.Wire.reload, AgentIPC.Request.self) { [weak self] in self?.reload($0) }
         on(AgentIPC.Wire.changed, AgentIPC.Changed.self) { [weak self] in self?.changedElsewhere($0) }
+        on(AgentIPC.Wire.plugin, AgentIPC.PluginRequest.self) { [weak self] in self?.plugin($0) }
+        on(AgentIPC.Wire.pluginsChanged, AgentIPC.Changed.self) { [weak self] in
+            // Release and Debug share the plugins folder and its record.
+            guard let self, $0.pid != self.pid else { return }
+            PluginRuntime.shared.reload()
+        }
     }
 
     deinit {
@@ -246,6 +253,56 @@ final class AgentIPCServer {
         Self.log.info("reload from the command line: \(readable ? "read the config again" : "the file is not a readable config")")
         AgentIPC.post(AgentIPC.Wire.reloaded,
                       AgentIPC.userInfo(AgentIPC.Reply(requestID: request.requestID, instance: instance(), readable: readable)))
+    }
+
+    // MARK: Plugins
+
+    /// `cli plugin …` (docs/plugin-system.html, section 13). Only this copy
+    /// writes the plugins folder; install, development mode and uninstall always
+    /// ask the user first (`PluginConfirmWindow`), with no way to skip it.
+    private func plugin(_ request: AgentIPC.PluginRequest) {
+        guard request.configPath == configPath, request.targetPID == pid else { return }
+        Self.log.info("plugin \(request.op) requested")
+        let runtime = PluginRuntime.shared
+        let send: (AppReplyText) -> Void = { [weak self] result in
+            guard let self else { return }
+            let reply: AgentIPC.PluginReply
+            switch result {
+            case .done(let message):
+                reply = AgentIPC.PluginReply(requestID: request.requestID, outcome: "done", message: message)
+                if ["install", "dev", "dev-stop", "uninstall"].contains(request.op) {
+                    AgentIPC.post(AgentIPC.Wire.pluginsChanged,
+                                  AgentIPC.userInfo(AgentIPC.Changed(configPath: self.configPath, pid: self.pid)))
+                }
+            case .declined:
+                reply = AgentIPC.PluginReply(requestID: request.requestID, outcome: "declined", message: "")
+            case .failed(let message):
+                reply = AgentIPC.PluginReply(requestID: request.requestID, outcome: "failed", message: message)
+            }
+            AgentIPC.post(AgentIPC.Wire.pluginResult, AgentIPC.userInfo(reply))
+        }
+        switch request.op {
+        case "install":     runtime.install(path: request.argument, reply: send)
+        case "dev":         runtime.startDevelopment(folder: request.argument, reply: send)
+        case "dev-stop":    runtime.stopDevelopment(id: request.argument, reply: send)
+        case "dev-restart": runtime.restartDevelopment(id: request.argument, reply: send)
+        case "uninstall":   runtime.uninstall(id: request.argument, reply: send)
+        case "list":
+            runtime.list { infos in
+                let listings = infos.map {
+                    AgentIPC.PluginListingWire(id: $0.id.rawValue, version: $0.installed.version.description,
+                                               mode: $0.installed.mode == .development ? "development" : "installed",
+                                               state: $0.state.text)
+                }
+                AgentIPC.post(AgentIPC.Wire.pluginResult,
+                              AgentIPC.userInfo(AgentIPC.PluginReply(requestID: request.requestID, outcome: "done",
+                                                                     message: "", listings: listings)))
+            }
+        case "log-path":
+            if case .success(let id) = PluginID.parse(request.argument) { send(.done(PluginPaths.log(id).path)) } else { send(.failed("not a plugin id")) }
+        default:
+            send(.failed("unknown plugin request \"\(request.op)\""))
+        }
     }
 
     private func changedElsewhere(_ message: AgentIPC.Changed) {

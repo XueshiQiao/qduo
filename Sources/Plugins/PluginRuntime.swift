@@ -16,8 +16,9 @@ enum PluginPaths {
     /// The pids of plugin processes this build started, for the next launch's cleanup.
     static var processRecord: URL { Brand.supportDirectory.appendingPathComponent("plugin-processes.json") }
     static var helpers: URL { Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers", isDirectory: true) }
-    static var pluginHost: String { helpers.appendingPathComponent("QDuoPluginHost").path }
-    static var conditionHost: String { helpers.appendingPathComponent("QDuoConditionHost").path }
+    /// The copies that run, outside QDuo.app (`HostCopies`, which makes them).
+    static var pluginHost: String { HostCopies.directory.appendingPathComponent("QDuoPluginHost").path }
+    static var conditionHost: String { HostCopies.directory.appendingPathComponent("QDuoConditionHost").path }
     static func log(_ id: PluginID) -> URL { logsDirectory.appendingPathComponent("\(id.rawValue).log") }
     static func data(_ id: PluginID) -> URL { dataDirectory.appendingPathComponent(id.rawValue, isDirectory: true) }
     /// Secrets: one keychain service per plugin, the preference id as the account.
@@ -38,6 +39,20 @@ struct PluginInfo: Identifiable, Equatable {
         case crashedRepeatedly
         /// Written by a newer QDuo, in a form this one does not know.
         case needsNewerQDuo
+
+        /// For `cli plugin list` (English, like the rest of the command line).
+        var text: String {
+            switch self {
+            case .ready: return "ready"
+            case .switchedOff: return "switched off"
+            case .needsConfirmation(let why): return "needs confirmation (\(why))"
+            case .filesChanged(let why): return "files changed (\(why))"
+            case .toolMissing(let tool): return "tool missing: \(tool)"
+            case .failed(let why): return "failed: \(why)"
+            case .crashedRepeatedly: return "switched off after crashing repeatedly"
+            case .needsNewerQDuo: return "needs a newer QDuo"
+            }
+        }
     }
     var id: PluginID
     var manifest: PluginManifest?
@@ -60,26 +75,43 @@ final class PluginRuntime {
     static let shared = PluginRuntime()
 
     let queue = DispatchQueue(label: "qduo.plugins")
-    private let ioQueue = DispatchQueue(label: "qduo.plugins.io")
-    private let fs = LocalFileSystem()
-    private let log = FileLog("Plugins")
+    let fs = LocalFileSystem()
+    let log = FileLog("Plugins")
 
-    private var supervisor: PluginSupervisor!
+    // Everything below belongs to `queue` (PluginManagement.swift uses it too).
+    var supervisor: PluginSupervisor!
     private(set) var conditions: ConditionHostClient!
-    private var records: InstallRecordStore!
-    private var services: AppPluginServices!
+    var records: InstallRecordStore!
+    var services: AppPluginServices!
     private var launcher: RecordingLauncher!
-    private var loginPath = ProcessPluginEnvironment.fallbackPath
-    private var started = false
-    /// Queue-owned copy of what was loaded, by id.
-    private var loaded: [PluginID: PluginInfo] = [:]
+    var loginPath = ProcessPluginEnvironment.fallbackPath
+    var started = false
+    /// What was loaded, by id.
+    var loaded: [PluginID: PluginInfo] = [:]
+    /// What the supervisor was given, by id: a reload registers a plugin again
+    /// only when this changed, so saving the config does not restart every
+    /// plugin process or clear a crash count. Preferences alone are sent with
+    /// `preferences.changed`.
+    var registered: [PluginID: RegisteredPlugin] = [:]
+    /// Development-mode plugins whose files are watched.
+    var watchers: [PluginID: DevelopmentWatcher] = [:]
+    /// One install, development or uninstall window at a time.
+    var approvalOpen = false
 
     /// The main thread's view, for the settings page and the action editor.
     let model = PluginsModel()
+    /// The ring's actions, for "also remove the actions that use it". Main only.
+    weak var actions: ActionStore?
+
+    static var manifestReader: ManifestReader {
+        ManifestReader(qduoVersion: SemanticVersion(Brand.version) ?? SemanticVersion("0.0.0")!,
+                       ownURLSchemes: ["qduo", "qduo-debug", Brand.urlScheme])
+    }
 
     /// Starts everything in the background: the orphan cleanup, the condition
     /// host, the login PATH, the installed plugins. Called once at launch.
-    func start(llm: LLMService) {
+    func start(llm: LLMService, actions: ActionStore) {
+        self.actions = actions
         queue.async { [self] in
             guard !started else { return }
             started = true
@@ -96,6 +128,9 @@ final class PluginRuntime {
                                              launch: LaunchSpec(executable: PluginPaths.conditionHost, arguments: [], environment: [:],
                                                                 workingDirectory: "/"),
                                              log: { [log] in log.warn("conditions: \($0)") })
+            for host in ["QDuoPluginHost", "QDuoConditionHost"] {
+                if case .failure(let problem) = HostCopies.prepare(host) { log.error("plugins: \(problem)") }
+            }
             if FileManager.default.isExecutableFile(atPath: PluginPaths.conditionHost) { conditions.start() }
             records = InstallRecordStore(fileSystem: fs, keys: KeychainRecordKeyStore(service: "\(Brand.baseID).plugins",
                                                                                        accessGroup: KeychainAccessGroup.resolved),
@@ -137,8 +172,9 @@ final class PluginRuntime {
                 infos[entry.id] = loadOne(entry, settings: settings)
             }
         }
-        for id in loaded.keys where infos[id] == nil { supervisor.unregister(id) }
+        for id in loaded.keys where infos[id] == nil { drop(id) }
         loaded = infos
+        updateWatchers()
         let snapshot = infos.values.sorted { $0.id < $1.id }
         DispatchQueue.main.async { [self] in model.plugins = snapshot }
     }
@@ -153,7 +189,7 @@ final class PluginRuntime {
         switch LaunchVerifier().verify(entry, fileSystem: fs) {
         case .failure(let failure):
             info.state = .filesChanged("\(failure)")
-            supervisor.unregister(entry.id)
+            drop(entry.id)
             return info
         case .success(let verified):
             files = verified
@@ -166,17 +202,17 @@ final class PluginRuntime {
                 files[name] = try? fs.contents(of: (entry.location as NSString).appendingPathComponent(name))
             }
         }
-        let reader = ManifestReader(qduoVersion: SemanticVersion(Brand.version) ?? SemanticVersion("0.0.0")!,
-                                    ownURLSchemes: ["qduo", "qduo-debug", Brand.urlScheme])
+        let reader = Self.manifestReader
         guard let manifestData = files[PluginManifest.fileName] ?? (try? fs.contents(of: (entry.location as NSString).appendingPathComponent(PluginManifest.fileName))),
               let manifest = reader.read(manifestData).manifest else {
             info.state = .failed("the manifest cannot be read")
+            drop(entry.id)
             return info
         }
         info.manifest = manifest
         guard settings.enabled(entry.id) else {
             info.state = .switchedOff
-            supervisor.unregister(entry.id)
+            drop(entry.id)
             return info
         }
         if case .js(let main) = manifest.runtime, files[ManifestPath.normalized(main)] == nil {
@@ -190,22 +226,67 @@ final class PluginRuntime {
         switch LaunchPlanner.plan(inputs, isExecutable: FileManager.default.isExecutableFile(atPath:)) {
         case .failure(.needsConfirmation(let reasons)):
             info.state = .needsConfirmation(reasons.map { "\($0)" }.joined(separator: ", "))
+            drop(entry.id)
         case .failure(.toolMissing(let tool)):
             info.state = .toolMissing(tool)
+            drop(entry.id)
         case .failure(.sourceUnavailable(let file)):
             info.state = .failed("\(file) cannot be read")
-        case .success(let registered):
-            if supervisor.isDisabled(entry.id) { info.state = .crashedRepeatedly }
-            supervisor.register(registered)
-            services.register(manifest: manifest)
-            if let path = manifest.conditionsFile,
-               let source = try? fs.contents(of: (entry.location as NSString).appendingPathComponent(path)) {
-                conditions.load(entry.id, source: String(decoding: source, as: UTF8.self)) { [log] result in
-                    if case .failure(let e) = result { log.warn("conditions of \(entry.id) did not load: \(e.message)") }
-                }
+            drop(entry.id)
+        case .success(let plan):
+            var samePlanOtherPreferences = registered[entry.id]
+            samePlanOtherPreferences?.preferences = plan.preferences
+            if registered[entry.id] == plan {
+                // Nothing changed: the process and its crash count stay.
+            } else if samePlanOtherPreferences == plan {
+                supervisor.updatePreferences(entry.id, plan.preferences)
+            } else {
+                supervisor.register(plan)
+                loadConditions(entry, manifest: manifest)
             }
+            registered[entry.id] = plan
+            services.register(manifest: manifest)
+            if supervisor.isDisabled(entry.id) { info.state = .crashedRepeatedly }
         }
         return info
+    }
+
+    private func loadConditions(_ entry: InstalledPlugin, manifest: PluginManifest) {
+        conditions.unload(entry.id)
+        guard let path = manifest.conditionsFile,
+              let source = try? fs.contents(of: (entry.location as NSString).appendingPathComponent(path)) else { return }
+        conditions.load(entry.id, source: String(decoding: source, as: UTF8.self)) { [log] result in
+            if case .failure(let e) = result { log.warn("conditions of \(entry.id) did not load: \(e.message)") }
+        }
+    }
+
+    /// Takes a plugin out of the supervisor: running calls fail with "removed",
+    /// its process is stopped.
+    func drop(_ id: PluginID) {
+        guard registered.removeValue(forKey: id) != nil else { return }
+        supervisor.unregister(id)
+        conditions.unload(id)
+    }
+
+    /// Development plugins: watch the files the manifest points at (docs
+    /// section 13). A change, after 300 ms of quiet, reloads; a JS plugin's new
+    /// code means a new plan, so the next call runs on a new process.
+    private func updateWatchers() {
+        var wanted: [PluginID: [String]] = [:]
+        for info in loaded.values where info.installed.mode == .development {
+            let names = info.manifest.map(DevelopmentWatch.files(for:)) ?? [PluginManifest.fileName]
+            wanted[info.id] = names.map { (info.installed.location as NSString).appendingPathComponent($0) }
+        }
+        for (id, watcher) in watchers where wanted[id] != watcher.paths {
+            watcher.stop()
+            watchers[id] = nil
+        }
+        for (id, paths) in wanted where watchers[id] == nil {
+            watchers[id] = DevelopmentWatcher(paths: paths, queue: queue) { [weak self] in
+                self?.log.info("plugins: \(id) changed on disk; reloading")
+                self?.reload()
+            }
+        }
     }
 
     /// The files a development plugin's manifest points at (read fresh each load).
@@ -388,5 +469,55 @@ final class RecordingLauncher: ProcessLauncher {
         var queuedWriteBytes: Int { process.queuedWriteBytes }
         func closeStdin() { process.closeStdin() }
         func send(_ signal: ProcessSignal) { process.send(signal) }
+    }
+}
+
+/// Watches a few files for changes (development mode). A file saved by
+/// replacing it (most editors) ends the watch on the old file, so every change
+/// re-arms the watch on the path. Lives on the runtime's queue.
+final class DevelopmentWatcher {
+    let paths: [String]
+    private let queue: DispatchQueue
+    private let onChange: () -> Void
+    private var sources: [DispatchSourceFileSystemObject] = []
+    private var pending: DispatchWorkItem?
+
+    init(paths: [String], queue: DispatchQueue, onChange: @escaping () -> Void) {
+        self.paths = paths
+        self.queue = queue
+        self.onChange = onChange
+        arm()
+    }
+
+    private func arm() {
+        sources.forEach { $0.cancel() }
+        sources = paths.compactMap { path in
+            let fd = open(path, O_EVTONLY)
+            guard fd >= 0 else { return nil }
+            let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd,
+                                                                   eventMask: [.write, .extend, .delete, .rename, .attrib],
+                                                                   queue: queue)
+            source.setEventHandler { [weak self] in self?.changed() }
+            source.setCancelHandler { close(fd) }
+            source.resume()
+            return source
+        }
+    }
+
+    private func changed() {
+        pending?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.arm()
+            self.onChange()
+        }
+        pending = work
+        queue.asyncAfter(deadline: .now() + 0.3, execute: work)
+    }
+
+    func stop() {
+        pending?.cancel()
+        sources.forEach { $0.cancel() }
+        sources = []
     }
 }

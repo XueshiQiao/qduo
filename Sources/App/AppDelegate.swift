@@ -101,7 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Plugins (docs/plugin-system.html): everything starts in the background —
         // cleaning up processes a crash left behind, the condition host, the
         // installed plugins. Nothing here waits on the main thread.
-        PluginRuntime.shared.start(llm: state.llm)
+        PluginRuntime.shared.start(llm: state.llm, actions: state.actions)
 
         // `--settings` forces the window open; scripts/run.sh passes it so a rebuild
         // during development comes back with the window where you left it.

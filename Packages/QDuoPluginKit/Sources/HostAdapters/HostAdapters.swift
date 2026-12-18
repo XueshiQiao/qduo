@@ -180,7 +180,14 @@ public final class StdioHost {
 /// The hosts' start-up check (section 12): refuse to run plugin code if this
 /// process can use Accessibility or Screen Recording. Neither call prompts.
 public enum InheritedPermissionCheck {
-    public static func isIsolated() -> Bool {
-        !AXIsProcessTrusted() && !CGPreflightScreenCaptureAccess()
+    public static func isIsolated() -> Bool { inherited().isEmpty }
+
+    /// The permissions this process has that it must not: "Accessibility",
+    /// "Screen Recording". Empty when isolated.
+    public static func inherited() -> [String] {
+        var found: [String] = []
+        if AXIsProcessTrusted() { found.append("Accessibility") }
+        if CGPreflightScreenCaptureAccess() { found.append("Screen Recording") }
+        return found
     }
 }

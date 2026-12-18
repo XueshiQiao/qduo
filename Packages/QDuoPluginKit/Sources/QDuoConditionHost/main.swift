@@ -5,8 +5,10 @@ import Foundation
 import PluginJSRuntime
 import HostAdapters
 
-guard InheritedPermissionCheck.isIsolated() else {
-    FileHandle.standardError.write(Data("QDuoConditionHost: this process can use Accessibility or Screen Recording; refusing to run\n".utf8))
+let inherited = InheritedPermissionCheck.inherited()
+guard inherited.isEmpty else {
+    let names = inherited.joined(separator: " and ")
+    FileHandle.standardError.write(Data("QDuoConditionHost: this process can use \(names); refusing to run\n".utf8))
     exit(78)
 }
 let queue = DispatchQueue(label: "qduo.conditions.js")

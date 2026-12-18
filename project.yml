@@ -165,6 +165,11 @@ targets:
   # The two plugin hosts (docs/plugin-system.html, section 3): command-line
   # tools built from the package's executable sources, each sandboxed by its
   # own entitlements, embedded in the app by the QDuo target above.
+  # The hosts are NOT run from inside QDuo.app: macOS gives any program inside
+  # QDuo.app QDuo's Screen Recording grant, even started with responsibility
+  # disclaimed and even as an app bundle of its own (checked 2026-12-18), and
+  # a host refuses to run plugin code with it. QDuo copies them out of the
+  # bundle and checks their signature first (Sources/Plugins/HostCopies.swift).
   QDuoPluginHost: &PLUGIN_HOST
     type: tool
     platform: macOS

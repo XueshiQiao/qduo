@@ -37,6 +37,11 @@ struct AgentCLIEnvironment {
     /// Whether the running app can be talked to. False where a sandbox forbids
     /// the notification service (`AgentSandbox.canReachNotificationService`).
     var canReachApp: Bool = true
+    /// `cli plugin …`: the plugin package's command line (AgentCLI+Plugin.swift),
+    /// given every word but `plugin`, `--json` and `--config` included. nil
+    /// where it is not linked (the unit tests).
+    var plugin: ((_ arguments: [String], _ env: AgentCLIEnvironment,
+                  _ out: @escaping (String) -> Void, _ err: @escaping (String) -> Void) -> Int32)?
 }
 
 /// `<App> cli <command>`: the command line an AI agent (or a person) uses to
@@ -70,6 +75,17 @@ enum AgentCLI {
 
     static func execute(_ arguments: [String], env: AgentCLIEnvironment,
                         out: @escaping (String) -> Void, err: @escaping (String) -> Void) -> Int32 {
+        if let index = pluginCommandIndex(arguments) {
+            // The plugin command line parses its own words, `--config` and
+            // `--json` included, and has its own exit codes (0–4).
+            var rest = arguments
+            rest.remove(at: index)
+            guard let plugin = env.plugin else {
+                err("`cli plugin` is not available here.\n")
+                return 1
+            }
+            return plugin(rest, env, out, err)
+        }
         var env = env
         var args = Arguments(arguments)
         let json = args.flag("--json")
@@ -103,6 +119,21 @@ enum AgentCLI {
         default:
             return io.usageError("unknown command \"\(command)\". Run `cli help` for the list.")
         }
+    }
+
+    /// Where `plugin` is the command: the first word that is not a global
+    /// option (`--json`, `--config <path>`).
+    static func pluginCommandIndex(_ arguments: [String]) -> Int? {
+        var i = 0
+        while i < arguments.count {
+            switch arguments[i] {
+            case "--json": i += 1
+            case "--config": i += 2
+            case "plugin": return i
+            default: return nil
+            }
+        }
+        return nil
     }
 
     /// What a command that needs the running app says where a sandbox forbids
@@ -143,6 +174,8 @@ enum AgentCLI {
                                      (\(SkillAgent.allCases.map(\.rawValue).joined(separator: ", ")))
           prompt [--lang zh|en] [--request <text>]
                                      Print the prompt that sets an AI agent up to configure the app
+          plugin <command>           Make, check, run, install and remove plugins. `cli plugin` alone
+                                     prints its commands; its exit codes are its own (0–4)
 
           --json      Machine-readable output
           --config    Work on another file instead of \(ConfigLocation.live.configURL.path)

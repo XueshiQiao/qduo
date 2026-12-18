@@ -32,7 +32,8 @@ enum AgentIPC {
     /// What a running app understands. 2: it takes a whole config in a
     /// `change` message. A copy that reports nothing is from before that (it
     /// expected the command line to write the file and then restarted).
-    static let protocolVersion = 2
+    /// 3: it also answers `plugin` requests.
+    static let protocolVersion = 3
 
     /// How long the command line waits for the user to answer the app's
     /// window, unless `--wait` says otherwise. Under two minutes, the usual
@@ -50,6 +51,11 @@ enum AgentIPC {
         static var reload: Notification.Name { name("reload") }
         static var reloaded: Notification.Name { name("reloaded") }
         static var changed: Notification.Name { name("changed") }
+        /// `cli plugin install | dev | uninstall | list` and the answer.
+        static var plugin: Notification.Name { name("plugin") }
+        static var pluginResult: Notification.Name { name("plugin-result") }
+        /// One running copy installed or removed a plugin; the others load again.
+        static var pluginsChanged: Notification.Name { name("plugins-changed") }
 
         private static func name(_ suffix: String) -> Notification.Name {
             Notification.Name("\(Brand.baseID).agent.\(suffix)")
@@ -165,6 +171,32 @@ enum AgentIPC {
         var readable: Bool? = nil
     }
 
+    /// A plugin request from the command line (docs/plugin-system.html,
+    /// section 13). `op`: install, dev, dev-stop, dev-restart, uninstall, list,
+    /// log-path. `argument`: the path or the plugin id.
+    struct PluginRequest: Codable, Equatable {
+        let requestID: String
+        let configPath: String
+        let targetPID: Int32
+        let op: String
+        let argument: String
+    }
+
+    struct PluginListingWire: Codable, Equatable {
+        let id: String
+        let version: String
+        let mode: String
+        let state: String
+    }
+
+    /// `outcome`: done, declined, failed.
+    struct PluginReply: Codable, Equatable {
+        let requestID: String
+        let outcome: String
+        let message: String
+        var listings: [PluginListingWire]? = nil
+    }
+
     // MARK: - Encoding
 
     static func userInfo<T: Encodable>(_ payload: T) -> [String: Any] {
@@ -204,6 +236,9 @@ protocol AgentIPCClient {
     /// Ask every running copy to read the config file again. Returns those
     /// that answered.
     func reload(configPath: String) -> [AgentIPC.Reply]
+    /// Hand a plugin request to one running copy and wait for its answer. nil:
+    /// no answer in time (a window may still be open) or the app quit.
+    func plugin(_ request: AgentIPC.PluginRequest, wait: TimeInterval) -> AgentIPC.PluginReply?
     /// Whether a process is still alive.
     func isRunning(pid: Int32) -> Bool
     /// Every copy of the app the system sees running, Release and Debug,
@@ -293,6 +328,28 @@ struct LiveAgentIPCClient: AgentIPCClient {
 
     func isRunning(pid: Int32) -> Bool {
         kill(pid, 0) == 0 || errno == EPERM
+    }
+
+    func plugin(_ request: AgentIPC.PluginRequest, wait: TimeInterval) -> AgentIPC.PluginReply? {
+        let center = DistributedNotificationCenter.default()
+        var answer: AgentIPC.PluginReply?
+        let observer = center.addObserver(forName: AgentIPC.Wire.pluginResult, object: nil, queue: nil) { note in
+            guard let reply = AgentIPC.decode(AgentIPC.PluginReply.self, note),
+                  reply.requestID == request.requestID else { return }
+            answer = reply
+        }
+        defer { center.removeObserver(observer) }
+        AgentIPC.post(AgentIPC.Wire.plugin, AgentIPC.userInfo(request))
+        let deadline = Date().addingTimeInterval(wait)
+        var nextAliveCheck = Date().addingTimeInterval(1)
+        while answer == nil, Date() < deadline {
+            _ = RunLoop.current.run(mode: .default, before: min(deadline, Date().addingTimeInterval(0.05)))
+            if answer == nil, Date() >= nextAliveCheck {
+                if !isRunning(pid: request.targetPID) { return nil }
+                nextAliveCheck = Date().addingTimeInterval(1)
+            }
+        }
+        return answer
     }
 
     private func exchange(send: Notification.Name, reply: Notification.Name,

@@ -53,3 +53,43 @@ final class PluginActionConfigTests: XCTestCase {
         XCTAssertEqual(JSONValue(value.plugin), value)
     }
 }
+
+/// `cli plugin …` reaches the plugin command line with its own words intact.
+final class AgentCLIPluginRoutingTests: XCTestCase {
+
+    func testPluginIsFoundAfterGlobalOptionsOnly() {
+        XCTAssertEqual(AgentCLI.pluginCommandIndex(["plugin", "list"]), 0)
+        XCTAssertEqual(AgentCLI.pluginCommandIndex(["--json", "plugin", "list"]), 1)
+        XCTAssertEqual(AgentCLI.pluginCommandIndex(["--config", "/c.json", "--json", "plugin"]), 3)
+        XCTAssertNil(AgentCLI.pluginCommandIndex(["validate", "plugin"]))
+        XCTAssertNil(AgentCLI.pluginCommandIndex(["--config"]))
+        XCTAssertNil(AgentCLI.pluginCommandIndex([]))
+    }
+
+    func testThePluginCommandLineGetsEveryOtherWordAndItsExitCode() {
+        var env = AgentCLIEnvironment()
+        var received: [String] = []
+        env.plugin = { arguments, _, out, _ in
+            received = arguments
+            out("hello\n")
+            return 4
+        }
+        var output = ""
+        let code = AgentCLI.execute(["--config", "/c.json", "plugin", "run", "./p", "go", "--json"], env: env,
+                                    out: { output += $0 }, err: { _ in })
+        XCTAssertEqual(code, 4)
+        XCTAssertEqual(received, ["--config", "/c.json", "run", "./p", "go", "--json"])
+        XCTAssertEqual(output, "hello\n")
+    }
+
+    func testWithoutThePluginCommandLineItSaysSo() {
+        var errors = ""
+        let code = AgentCLI.execute(["plugin", "list"], env: AgentCLIEnvironment(), out: { _ in }, err: { errors += $0 })
+        XCTAssertEqual(code, 1)
+        XCTAssertTrue(errors.contains("cli plugin"))
+    }
+
+    func testTheUsageListsIt() {
+        XCTAssertTrue(AgentCLI.usage.contains("  plugin <command>"))
+    }
+}

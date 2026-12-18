@@ -102,9 +102,13 @@ final class AppPluginServices: HostServices, SupervisorDelegate {
 
     func runAI(_ request: AIRequest, stream: Bool, for call: CallID, onCumulative: @escaping (String) -> Void,
                reply: @escaping (Result<AIAnswer, RPCError>) -> Void) -> Cancellable {
-        let llm = self.llm
-        let answer = back(reply)
-        let partial = back(onCumulative)
+        Self.runAI(llm: llm, request, stream: stream, onCumulative: back(onCumulative), reply: back(reply))
+    }
+
+    /// The model call itself, on the main actor. `onCumulative` and `reply` are
+    /// called on main: the caller wraps them to hop to its own thread.
+    static func runAI(llm: LLMService, _ request: AIRequest, stream: Bool, onCumulative partial: @escaping (String) -> Void,
+                      reply answer: @escaping (Result<AIAnswer, RPCError>) -> Void) -> Cancellable {
         let task = Task { @MainActor in
             let config: LLMConfig?
             switch request.model {

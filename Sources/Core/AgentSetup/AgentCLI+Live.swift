@@ -78,6 +78,7 @@ extension AgentCLIEnvironment {
             }
         }
         env.ipc = ipc
+        env.plugin = livePlugin
         let sandboxed = env.sandboxed
         env.providers = {
             let keys = LLMKeyStore()

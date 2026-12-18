@@ -324,6 +324,17 @@ private final class FakeApp: AgentIPCClient {
 
     func ping(configPath: String) -> [AgentIPC.Instance] { calls.append("ping"); return running }
 
+    /// What a plugin request gets back; nil = no answer.
+    var pluginAnswer: ((AgentIPC.PluginRequest) -> AgentIPC.PluginReply?)?
+    private(set) var pluginRequests: [AgentIPC.PluginRequest] = []
+
+    func plugin(_ request: AgentIPC.PluginRequest, wait: TimeInterval) -> AgentIPC.PluginReply? {
+        calls.append("plugin")
+        pluginRequests.append(request)
+        waits.append(wait)
+        return pluginAnswer?(request)
+    }
+
     func change(_ request: AgentIPC.ChangeRequest, wait: TimeInterval) -> AgentIPC.ChangeOutcome {
         calls.append("change")
         requests.append(request)

@@ -582,6 +582,17 @@ module.exports = {
 <h3>为什么要认真管</h3>
 <p>QDuo 没开沙箱，而且已经拿到了「辅助功能」和「录屏」两项权限。实测：QDuo 普通方式启动的子进程，<strong>就算开了沙箱</strong>，也照样继承这两项权限，真的能截屏（第 19 节）。所以所有插件相关的进程都用 disclaim 启动。</p>
 <p>disclaim 只在当前系统上实测过，QDuo 要支持 macOS 13 以上。所以两个宿主程序启动时自己再查一次：<code>AXIsProcessTrusted()</code> 或 <code>CGPreflightScreenCaptureAccess()</code> 有任何一个返回真，就拒绝运行插件代码，回复主进程「这台 Mac 上无法隔离插件」，插件设置页写明原因。这两个检查都不会触发系统弹窗。这样每个系统版本上都有保证，不只靠实验。</p>
+<p><strong>宿主程序不从 QDuo.app 里面运行（2026-12-18 实测后加的）。</strong>放在 <code>QDuo.app/Contents/Helpers/</code> 里的宿主程序，就算 disclaim 启动、就算做成一个独立的 .app，<code>CGPreflightScreenCaptureAccess()</code> 仍然返回真：macOS 按文件所在的位置，把 QDuo.app 里面的程序都算作 QDuo，QDuo 有录屏权限（文字识别要用），它们也就有。同一个签好名的文件复制到 QDuo.app 外面再 disclaim 启动，两项权限都没有。所以：</p>
+<pre class="pseudo">QDuo 启动插件系统时（后台线程）：
+    对 QDuoPluginHost 和 QDuoConditionHost 各做一次：
+        读 QDuo.app 里的那一份（可信的原件）
+        如果 &lt;支持文件夹&gt;/plugin-hosts/ 里的副本不存在、或者字节和原件不同（QDuo 更新过）：
+            把原件的字节写到旁边一个临时文件，再改名覆盖副本（原子操作）
+        检查副本的代码签名，要满足原件的 designated requirement（同一个标识符、同一个签名证书）
+            不满足 → 不启动这个宿主，插件显示「没能启动」
+    之后启动的都是副本
+命令行的 plugin run / validate 也这样做（在 agent 沙箱里时 JS 在命令行进程里跑，不启动宿主）</pre>
+<p>Release 和 Debug 各自用自己的支持文件夹，副本互不覆盖。同一个用户的别的进程能在检查和启动之间换掉副本，但这样的进程本来就能做更多的事（比如改 shell 的启动脚本），这里不防。</p>
 
 <h3>什么是 disclaim，用几个例子说明</h3>
 <p>macOS 管一部分权限时（辅助功能、录屏、读「文稿」「桌面」「下载」文件夹等，系统里统称 TCC），先看一个进程<strong>算在哪个 App 头上</strong>，再看那个 App 有没有权限。系统管被算到头上的那个 App 叫这个进程的「责任 App」。默认规则是：一个程序启动的子进程，算在启动它的那个 App 头上。</p>
