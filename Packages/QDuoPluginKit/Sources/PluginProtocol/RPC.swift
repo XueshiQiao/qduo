@@ -7,8 +7,29 @@ public enum RPCID: Hashable, Sendable, CustomStringConvertible {
     case number(Int)
     case string(String)
 
-    public var json: JSONValue { unimplemented() }
-    public var description: String { unimplemented() }
+    public var json: JSONValue {
+        switch self {
+        case .number(let n): return .number(Double(n))
+        case .string(let s): return .string(s)
+        }
+    }
+
+    public var description: String {
+        switch self {
+        case .number(let n): return String(n)
+        case .string(let s): return "\"\(s)\""
+        }
+    }
+
+    /// An id read from a message: an integer or a string. Nil for anything else.
+    init?(json: JSONValue) {
+        switch json {
+        case .string(let s): self = .string(s)
+        default:
+            guard let n = json.intValue else { return nil }
+            self = .number(n)
+        }
+    }
 }
 
 public struct RPCError: Error, Equatable, Sendable {
@@ -45,12 +66,77 @@ public enum RPCMessage: Equatable, Sendable {
 
     /// The message as one line of JSON followed by `\n`. `params` must be an
     /// object or absent (QDuo never sends positional params).
-    public func encodedLine() -> Data { unimplemented() }
+    public func encodedLine() -> Data {
+        var o: [String: JSONValue] = ["jsonrpc": "2.0"]
+        switch self {
+        case .request(let id, let method, let params):
+            o["id"] = id.json
+            o["method"] = .string(method)
+            if let params { o["params"] = params }
+        case .notification(let method, let params):
+            o["method"] = .string(method)
+            if let params { o["params"] = params }
+        case .response(let id, let result):
+            o["id"] = id.json
+            o["result"] = result
+        case .error(let id, let error):
+            o["id"] = id?.json ?? .null
+            var e: [String: JSONValue] = ["code": .number(Double(error.code)), "message": .string(error.message)]
+            if let data = error.data { e["data"] = data }
+            o["error"] = .object(e)
+        }
+        var data = JSONValue.object(o).serialized()
+        data.append(0x0A)
+        return data
+    }
 
     /// Read one line (without its `\n`; a trailing `\r` is ignored). `params`
     /// may be an object, an array (positional, refused later by
     /// `PluginRequest.parse`) or `null` (kept as `.null`); a scalar is invalid.
-    public static func decode(_ line: Data) -> LineContent { unimplemented() }
+    public static func decode(_ line: Data) -> LineContent {
+        var bytes = line
+        if bytes.last == 0x0D { bytes.removeLast() }
+        guard let text = String(data: bytes, encoding: .utf8) else { return .notUTF8 }
+        guard let value = try? JSONValue.parse(bytes) else { return .notJSON(text) }
+        guard case .object(let o) = value else { return .invalid(reason: "not an object (batches are not supported)") }
+        guard o["jsonrpc"] == "2.0" else { return .invalid(reason: "jsonrpc must be \"2.0\"") }
+
+        var id: RPCID?
+        let idIsNull = o["id"] == .null
+        if let raw = o["id"], !idIsNull {
+            guard let parsed = RPCID(json: raw) else { return .invalid(reason: "id must be an integer or a string") }
+            id = parsed
+        }
+
+        if let method = o["method"] {
+            guard case .string(let name) = method else { return .invalid(reason: "method must be a string") }
+            guard o["result"] == nil, o["error"] == nil else { return .invalid(reason: "a request cannot carry result or error") }
+            let params = o["params"]
+            switch params {
+            case nil, .object?, .array?, .null?: break
+            default: return .invalid(reason: "params must be an object or an array")
+            }
+            if idIsNull { return .invalid(reason: "a request id cannot be null") }
+            if let id { return .message(.request(id: id, method: name, params: params)) }
+            return .message(.notification(method: name, params: params))
+        }
+
+        switch (o["result"], o["error"]) {
+        case (let result?, nil):
+            guard let id else { return .invalid(reason: "a response needs an id") }
+            return .message(.response(id: id, result: result))
+        case (nil, let error?):
+            guard case .object(let e) = error, let code = e["code"]?.intValue, case .string(let message)? = e["message"] else {
+                return .invalid(reason: "error must be an object with an integer code and a message")
+            }
+            if id == nil && !idIsNull { return .invalid(reason: "an error response needs an id (null when unknown)") }
+            return .message(.error(id: id, RPCError(code: code, message: message, data: e["data"])))
+        case (nil, nil):
+            return .invalid(reason: "neither a request nor a response")
+        case (_?, _?):
+            return .invalid(reason: "a response cannot carry both result and error")
+        }
+    }
 }
 
 /// What one line of a plugin's standard output turned out to be.
@@ -78,15 +164,47 @@ public struct LineFramer: Sendable {
         case overflow
     }
 
-    public init(maxLineBytes: Int = PluginLimits.maxMessageBytes) { unimplemented() }
+    private let maxLineBytes: Int
+    private var buffer = Data()
+    private var overflowed = false
 
-    public mutating func append(_ chunk: Data) -> [Output] { unimplemented() }
+    public init(maxLineBytes: Int = PluginLimits.maxMessageBytes) {
+        self.maxLineBytes = maxLineBytes
+    }
+
+    public mutating func append(_ chunk: Data) -> [Output] {
+        guard !overflowed else { return [] }
+        var outputs: [Output] = []
+        var start = chunk.startIndex
+        while let newline = chunk[start...].firstIndex(of: 0x0A) {
+            let piece = chunk[start..<newline]
+            guard buffer.count + piece.count <= maxLineBytes else { return outputs + [overflow()] }
+            var line = buffer + piece
+            buffer = Data()
+            if line.last == 0x0D { line.removeLast() }
+            if !line.isEmpty { outputs.append(.line(Data(line))) }
+            start = chunk.index(after: newline)
+        }
+        let rest = chunk[start...]
+        guard buffer.count + rest.count <= maxLineBytes else { return outputs + [overflow()] }
+        buffer.append(contentsOf: rest)
+        return outputs
+    }
+
+    private mutating func overflow() -> Output {
+        overflowed = true
+        buffer = Data()
+        return .overflow
+    }
 
     /// End of stream: whatever was buffered without a newline. Nil if nothing.
-    public mutating func finish() -> Data? { unimplemented() }
+    public mutating func finish() -> Data? {
+        defer { buffer = Data() }
+        return buffer.isEmpty ? nil : Data(buffer)
+    }
 
     /// Bytes waiting for a newline.
-    public var bufferedByteCount: Int { unimplemented() }
+    public var bufferedByteCount: Int { buffer.count }
 }
 
 /// Request ids this side allocated and is waiting on.
@@ -98,21 +216,37 @@ public struct PendingRequests: Sendable {
         case unknown
     }
 
+    private var nextID = 1
+    private var waiting: [Int: String] = [:]
+
     public init() {}
 
     /// A fresh id (1, 2, 3…) recorded as waiting for `method`.
-    public mutating func register(method: String) -> RPCID { unimplemented() }
+    public mutating func register(method: String) -> RPCID {
+        let id = nextID
+        nextID += 1
+        waiting[id] = method
+        return .number(id)
+    }
 
     /// A reply arrived for `id`.
-    public mutating func resolve(_ id: RPCID) -> Resolution { unimplemented() }
+    public mutating func resolve(_ id: RPCID) -> Resolution {
+        guard case .number(let n) = id, let method = waiting.removeValue(forKey: n) else { return .unknown }
+        return .matched(method: method)
+    }
 
     /// Stop waiting for `id` without a reply (timed out, cancelled). True if it
     /// was waiting.
     @discardableResult
-    public mutating func abandon(_ id: RPCID) -> Bool { unimplemented() }
+    public mutating func abandon(_ id: RPCID) -> Bool {
+        resolve(id) != .unknown
+    }
 
     /// The process is gone: every waiting id, with its method, oldest first.
-    public mutating func drain() -> [(RPCID, String)] { unimplemented() }
+    public mutating func drain() -> [(RPCID, String)] {
+        defer { waiting = [:] }
+        return waiting.keys.sorted().map { (.number($0), waiting[$0]!) }
+    }
 
-    public var count: Int { unimplemented() }
+    public var count: Int { waiting.count }
 }
