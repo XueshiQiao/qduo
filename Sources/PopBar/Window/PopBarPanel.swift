@@ -123,6 +123,11 @@ final class PopBarPanel {
     #if DEBUG
     private lazy var readViaBadge = DebugReadViaBadge(model: model)
     #endif
+    /// What the popup works on when it was opened on the clipboard (the
+    /// clipboard-input experiment); nil for a selection. Set before `show`.
+    var clipboardCard: ClipboardCard?
+    /// Shows `clipboardCard` above the ring.
+    private lazy var clipboardCardWindow = ClipboardCardWindow()
     /// Kept so `show` can switch its AppKit hit-test region per style (wheel → ring
     /// only; capsule → whole view).
     private let hosting: FirstMouseHostingView<PopBarContentView>
@@ -219,6 +224,7 @@ final class PopBarPanel {
             #if DEBUG
             self.placeReadViaBadge()
             #endif
+            self.placeClipboardCard()
         }
 
         // SwiftUI reports the result content's natural height here; we clamp it
@@ -307,7 +313,35 @@ final class PopBarPanel {
             #if DEBUG
             self?.placeReadViaBadge()
             #endif
+            self?.placeClipboardCard()
         }
+    }
+
+    /// Above the ring while the popup shows its actions; gone once an action
+    /// runs (the result panel takes the ring's place) or the popup closes.
+    private func placeClipboardCard() {
+        guard panel.isVisible, let card = clipboardCard, case .actions = model.phase else {
+            clipboardCardWindow.hide()
+            return
+        }
+        let f = panel.frame
+        let wheel = model.style.isWheel
+        let radius = model.wheelLayout.outerRadius
+        // Below the ring, the debug read-via label comes first.
+        var reserve: CGFloat = 0
+        #if DEBUG
+        if DebugReadViaBadge.isEnabled, model.readVia != nil { reserve = 24 }
+        #endif
+        clipboardCardWindow.show(card, centre: CGPoint(x: f.midX, y: f.midY),
+                                 top: wheel ? f.midY + radius : f.maxY,
+                                 bottom: wheel ? f.midY - radius : f.minY,
+                                 belowReserve: reserve)
+    }
+
+    /// The popup now works on something else (a selection grown in place).
+    func clearClipboardCard() {
+        clipboardCard = nil
+        clipboardCardWindow.hide()
     }
 
     #if DEBUG
@@ -332,6 +366,7 @@ final class PopBarPanel {
     /// the result view (which reads `streamingText`) shows the initial value.
     func applyPhase(_ phase: PopBarPanelModel.Phase) {
         submenu.close()
+        if case .actions = phase {} else { clipboardCardWindow.hide() }
         if case .result(let text) = phase { model.streamingText = text }
         // Leaving the result phase releases the locked top so the next result
         // (or the actions capsule) re-anchors fresh (issue #12).
@@ -475,6 +510,7 @@ final class PopBarPanel {
         #if DEBUG
         readViaBadge.hide()
         #endif
+        clipboardCardWindow.hide()
         model.phase = .actions
         model.streamingText = ""
         resultTopY = nil   // released so the next presentation re-anchors (issue #12)

@@ -175,6 +175,7 @@ targets:
       - path: Sources/PopBar/Capture/KeyCombo.swift
       - path: Sources/PopBar/ImageDrop/ImageDragClassifier.swift
       - path: Sources/PopBar/ImageDrop/DroppedImage.swift
+      - path: Sources/PopBar/ClipboardInput/ClipboardContent.swift
       - path: Sources/PopBar/Capture/KeyCombo+Config.swift
       - path: Sources/PopBar/Capture/HotKeyTrigger.swift
       - path: Sources/PopBar/Capture/ModifierDoubleTapDetector.swift

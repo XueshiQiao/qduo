@@ -162,6 +162,9 @@ body.dark .pill{background:rgba(40,40,46,.82);color:#f2f2f5}
 <div class="pc"><div class="p"><b>好处</b><ul><li>三条内容同时看得最清楚，挑错的可能最小。</li></ul></div>
 <div class="c"><b>问题</b><ul><li>每次都多一步：只有一条内容时，这一步完全多余。</li><li>做出来就是一个小型剪贴板管理器，和用户已经在用的剪贴板工具重复。</li></ul></div></div>
 
+<h2>定下来的</h2>
+<p>2026-12-18：用 B。先做“只显示最后一条”，放在实验开关 <code>experimental.clipboardInput</code> 后面（调试版默认打开，设置 → 高级 → 诊断里能关；正式版默认关闭，界面上也看不到）。代码在 <code>Sources/PopBar/ClipboardInput/</code>。图片先识别出文字再交给圆环，按内容类型换动作是下一步。</p>
+
 <h2>我的建议</h2>
 <p>用 <b>B（圆环上方的内容卡片）</b>。理由：</p>
 <pre>如果 只显示最后一条（第一步就做这个）：

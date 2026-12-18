@@ -89,6 +89,7 @@ final class PopBarSession {
         self.elementPID = element.flatMap { var pid: pid_t = 0; return AXUIElementGetPid($0, &pid) == .success ? pid : nil }
         panel.model.canReplace = source?.canReplace ?? false
         panel.model.readVia = source?.via
+        panel.clearClipboardCard()
     }
 
     /// Show (or recycle) this window's capsule in its `.actions` phase, anchored at
@@ -96,8 +97,10 @@ final class PopBarSession {
     /// in-flight action in THIS window so its stale tokens can't bleed into the new
     /// popup.
     func show(text: String, url: URL?, source: SelectionSource?, element: AXUIElement? = nil, anchor: CGPoint,
-              actions: [PopBarActionConfig], origin: HistoryOrigin? = nil, linked: LinkedText? = nil) {
+              actions: [PopBarActionConfig], origin: HistoryOrigin? = nil, linked: LinkedText? = nil,
+              card: ClipboardCard? = nil) {
         self.text = text
+        panel.clipboardCard = card
         self.linked = linked
         self.origin = origin
         historyTicket = nil

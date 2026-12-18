@@ -16,6 +16,7 @@ struct AdvancedPage: View {
     #if DEBUG
     @AppStorage(DebugReadViaBadge.enabledKey) private var showReadViaBadge = true
     @AppStorage(ImageDropSetting.key) private var imageDrop = ImageDropSetting.defaultValue
+    @AppStorage(ClipboardInputSetting.key) private var clipboardInput = ClipboardInputSetting.defaultValue
     #endif
     /// Set when the recorded popup hotkey could not be registered (another app,
     /// or the screenshot-OCR hotkey, has it), so the field can say so.
@@ -262,6 +263,10 @@ struct AdvancedPage: View {
             // Debug builds only: the image-drop experiment (ImageDropSetting).
             Toggle(isOn: $imageDrop) {
                 iconLabel("photo.badge.plus", .purple, L("diagnostics.imageDrop"))
+            }
+            // Debug builds only: the clipboard-input experiment (ClipboardInputSetting).
+            Toggle(isOn: $clipboardInput) {
+                iconLabel("doc.on.clipboard", .teal, L("diagnostics.clipboardInput"))
             }
             #endif
         } header: {

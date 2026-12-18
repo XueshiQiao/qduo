@@ -153,6 +153,10 @@ final class AppState: ObservableObject {
                 DispatchQueue.main.asyncAfter(deadline: delay) { [controller] in controller.checkImageDrop(file: URL(fileURLWithPath: value)) }
             } else if arg == "--image-drop-check-pasteboard" {
                 DispatchQueue.main.asyncAfter(deadline: delay) { [controller] in controller.checkImageDrop(pasteboard: value) }
+            } else if arg == "--clipboard-input-check" {
+                // Read the clipboard the way the hotkey does (log only) and draw
+                // sample cards into the folder `value`.
+                DispatchQueue.main.asyncAfter(deadline: delay) { [controller] in controller.checkClipboardInput(renderTo: URL(fileURLWithPath: value)) }
             }
         }
         #endif
