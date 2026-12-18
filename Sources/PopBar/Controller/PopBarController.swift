@@ -61,7 +61,7 @@ final class PopBarController {
     var onSettingsRequested: (() -> Void)?
     /// The image-drop experiment (`ImageDropSetting`): live only while the popup
     /// is (not paused, monitor running) and the switch is on.
-    private lazy var imageDrop = ImageDropController { [weak self] in
+    private lazy var imageDrop = ImageDropController(windows: windows, actionStore: actionStore) { [weak self] in
         PopBarPreferences.popupEnabled && (self?.monitor.isRunning ?? false)
     }
 
@@ -160,6 +160,12 @@ final class PopBarController {
         // hotkey. Full OCR teardown happens via `stopScreenOCR()` on tool shutdown.
         Self.log.info("stopped")
     }
+
+    #if DEBUG
+    /// Debug: `--image-drop-check <path>` — see `ImageDropController.debugCheck`.
+    func checkImageDrop(file url: URL) { imageDrop.debugCheck(file: url) }
+    func checkImageDrop(pasteboard name: String) { imageDrop.debugCheck(pasteboard: name) }
+    #endif
 
     // MARK: - Screenshot OCR (independent front-step)
 
@@ -304,6 +310,21 @@ final class PopBarController {
             Self.log.debug("trigger ignored — \(id) is excluded")
             // A read still running for an earlier selection must not land on top
             // of the excluded app, and neither may a popup left from before.
+            resolveTask?.cancel()
+            resolveGeneration &+= 1
+            windows.dismissTransient()
+            return
+        }
+        // The drag landed on ANOTHER app's window (a screenshot tool's region
+        // overlay floating over the frontmost app): nothing is selected in the
+        // frontmost app, and pressing ⌘C there would race that tool's own clipboard
+        // write (see `GestureTarget`).
+        let windowOwner = monitor.gestureStartWindowOwnerPID
+        if source == .gesture,
+           GestureTarget.landedOnAnotherApp(windowOwner: windowOwner,
+                                            frontmost: front?.processIdentifier,
+                                            ourselves: ProcessInfo.processInfo.processIdentifier) {
+            Self.log.debug("trigger ignored — the drag was on another app's window (pid \(windowOwner ?? 0)), not on the frontmost \(front?.bundleIdentifier ?? "?")")
             resolveTask?.cancel()
             resolveGeneration &+= 1
             windows.dismissTransient()

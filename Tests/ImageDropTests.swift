@@ -183,6 +183,29 @@ final class DroppedImageReaderTests: XCTestCase {
         XCTAssertNil(DroppedImageReader.read(pb))
     }
 
+    /// The pixels handed to text recognition are the image's own, from bytes and from a file.
+    func testDecodesToFullSizePixels() throws {
+        let item = NSPasteboardItem()
+        item.setData(image(320, 240, as: .jpeg), forType: .init("public.jpeg"))
+        write([item])
+        let fromBytes = try XCTUnwrap(DroppedImageReader.read(pb)?.cgImage())
+        XCTAssertEqual(fromBytes.width, 320)
+        XCTAssertEqual(fromBytes.height, 240)
+
+        let file = folder.appendingPathComponent("big.png")
+        try image(500, 100, as: .png).write(to: file)
+        let fromFile = try XCTUnwrap(DroppedImageReader.fromFile(file, source: .file)?.cgImage())
+        XCTAssertEqual(fromFile.width, 500)
+    }
+
+    func testDecodeOfVanishedFileGivesNil() throws {
+        let file = folder.appendingPathComponent("temp.png")
+        try image(10, 10, as: .png).write(to: file)
+        let got = try XCTUnwrap(DroppedImageReader.fromFile(file, source: .file))
+        try FileManager.default.removeItem(at: file)
+        XCTAssertNil(got.cgImage())
+    }
+
     /// The log line carries no path.
     func testSummaryHasNoPath() throws {
         let file = folder.appendingPathComponent("secret-name.png")

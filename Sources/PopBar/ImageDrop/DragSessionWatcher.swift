@@ -111,10 +111,14 @@ final class DragSessionWatcher {
         let decision = ImageDragClassifier.classify(types: types) { type in
             (pb.pasteboardItems ?? []).compactMap { $0.string(forType: .init(type)) }
         }
-        Self.log.info("drag #\(g.number) from \(g.app) seen by \(signal) \(Int(Date().timeIntervalSince(g.downAt) * 1000))ms after the press — image: \(decision.isImage) (\(decision.reason))")
+        Self.log.info("drag #\(g.number) from \(g.app) seen by \(signal) \(Int(Date().timeIntervalSince(g.downAt) * 1000))ms after the press, drag pasteboard \(g.countAtDown)→\(count) — image: \(decision.isImage) (\(decision.reason))")
+        Self.log.info("drag #\(g.number) types (\(types.count)): \(types.joined(separator: ", "))")
         guard decision.isImage else { return }
         let n = g.number
         DispatchQueue.main.async { [weak self] in self?.onImageDrag?(n) }
+        // Development: everything the drag offers while it is still going on,
+        // into the log and to disk (after the circle is already on its way).
+        ImageDropDump.dump(pb, label: "drag\(n)")
     }
 
     private func end(via signal: String) {
@@ -124,7 +128,7 @@ final class DragSessionWatcher {
         poll?.cancel()
         poll = nil
         guard g.detected else { return }
-        Self.log.debug("drag #\(g.number) ended (\(signal))")
+        Self.log.info("drag #\(g.number) ended (\(signal)) \(Int(Date().timeIntervalSince(g.downAt) * 1000))ms after the press")
         let n = g.number
         DispatchQueue.main.async { [weak self] in self?.onGestureEnded?(n) }
     }

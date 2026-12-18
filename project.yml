@@ -155,6 +155,7 @@ targets:
       - path: Sources/PopBar/Window/ResultExport.swift
       - path: Sources/UI/Onboarding/OnboardingProgress.swift
       - path: Sources/PopBar/Selection/OwnWindowHit.swift
+      - path: Sources/PopBar/Trigger/GestureTarget.swift
       - path: Sources/Core/Speech/TTSEngine.swift
       - path: Sources/Core/Speech/TTSTransport.swift
       - path: Sources/Core/Speech/MarkAligner.swift

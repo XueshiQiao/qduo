@@ -1,8 +1,9 @@
 import AppKit
 
 /// The small circle shown beside the pointer while an image is dragged. Drop
-/// the image on it: it turns green with a checkmark for two seconds, then goes
-/// away. (What happens to the image after that is still being designed.)
+/// the image on it: it turns green with a checkmark, and goes away as soon as
+/// the popup for the image opens at the same spot (at the latest after two
+/// seconds).
 ///
 /// Two windows, because one cannot be both on top of the dragged picture and a
 /// place to drop it (measured, `docs/image-input.md`):
@@ -37,6 +38,11 @@ final class ImageDropCircle {
     private let target: DropTargetView
     /// The drag gesture the circle is showing for; a later one takes it over.
     private var gesture = 0
+    private var shownAt = Date()
+    private var sinceShown: String { "\(Int(Date().timeIntervalSince(shownAt) * 1000))ms" }
+    /// Where the circle is on screen (global Cocoa coordinates). The popup for a
+    /// dropped image opens here.
+    private(set) var centre = CGPoint.zero
 
     private static let log = FileLog("PopBar.ImageDrop")
 
@@ -54,7 +60,15 @@ final class ImageDropCircle {
         target = DropTargetView(frame: NSRect(origin: .zero, size: targetSize))
         targetPanel.contentView = target
 
-        target.onState = { [weak self] state in self?.disc.state = state }
+        target.onState = { [weak self] state in
+            guard let self else { return }
+            // Values captured now: the log builds its message later, on its own queue.
+            let before = self.disc.state, n = self.gesture, since = self.sinceShown
+            if state != before, state != .idle || before == .hovering {
+                Self.log.info("circle for drag #\(n): \(before) → \(state) (\(since) after it appeared)")
+            }
+            self.disc.state = state
+        }
         target.onDrop = { [weak self] pb, promises in
             guard let self else { return }
             // Timer first: in the probe, asking Chrome for its file promise inside
@@ -87,11 +101,14 @@ final class ImageDropCircle {
             centre.x = min(max(centre.x, f.minX + half), f.maxX - half)
             centre.y = min(max(centre.y, f.minY + half), f.maxY - half)
         }
+        self.centre = centre
         for panel in [targetPanel, discPanel] {
             let size = panel.frame.size
             panel.setFrameOrigin(CGPoint(x: centre.x - size.width / 2, y: centre.y - size.height / 2))
             panel.orderFrontRegardless()
         }
+        shownAt = Date()
+        Self.log.info("circle shown for drag #\(gesture) at (\(Int(centre.x)),\(Int(centre.y))), pointer (\(Int(pointer.x)),\(Int(pointer.y)))")
     }
 
     /// The drag ended. Without a drop on the circle, it goes away; after a drop
@@ -102,7 +119,7 @@ final class ImageDropCircle {
         // wait a moment so a drop about to arrive is not cut off.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [self] in
             guard gesture == self.gesture, targetPanel.isVisible, target.state != .dropped else { return }
-            Self.log.debug("drag #\(gesture) ended without a drop on the circle")
+            Self.log.info("drag #\(gesture) ended without a drop on the circle (circle was up \(sinceShown)) — hidden")
             hide()
         }
     }
@@ -189,12 +206,16 @@ private final class DropTargetView: NSView {
     /// and no image bytes (then a promise is all there is). This and the type
     /// list are the only pasteboard reads on the main thread; the image itself
     /// is read in the background.
+    private static let log = FileLog("PopBar.ImageDrop")
+
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let started = Date()
         state = .dropped
         let pb = sender.draggingPasteboard
         let types = (pb.types ?? []).map(\.rawValue)
         let direct = types.contains(ImageDragClassifier.fileURLType) || types.contains(where: ImageDragClassifier.isImageType)
         let promises = direct ? [] : (pb.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver] ?? [])
+        Self.log.info("drop callback: \(types.count) types, file or image bytes present: \(direct), promises read: \(promises.count), main thread spent \(Int(Date().timeIntervalSince(started) * 1000))ms")
         onDrop?(pb, promises)
         return true
     }
