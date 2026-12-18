@@ -102,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // cleaning up processes a crash left behind, the condition host, the
         // installed plugins. Nothing here waits on the main thread.
         PluginRuntime.shared.start(llm: state.llm, actions: state.actions)
+        ActionIconView.badgeFor = { PluginRuntime.shared.model.badge(for: $0) }
         PluginNotifications.openHistory = { [weak self, weak state] in
             state?.selection = .history
             self?.menuBarController?.showMainWindow()

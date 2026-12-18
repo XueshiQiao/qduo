@@ -401,6 +401,13 @@ struct PluginSettings {
 /// Main thread only, by convention (like `PopBarSession`).
 final class PluginsModel: ObservableObject {
     @Published var plugins: [PluginInfo] = []
+
+    /// The mark a ring action of kind `plugin` gets (`ActionIconView.Badge`).
+    func badge(for action: PopBarActionConfig) -> ActionIconView.Badge? {
+        guard let plugin = plugins.first(where: { $0.id.rawValue == action.plugin }), plugin.state == .ready,
+              plugin.manifest?.actions.contains(where: { $0.id == action.pluginAction }) == true else { return .warning }
+        return plugin.installed.mode == .development ? .development : nil
+    }
 }
 
 /// The per-call surface a plugin call writes to: the result panel of the

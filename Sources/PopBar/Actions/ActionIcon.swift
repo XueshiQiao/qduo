@@ -19,6 +19,15 @@ struct ActionIconView: View {
     /// which is about the box a symbol of that size fills.
     let size: CGFloat
     var weight: Font.Weight = .medium
+    var badge: Badge?
+
+    /// A mark in the icon's corner: a plugin action that cannot run (its
+    /// plugin is switched off, missing, or no longer has the action), or one
+    /// whose plugin is in development (docs/plugin-system.html, section 13).
+    enum Badge: Equatable { case warning, development }
+
+    /// Set by the app (PluginRuntime); nil in the tests.
+    static var badgeFor: ((PopBarActionConfig) -> Badge?)?
 
     init(symbol: String, image: String? = nil, size: CGFloat, weight: Font.Weight = .medium) {
         self.symbol = symbol
@@ -29,9 +38,22 @@ struct ActionIconView: View {
 
     init(_ action: PopBarActionConfig, size: CGFloat, weight: Font.Weight = .medium) {
         self.init(symbol: action.iconSymbol, image: action.iconImage, size: size, weight: weight)
+        badge = action.kind == .plugin ? Self.badgeFor?(action) : nil
     }
 
     var body: some View {
+        icon.overlay(alignment: .topTrailing) {
+            if let badge {
+                Image(systemName: badge == .warning ? "exclamationmark.triangle.fill" : "hammer.fill")
+                    .font(.system(size: max(7, size * 0.5), weight: .bold))
+                    .foregroundStyle(badge == .warning ? Color.orange : Color.secondary)
+                    .offset(x: size * 0.35, y: -size * 0.3)
+                    .accessibilityLabel(badge == .warning ? "!" : "dev")
+            }
+        }
+    }
+
+    @ViewBuilder private var icon: some View {
         if let picture = ActionIconStore.picture(named: image) {
             Image(nsImage: picture)
                 .renderingMode(.template)
