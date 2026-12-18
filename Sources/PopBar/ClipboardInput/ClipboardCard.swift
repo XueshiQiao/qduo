@@ -19,10 +19,14 @@ struct ClipboardCard {
     /// Image: a small copy of it. File: its icon.
     let thumbnail: NSImage?
 
-    /// Header line: "WeChat · 5 s ago".
+    /// Text: "61 characters", shown in the header (the text card has no line
+    /// under its text).
+    var count: String?
+
+    /// Header line, right side: "Chrome · 7 s ago · 47 characters".
     func sourceLine(now: Date = Date()) -> String {
         let ago = copiedAt.map { Self.ago(now.timeIntervalSince($0)) } ?? L("clipboardCard.earlier")
-        return [sourceApp, ago].compactMap { $0 }.joined(separator: " · ")
+        return [sourceApp, ago, count].compactMap { $0 }.joined(separator: " · ")
     }
 
     static func ago(_ seconds: TimeInterval) -> String {
@@ -49,7 +53,12 @@ final class ClipboardCardWindow {
         window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: Self.wheelWidth, height: 80),
                          styleMask: [.borderless, .nonactivatingPanel],
                          backing: .buffered, defer: true)
-        window.level = PopBarPanel.level
+        // One level below the popup: the wheel draws its second ring (a group's
+        // submenu) inside its own window, and that ring must come out over the
+        // card, not under it. Every other popup window (the capsule's dropdown,
+        // results, previews) sits at the popup's level too, so all of them cover
+        // the card wherever they overlap it.
+        window.level = NSWindow.Level(rawValue: PopBarPanel.level.rawValue - 1)
         window.collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]
         window.isOpaque = false
         window.backgroundColor = .clear
@@ -141,14 +150,12 @@ private struct ClipboardCardView: View {
     @ViewBuilder private var content: some View {
         switch card.kind {
         case .text:
-            VStack(alignment: .leading, spacing: 3) {
-                Text(card.title ?? "")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(ink)
-                    .lineLimit(3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                detail
-            }
+            // Header and text only: the length is in the header.
+            Text(card.title ?? "")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(ink)
+                .lineLimit(3)
+                .frame(maxWidth: .infinity, alignment: .leading)
         case .image, .link, .file:
             HStack(alignment: .center, spacing: 10) {
                 if let thumb = card.thumbnail {

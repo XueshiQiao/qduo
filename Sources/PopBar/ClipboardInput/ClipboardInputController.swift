@@ -89,7 +89,7 @@ final class ClipboardInputController {
             case .text(let text):
                 let card = ClipboardCard(kind: .text, sourceApp: copy?.appName, copiedAt: copy?.at,
                                          title: String(text.prefix(400)), subtitle: nil,
-                                         detail: String(format: L("clipboardCard.chars"), text.count), thumbnail: nil)
+                                         detail: nil, thumbnail: nil, count: String(format: L("clipboardCard.chars"), text.count))
                 show(text: text, url: nil, source: nil, card: card, anchor: anchor, origin: origin, g, pressedAt)
             case .link(let url):
                 let rest = Self.rest(of: url)
@@ -137,7 +137,7 @@ final class ClipboardInputController {
         }
         return ClipboardCard(kind: .text, sourceApp: copy?.appName, copiedAt: copy?.at,
                              title: String(trimmed.prefix(400)), subtitle: nil,
-                             detail: String(format: L("clipboardCard.chars"), trimmed.count), thumbnail: nil)
+                             detail: nil, thumbnail: nil, count: String(format: L("clipboardCard.chars"), trimmed.count))
     }
 
     /// Equal apart from whitespace: a copy and a selection of the same text can
@@ -289,7 +289,7 @@ final class ClipboardInputController {
             let samples: [(String, ClipboardCard)] = [
                 ("text", ClipboardCard(kind: .text, sourceApp: "Notes", copiedAt: now.addingTimeInterval(-12),
                                        title: "下周三下午三点在三楼会议室评审图片输入的方案，大家提前看一下文档，有问题直接在文档里留言，会上只讨论没有结论的部分。",
-                                       subtitle: nil, detail: String(format: L("clipboardCard.chars"), 61), thumbnail: nil)),
+                                       subtitle: nil, detail: nil, thumbnail: nil, count: String(format: L("clipboardCard.chars"), 61))),
                 ("image", ClipboardCard(kind: .image, sourceApp: "WeChat", copiedAt: now.addingTimeInterval(-5),
                                         title: nil, subtitle: nil,
                                         detail: "2215 × 2082 · TIFF\n13.8 MB\n" + String(format: L("clipboardCard.recognized"), 120),
@@ -299,7 +299,7 @@ final class ClipboardInputController {
                 ("file", ClipboardCard(kind: .file, sourceApp: "Finder", copiedAt: now.addingTimeInterval(-130),
                                        title: "季度报告.pdf", subtitle: nil, detail: "PDF · 2.4 MB", thumbnail: pdfIcon)),
                 ("earlier", ClipboardCard(kind: .text, sourceApp: nil, copiedAt: nil, title: "short", subtitle: nil,
-                                          detail: String(format: L("clipboardCard.chars"), 5), thumbnail: nil)),
+                                          detail: nil, thumbnail: nil, count: String(format: L("clipboardCard.chars"), 5))),
             ]
             for (name, card) in samples {
                 for dark in [false, true] {
