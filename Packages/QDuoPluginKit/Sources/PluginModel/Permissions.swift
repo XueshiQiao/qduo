@@ -27,16 +27,100 @@ public struct Permissions: Equatable, Sendable {
     /// may never ask for.
     public static func read(_ value: JSONValue?, path: String,
                             ownURLSchemes: [String]) -> (Permissions, [ValidationIssue]) {
-        unimplemented()
+        guard let value else { return (.none, []) }
+        guard case .object(let o) = value else {
+            return (.none, [ValidationIssue(.error, path, .wrongType, ["object", value.typeName])])
+        }
+        var p = Permissions()
+        var issues: [ValidationIssue] = []
+
+        /// The strings of an array field, each with its index; wrong types reported.
+        func strings(_ key: String) -> [(Int, String)] {
+            guard let v = o[key] else { return [] }
+            guard case .array(let items) = v else {
+                issues.append(ValidationIssue(.error, "\(path).\(key)", .wrongType, ["array", v.typeName]))
+                return []
+            }
+            var out: [(Int, String)] = []
+            for (i, item) in items.enumerated() {
+                if case .string(let s) = item { out.append((i, s)) } else {
+                    issues.append(ValidationIssue(.error, "\(path).\(key)[\(i)]", .wrongType, ["string", item.typeName]))
+                }
+            }
+            return out
+        }
+
+        for (i, entry) in strings("network") {
+            switch HostPattern.parse(entry) {
+            case .success(let pattern): if !p.network.patterns.contains(pattern) { p.network.patterns.append(pattern) }
+            case .failure(let bad): issues.append(bad.issue(path: "\(path).network[\(i)]"))
+            }
+        }
+
+        if let v = o["ai"] {
+            if case .bool(let b) = v { p.ai = b } else {
+                issues.append(ValidationIssue(.error, "\(path).ai", .wrongType, ["boolean", v.typeName]))
+            }
+        }
+
+        if let v = o["clipboard"] {
+            if case .string(let s) = v {
+                if let access = ClipboardAccess(rawValue: s) { p.clipboard = access } else {
+                    issues.append(ValidationIssue(.error, "\(path).clipboard", .invalidClipboardAccess, [s]))
+                }
+            } else {
+                issues.append(ValidationIssue(.error, "\(path).clipboard", .wrongType, ["string", v.typeName]))
+            }
+        }
+
+        let own = Set(ownURLSchemes.map { $0.lowercased() })
+        for (i, scheme) in strings("openURL") {
+            let lower = scheme.lowercased()
+            let at = "\(path).openURL[\(i)]"
+            if !URLOpenPolicy.isValidScheme(lower) {
+                issues.append(ValidationIssue(.error, at, .invalidURLScheme, [scheme]))
+            } else if URLOpenPolicy.alwaysForbidden.contains(lower) || own.contains(lower) {
+                issues.append(ValidationIssue(.error, at, .forbiddenURLScheme, [scheme]))
+            } else if !p.openURLSchemes.contains(lower) {
+                p.openURLSchemes.append(lower)
+            }
+        }
+
+        for (i, name) in strings("context") {
+            if let field = ContextField(rawValue: name) { p.context.insert(field) } else {
+                issues.append(ValidationIssue(.error, "\(path).context[\(i)]", .invalidContextField, [name]))
+            }
+        }
+
+        let known: Set<String> = ["network", "ai", "clipboard", "openURL", "context"]
+        for key in o.keys.sorted() where !known.contains(key) {
+            issues.append(ValidationIssue(.warning, "\(path).\(key)", .unknownField, [key]))
+        }
+        return (p, issues)
     }
 
     /// The manifest form, for the install record and for `plugin validate --json`.
-    public var json: JSONValue { unimplemented() }
+    public var json: JSONValue {
+        var o: [String: JSONValue] = [:]
+        if !network.patterns.isEmpty { o["network"] = .array(network.patterns.map { .string($0.description) }) }
+        if ai { o["ai"] = true }
+        if clipboard != .none { o["clipboard"] = .string(clipboard.rawValue) }
+        if !openURLSchemes.isEmpty { o["openURL"] = .array(openURLSchemes.map(JSONValue.string)) }
+        if !context.isEmpty { o["context"] = .array(context.sorted().map { .string($0.rawValue) }) }
+        return .object(o)
+    }
 
     /// What `newer` asks for that `self` did not grant. Empty when an update needs
     /// no new consent beyond the version change.
     public func additions(in newer: Permissions) -> PermissionAdditions {
-        unimplemented()
+        var a = PermissionAdditions()
+        a.networkAny = newer.network.allowsAnyPublicHost && !network.allowsAnyPublicHost
+        a.networkPatterns = newer.network.patterns.filter { $0 != .anyPublicHost && !network.patterns.contains($0) }
+        a.ai = newer.ai && !ai
+        a.clipboardWrite = newer.clipboard == .write && clipboard != .write
+        a.openURLSchemes = newer.openURLSchemes.filter { !openURLSchemes.contains($0) }
+        a.context = newer.context.subtracting(context)
+        return a
     }
 }
 
@@ -61,5 +145,7 @@ public struct PermissionAdditions: Equatable, Sendable {
     public var context: Set<ContextField> = []
 
     public init() {}
-    public var isEmpty: Bool { unimplemented() }
+    public var isEmpty: Bool {
+        networkPatterns.isEmpty && !networkAny && !ai && !clipboardWrite && openURLSchemes.isEmpty && context.isEmpty
+    }
 }

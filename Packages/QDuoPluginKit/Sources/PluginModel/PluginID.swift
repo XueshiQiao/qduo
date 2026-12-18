@@ -19,11 +19,21 @@ public struct PluginID: Hashable, Comparable, Sendable, CustomStringConvertible 
     /// reserved prefixes: official plugins use them, so that check belongs to
     /// installation, not to parsing.
     public static func parse(_ text: String) -> Result<PluginID, Problem> {
-        unimplemented()
+        if text.isEmpty { return .failure(.empty) }
+        let allowed = text.unicodeScalars.allSatisfy { s in
+            ("a"..."z").contains(s) || ("0"..."9").contains(s) || s == "-" || s == "."
+        }
+        if !allowed { return .failure(.invalidCharacter) }
+        if text.utf8.count > maxLength { return .failure(.tooLong) }
+        let segments = text.split(separator: ".", omittingEmptySubsequences: false)
+        if segments.count < 2 { return .failure(.tooFewSegments) }
+        if segments.contains(where: \.isEmpty) { return .failure(.emptySegment) }
+        if segments.contains(where: { $0.hasPrefix("-") || $0.hasSuffix("-") }) { return .failure(.edgeHyphen) }
+        return .success(PluginID(unchecked: text))
     }
 
     /// The reserved prefix `rawValue` starts with, if any.
-    public var reservedPrefix: String? { unimplemented() }
+    public var reservedPrefix: String? { PluginID.reservedPrefixes.first { rawValue.hasPrefix($0) } }
 
     public static func < (lhs: PluginID, rhs: PluginID) -> Bool { lhs.rawValue < rhs.rawValue }
     public var description: String { rawValue }
@@ -36,5 +46,12 @@ public struct PluginID: Hashable, Comparable, Sendable, CustomStringConvertible 
 /// condition function names. Letters, digits, `_` and `-`; 1 to 64 characters;
 /// must start with a letter.
 public enum LocalIdentifier {
-    public static func isValid(_ text: String) -> Bool { unimplemented() }
+    public static func isValid(_ text: String) -> Bool {
+        let scalars = Array(text.unicodeScalars)
+        guard (1...64).contains(scalars.count), let first = scalars.first,
+              ("a"..."z").contains(first) || ("A"..."Z").contains(first) else { return false }
+        return scalars.allSatisfy { s in
+            ("a"..."z").contains(s) || ("A"..."Z").contains(s) || ("0"..."9").contains(s) || s == "_" || s == "-"
+        }
+    }
 }

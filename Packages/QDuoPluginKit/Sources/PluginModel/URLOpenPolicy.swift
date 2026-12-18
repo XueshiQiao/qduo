@@ -23,5 +23,19 @@ public struct URLOpenPolicy: Equatable, Sendable {
         case malformed, schemeNotGranted, forbiddenScheme, ownScheme
     }
 
-    public func decision(for url: URL) -> Decision { unimplemented() }
+    public func decision(for url: URL) -> Decision {
+        guard let scheme = url.scheme?.lowercased(), URLOpenPolicy.isValidScheme(scheme) else { return .denied(.malformed) }
+        if URLOpenPolicy.alwaysForbidden.contains(scheme) { return .denied(.forbiddenScheme) }
+        if ownSchemes.contains(where: { $0.lowercased() == scheme }) { return .denied(.ownScheme) }
+        if grantedSchemes.contains(where: { $0.lowercased() == scheme }) { return .allowed }
+        return .denied(.schemeNotGranted)
+    }
+
+    /// RFC 3986: a letter, then letters, digits, `+`, `-` or `.`. Lowercase only
+    /// (callers lowercase first), so "obsidian://" and "Obsidian" are told apart.
+    static func isValidScheme(_ scheme: String) -> Bool {
+        let scalars = Array(scheme.unicodeScalars)
+        guard let first = scalars.first, ("a"..."z").contains(first) else { return false }
+        return scalars.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "+" || $0 == "-" || $0 == "." }
+    }
 }

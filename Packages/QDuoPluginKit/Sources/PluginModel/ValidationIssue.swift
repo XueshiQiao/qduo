@@ -24,7 +24,10 @@ public struct ValidationIssue: Equatable, Sendable, CustomStringConvertible {
     }
 
     /// English text for the CLI and logs, including the path.
-    public var message: String { unimplemented() }
+    public var message: String {
+        let text = code.text(arguments)
+        return path.isEmpty ? text : "\(path): \(text)"
+    }
     public var description: String { message }
 }
 
@@ -101,6 +104,68 @@ public enum IssueCode: String, Sendable, CaseIterable {
     case archiveSymlink = "archive-symlink"              // args: path
     case archiveCaseCollision = "archive-case-collision" // args: path, other
     case manifestNotFound = "manifest-not-found"
+}
+
+extension IssueCode {
+    /// The English sentence for this code. Missing arguments read as "?".
+    func text(_ arguments: [String]) -> String {
+        func a(_ i: Int) -> String { i < arguments.count ? arguments[i] : "?" }
+        switch self {
+        case .notUTF8: return "the file is not UTF-8 text"
+        case .invalidJSON: return arguments.isEmpty ? "not valid JSON" : "not valid JSON (near byte \(a(0)))"
+        case .wrongType: return "expected \(a(0)), found \(a(1))"
+        case .missingField: return "required field is missing"
+        case .unknownField: return "unknown field \"\(a(0))\" (misspelled?); it is ignored"
+        case .emptyValue: return "must not be empty"
+        case .invalidPluginID: return "\"\(a(0))\" is not a valid plugin id (\(a(1))); use reverse-DNS like com.example.tool"
+        case .reservedPluginID: return "\"\(a(0))\" uses the prefix \(a(1)), which is reserved for official plugins"
+        case .invalidVersion: return "\"\(a(0))\" is not a semantic version like 1.2.0"
+        case .unsupportedAPIVersion: return "apiVersion \(a(0)) is not supported; this QDuo supports \(a(1))"
+        case .requiresNewerQDuo: return "needs QDuo \(a(0)) or newer; this is \(a(1))"
+        case .pathOutsidePlugin: return "\"\(a(0))\" must be a relative path inside the plugin folder"
+        case .reservedFileName: return "\"\(a(0))\" starts with _, which is reserved for QDuo"
+        case .fileMissing: return "file \"\(a(0))\" does not exist"
+        case .notExecutable: return "file \"\(a(0))\" is not executable (chmod +x, and start it with a #! line)"
+        case .moduleSyntax: return "main.js must be a single CommonJS file: use module.exports, not import/export"
+        case .topLevelCapabilityUse: return "fetch, timers and qduo calls only work during a call; move them into a function"
+        case .exportMissing: return "main.js does not export a function for \(a(0)) \"\(a(1))\""
+        case .iconInvalid: return "icon \"\(a(0))\" cannot be used (\(a(1)))"
+        case .toolNotFound: return "command-line tool \"\(a(0))\" was not found on the plugin's PATH"
+        case .fileTooLarge: return "file \"\(a(0))\" is larger than \(a(1)) bytes"
+        case .invalidRuntime: return "runtime must be \"js\" or \"process\", not \"\(a(0))\""
+        case .runtimeFieldMismatch: return "this field is not used with runtime \"\(a(0))\""
+        case .nothingProvided: return "the plugin provides no actions and no translators"
+        case .invalidIdentifier: return "\"\(a(0))\" is not a valid identifier (letters, digits, _ and -, starting with a letter, at most 64)"
+        case .duplicateIdentifier: return "\"\(a(0))\" is used twice"
+        case .invalidHostPattern:
+            let base = "\"\(a(0))\" is not a host name pattern"
+            return arguments.count > 1 ? base + "; did you mean \"\(a(1))\"?" : base
+        case .invalidURLScheme: return "\"\(a(0))\" is not a URL scheme; write only the scheme, like https"
+        case .forbiddenURLScheme: return "plugins may not open \"\(a(0))\" links"
+        case .invalidClipboardAccess: return "clipboard must be \"none\" or \"write\", not \"\(a(0))\""
+        case .invalidContextField: return "\"\(a(0))\" is not a context field (richText, links, app, browser, paths, screenshot)"
+        case .invalidPreferenceType: return "\"\(a(0))\" is not a preference type (string, text, number, boolean, choice, secret)"
+        case .choiceWithoutValues: return "a choice preference needs a non-empty values list"
+        case .defaultNotInChoices: return "default \"\(a(0))\" is not one of the values"
+        case .secretWithDefault: return "a secret preference cannot have a default"
+        case .defaultWrongType: return "default must be a \(a(0)), found \(a(1))"
+        case .timeoutOutOfRange: return "\(a(0)) is outside the allowed range \(a(1))…\(a(2)) seconds"
+        case .invalidLanguageCode: return "\"\(a(0))\" is not a language code like zh, en or zh-TW"
+        case .invalidCondition: return "invalid condition: \(a(0))"
+        case .invalidRegex: return "\"\(a(0))\" is not a valid regular expression"
+        case .jsConditionNotAllowed: return "code conditions (js) are only available to plugin actions"
+        case .jsConditionUnknownFunction: return "conditions file has no function \"\(a(0))\""
+        case .asyncCondition: return "condition function \"\(a(0))\" returns a Promise, so its answer is always unknown; make it synchronous"
+        case .archiveInvalid: return "the package is not a valid zip file (\(a(0)))"
+        case .archiveUnsupported: return "the package uses \(a(0)), which is not supported"
+        case .archiveTooLarge: return "the package is larger than \(a(0)) bytes"
+        case .archiveTooManyFiles: return "the package has more than \(a(0)) files"
+        case .archiveUnsafePath: return "the package contains an unsafe path \"\(a(0))\""
+        case .archiveSymlink: return "the package contains a symbolic link \"\(a(0))\""
+        case .archiveCaseCollision: return "\"\(a(0))\" and \"\(a(1))\" differ only in letter case"
+        case .manifestNotFound: return "qduo-plugin.json was not found"
+        }
+    }
 }
 
 extension Array where Element == ValidationIssue {
