@@ -826,3 +826,29 @@
 "configChange.cancel" = "取消";
 "configChange.change" = "修改";
 "configChange.rollBack" = "换回";
+
+/* Plugins (docs/plugin-system.html) */
+"plugins.run.misconfigured" = "这个动作没有写明用哪个插件的哪个动作。";
+"plugins.panel.truncated" = "插件写的内容超过了面板能显示的长度，后面的部分被截掉了。";
+"plugins.prompt.cancel" = "取消";
+"plugins.prompt.done" = "完成";
+"plugins.prompt.ok" = "好";
+"plugins.crashed.body" = "这个插件反复崩溃，已经停用。插件更新后、或在设置里重新启用后会恢复。";
+"plugins.failure.timedOut" = "插件运行太久，已经停下。";
+"plugins.failure.cancelled" = "已取消。";
+"plugins.failure.exited" = "插件意外退出了。";
+"plugins.failure.couldNotStart" = "插件没能启动。";
+"plugins.failure.busy" = "这个插件同时进行的调用太多了。";
+"plugins.failure.tooManyLongTasks" = "已经有 5 个长任务在跑。等一个跑完，或者在菜单栏里停掉一个。";
+"plugins.failure.disabled" = "这个插件因为反复崩溃已经停用。在 设置 › 插件 里可以重新启用。";
+"plugins.failure.notRegistered" = "这个插件没有安装，或者已经停用。";
+"plugins.failure.notExported" = "插件里没有「%@」这个动作。";
+"plugins.failure.invalidResult" = "插件返回的内容 QDuo 显示不了。";
+"plugins.failure.memory" = "插件占用的内存太多，已经停下。";
+"plugins.failure.protocol" = "插件发来了 QDuo 读不懂的内容，已经停下。";
+"plugins.failure.removed" = "插件在运行时被移除或更新了。";
+"page.plugins" = "插件";
+"popbar.editor.plugin" = "插件";
+"popbar.editor.pluginAction" = "插件动作";
+"popbar.editor.when" = "出现条件";
+"popbar.editor.kind.plugin" = "插件";

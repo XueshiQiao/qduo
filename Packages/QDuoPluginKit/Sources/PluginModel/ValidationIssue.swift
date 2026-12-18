@@ -109,7 +109,7 @@ public enum IssueCode: String, Sendable, CaseIterable {
 
 extension IssueCode {
     /// The English sentence for this code. Missing arguments read as "?".
-    func text(_ arguments: [String]) -> String {
+    public func text(_ arguments: [String]) -> String {
         func a(_ i: Int) -> String { i < arguments.count ? arguments[i] : "?" }
         switch self {
         case .notUTF8: return "the file is not UTF-8 text"

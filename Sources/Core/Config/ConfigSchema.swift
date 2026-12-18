@@ -261,6 +261,18 @@ enum ConfigSchema {
           "additionalProperties": true
         },
 
+        "plugins": {
+          "type": "object",
+          "description": "Installed plugins' settings, keyed by plugin id. Plugins themselves are installed with `cli plugin install`, never by editing this file. Each value: { \\"enabled\\": true/false (absent = true), \\"preferences\\": { <preference id>: value } } — the non-secret preferences the plugin's manifest declares; secrets live in the keychain and are set in Settings › Plugins. Changing a plugin's preferences can change where it sends data (a server address), so read them before changing them.",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "enabled": { "type": "boolean" },
+              "preferences": { "type": "object" }
+            },
+            "additionalProperties": true
+          }
+        },
         "actions": {
           "type": "array",
           "description": "The actions the popup offers, in order. An action with \\"kind\\": \\"group\\" opens a second ring holding its children.",
@@ -281,8 +293,8 @@ enum ConfigSchema {
             "kind": {
               "type": "string",
               "enum": ["ai", "copy", "webPreview", "quickLook", "revealInFinder", "openURL", "speak",
-                       "transform", "shortcut", "script", "keystroke", "systemTranslate", "pause", "inspect", "settings", "group"],
-              "description": "What the action does. ai = send the selection to a model. openURL = open url with {text} filled in. speak = read it aloud. transform = a local text operation (op). shortcut = run a Shortcut. script = run a shell command. keystroke = press one key combination (keys) in the app the text was selected in. systemTranslate = translate into targetLanguage with a translation engine, no API key or prompt: macOS's own on-device translator (macOS 15+), or Bilibili's free online one when engine is \\"bilibili\\". secondLanguage says what happens when the text is already in that language. pause = pause the popup, like the menu bar's Pause (resume from the menu bar or settings). inspect = show the selection's accessibility element and its path (a debugging aid). settings = open the app's settings window. group = hold children. The rest act on links and paths."
+                       "transform", "shortcut", "script", "keystroke", "systemTranslate", "pause", "inspect", "settings", "group", "plugin"],
+              "description": "What the action does. ai = send the selection to a model. openURL = open url with {text} filled in. speak = read it aloud. transform = a local text operation (op). shortcut = run a Shortcut. script = run a shell command. keystroke = press one key combination (keys) in the app the text was selected in. systemTranslate = translate into targetLanguage with a translation engine, no API key or prompt: macOS's own on-device translator (macOS 15+), or Bilibili's free online one when engine is \\"bilibili\\". secondLanguage says what happens when the text is already in that language. pause = pause the popup, like the menu bar's Pause (resume from the menu bar or settings). inspect = show the selection's accessibility element and its path (a debugging aid). settings = open the app's settings window. group = hold children. plugin = run an action of an installed plugin (plugin, action). The rest act on links and paths."
             },
             "prompt": { "type": "string",
               "description": "For \\"ai\\": the instruction sent with the selection." },
@@ -302,8 +314,15 @@ enum ConfigSchema {
             "keys": { "type": "string",
               "pattern": "^([a-zA-Z0-9]+\\\\+)*[a-zA-Z0-9]+$",
               "description": "For \\"keystroke\\": one key combination, written the way it is spoken, e.g. \\"delete\\" or \\"shift+cmd+k\\". Modifiers: ctrl, opt, shift, cmd. Keys: a-z, 0-9, f1-f20, space, return, tab, escape, delete, forwarddelete, home, end, pageup, pagedown, left, right, up, down, minus, equal, leftbracket, rightbracket, backslash, semicolon, quote, comma, period, slash, grave, keypadenter, keypad0, keypad1, keypad2, keypad3, keypad4, keypad5, keypad6, keypad7, keypad8, keypad9, keypaddecimal, keypadplus, keypadminus, keypadmultiply, keypaddivide, keypadequals, keypadclear, help. Pressed in the app the text was selected in. If that app is no longer frontmost, nothing is pressed. A modifier name written twice (\\"cmd+cmd\\", \\"ctrl+ctrl\\", \\"opt+opt\\", \\"shift+shift\\") means pressing that key twice only for popup.hotKey and ocr.hotKey. This field stays one key combination." },
+            "plugin": { "type": "string",
+              "description": "For \\"plugin\\": the plugin's id, as in its qduo-plugin.json, e.g. com.example.deepl. See `cli plugin list`." },
+            "action": { "type": "string",
+              "description": "For \\"plugin\\": the id of the action in the plugin's manifest (its actions[].id)." },
+            "when": {
+              "description": "When the action shows up in the popup (any kind). Absent = always; for a plugin action, absent = the manifest's own when. A condition: an object of tests (several keys = all of them), or an array (all of them). Tests: all / any (arrays), not (one condition), lang (\\"en\\", [\\"ja\\",\\"zh-Hans\\"]), script (\\"han\\"…, or {\\"of\\": […], \\"only\\": true}), is / has (url, email, phone, date, address, path, number), regex (a pattern, or {\\"pattern\\", \\"flags\\": \\"i\\"}), length / lines ({\\"min\\", \\"max\\"}), app (bundle ids), link (true/false), js (a function in a plugin's conditions.js; plugin actions only). A test that cannot be decided in time counts as unknown, and the action is shown.",
+              "type": ["object", "array"] },
             "output": { "type": "string", "enum": ["panel", "compare", "replace", "append", "copy"],
-              "description": "For ai, transform, shortcut, script and systemTranslate: where the result goes. panel (default) shows it in the popup, which offers a Replace button; compare shows the selection above the result with the changes marked, then Replace; replace puts it in place of the selection; append puts it after the selection; copy puts it on the clipboard." },
+              "description": "For ai, transform, shortcut, script, systemTranslate and plugin: where the result goes. panel (default) shows it in the popup, which offers a Replace button; compare shows the selection above the result with the changes marked, then Replace; replace puts it in place of the selection; append puts it after the selection; copy puts it on the clipboard." },
             "targetLanguage": { "type": "string",
               "description": "For \\"systemTranslate\\": the language to translate into, as macOS names it, e.g. \\"zh\\" (Simplified Chinese), \\"zh-TW\\" (Traditional Chinese), \\"en\\", \\"en-GB\\", \\"ja\\", \\"fr\\"." },
             "secondLanguage": { "type": "string",

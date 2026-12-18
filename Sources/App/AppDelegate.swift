@@ -98,6 +98,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ipc.start()
         agentIPC = ipc
 
+        // Plugins (docs/plugin-system.html): everything starts in the background —
+        // cleaning up processes a crash left behind, the condition host, the
+        // installed plugins. Nothing here waits on the main thread.
+        PluginRuntime.shared.start(llm: state.llm)
+
         // `--settings` forces the window open; scripts/run.sh passes it so a rebuild
         // during development comes back with the window where you left it.
         // A first launch that is not new to the app (a config file brought from
@@ -137,6 +142,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         appState?.shutdown()
+        // Plugin processes read stdin to its end and exit when QDuo goes; this
+        // also asks them nicely first.
+        PluginRuntime.shared.stopAll()
         // Saves are debounced, so a change made in the last fraction of a second
         // would otherwise be lost on quit.
         ConfigStore.shared.flush()

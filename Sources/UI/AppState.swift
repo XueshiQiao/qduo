@@ -111,6 +111,8 @@ final class AppState: ObservableObject {
         SpeechSettingsStore.shared.syncFromConfig()
         store.syncFromConfig()
         HistoryStore.shared.applyRetention()
+        // A plugin's preferences or its on/off switch may have changed.
+        PluginRuntime.shared.reload()
         configRevision &+= 1
     }
 

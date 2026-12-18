@@ -136,6 +136,12 @@ final class PopBarPanelModel: ObservableObject {
     /// Whether a comparison is shown as such or as the result alone. Seeded from
     /// `PopBarPreferences` on each show; the switch in the panel sets both.
     @Published var compareView: CompareView = PopBarPreferences.compareView
+    /// What a plugin call added to the result (docs/plugin-system.html, section 5):
+    /// an image result, buttons under the result, and a question being asked.
+    /// Cleared whenever the popup shows something new.
+    @Published var pluginImage: NSImage?
+    @Published var pluginButtons: [PluginPanelButton] = []
+    @Published var pluginPrompt: PluginPrompt?
     var onClose: (() -> Void)?
     var onTogglePin: (() -> Void)?
 
@@ -315,6 +321,10 @@ struct PopBarContentView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(width: resultWidth, alignment: .leading)
             }
+            if let prompt = model.pluginPrompt {
+                PluginPromptView(prompt: prompt, width: resultWidth) { model.pluginPrompt = nil }
+                    .id(prompt.id)
+            }
             ScrollViewReader { proxy in
                 ScrollView {
                     // Measure the WHOLE scroll content — the rendered Markdown AND the
@@ -327,8 +337,18 @@ struct PopBarContentView: View {
                     // the reported height == the real content, so frame == content.
                     VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id(Self.topAnchor)
+                        if let image = model.pluginImage {
+                            Image(nsImage: image)
+                                .resizable()
+                                .interpolation(.high)
+                                .scaledToFit()
+                                .frame(maxWidth: .infinity)
+                                .padding(.bottom, text.isEmpty ? 0 : 6)
+                        }
                         if let comparison = model.comparison, model.compareView == .diff {
                             ComparisonView(comparison: comparison, fontSize: model.resultFontSize)
+                        } else if text.isEmpty && model.pluginImage != nil {
+                            EmptyView()
                         } else if text.isEmpty {
                             // Pre-first-token: a quiet placeholder so the chrome is
                             // visible immediately without a blank void.
@@ -403,6 +423,9 @@ struct PopBarContentView: View {
                     withAnimation(.linear(duration: 0.1)) { proxy.scrollTo(Self.topAnchor, anchor: .top) }
                 }
                 .onChange(of: model.compareView) { _ in proxy.scrollTo(Self.topAnchor, anchor: .top) }
+            }
+            if !model.pluginButtons.isEmpty {
+                PluginButtonsRow(buttons: model.pluginButtons).frame(width: resultWidth)
             }
         }
         .padding(ResultTextStyle.insets)

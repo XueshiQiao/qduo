@@ -271,6 +271,7 @@ targets:
       - path: Sources/Core/Backup/BackupLayout.swift
       - path: Sources/Core/AgentSetup/SchemaCheck.swift
       - path: Sources/Core/AgentSetup/ConfigValidator.swift
+      - Sources/Plugins/PluginJSON.swift
       - path: Sources/Core/AgentSetup/ConfigFiles.swift
       - path: Sources/Core/AgentSetup/AgentIPC.swift
       - path: Sources/Core/AgentSetup/AgentSandbox.swift
@@ -283,6 +284,11 @@ targets:
     dependencies:
       - package: MarkdownUI
         product: MarkdownUI
+      # ConfigValidator checks `when` trees and plugin ids with the plugin package.
+      - package: QDuoPluginKit
+        product: PluginModel
+      - package: QDuoPluginKit
+        product: Conditions
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.xueshi.qduo.tests

@@ -827,3 +827,29 @@
 "configChange.cancel" = "Cancel";
 "configChange.change" = "Change";
 "configChange.rollBack" = "Roll Back";
+
+/* Plugins (docs/plugin-system.html) */
+"plugins.run.misconfigured" = "This action does not name a plugin and an action of it.";
+"plugins.panel.truncated" = "The plugin wrote more than the panel shows; the rest was cut.";
+"plugins.prompt.cancel" = "Cancel";
+"plugins.prompt.done" = "Done";
+"plugins.prompt.ok" = "OK";
+"plugins.crashed.body" = "The plugin kept crashing and was switched off. It comes back when it is updated or switched on again in Settings.";
+"plugins.failure.timedOut" = "The plugin took too long and was stopped.";
+"plugins.failure.cancelled" = "Cancelled.";
+"plugins.failure.exited" = "The plugin quit unexpectedly.";
+"plugins.failure.couldNotStart" = "The plugin could not start.";
+"plugins.failure.busy" = "This plugin is already running too many calls.";
+"plugins.failure.tooManyLongTasks" = "Five long tasks are already running. Wait for one to finish, or stop one from the menu bar.";
+"plugins.failure.disabled" = "This plugin is switched off after crashing repeatedly. Switch it on again in Settings › Plugins.";
+"plugins.failure.notRegistered" = "This plugin is not installed, or it is switched off.";
+"plugins.failure.notExported" = "The plugin has no action “%@”.";
+"plugins.failure.invalidResult" = "The plugin returned something QDuo cannot show.";
+"plugins.failure.memory" = "The plugin used too much memory and was stopped.";
+"plugins.failure.protocol" = "The plugin sent something QDuo could not read, and was stopped.";
+"plugins.failure.removed" = "The plugin was removed or updated while it ran.";
+"page.plugins" = "Plugins";
+"popbar.editor.plugin" = "Plugin";
+"popbar.editor.pluginAction" = "Plugin action";
+"popbar.editor.when" = "Shows when";
+"popbar.editor.kind.plugin" = "Plugin";

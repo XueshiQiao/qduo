@@ -123,6 +123,9 @@ enum ConfigChangeNames {
             "models.custom.format": Name(section: "models.custom", label: "models.format", value: .choice(prefix: "models.format")),
 
             "speech.defaultReader": Name(section: "page.speech", label: "speech.default", value: .reader),
+
+            // Each plugin's on/off switch and preferences, as one setting.
+            "plugins": Name(section: "page.plugins", label: "page.plugins"),
         ]
         for (key, name) in ring("liquid") { names["wheel.\(key)"] = name }
         for (key, name) in ring("donut") { names["donut.\(key)"] = name }
@@ -151,6 +154,9 @@ enum ConfigChangeNames {
         "targetLanguage": Name(label: "popbar.editor.targetLanguage", value: .translation),
         "secondLanguage": Name(label: "popbar.editor.secondLanguage", value: .translation),
         "urlName": Name(label: "configChange.name.urlName"),
+        "plugin": Name(label: "popbar.editor.plugin"),
+        "action": Name(label: "popbar.editor.pluginAction"),
+        "when": Name(label: "popbar.editor.when"),
     ]
 
     /// The fields of a speech reader, as the reader editor labels them.
@@ -171,7 +177,7 @@ enum ConfigChangeNames {
     /// would only make the list longer.
     static let fieldsShownWhenAdded = ["kind", "prompt", "script", "url", "openIn", "op", "shortcut", "keys",
                                        "engine", "targetLanguage", "secondLanguage", "reader", "output",
-                                       "modelOverride", "urlName",
+                                       "modelOverride", "urlName", "plugin", "action", "when",
                                        // a reader's
                                        "model", "voice", "region", "baseURL", "endpoint"]
 

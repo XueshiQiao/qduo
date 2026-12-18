@@ -51,6 +51,11 @@ enum ActionRegistry {
         case .settings:
             return .openSettings
 
+        case .plugin:
+            // A plugin action runs in the window that started it (it writes to
+            // that window's panel as it goes): PopBarSession.runPlugin.
+            return .error(L("plugins.run.misconfigured"))
+
         case .inspect:
             return .inspect
 

@@ -99,6 +99,9 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         case pause          // pause the popup, like the menu bar's Pause (the selection is ignored)
         case inspect        // debug: show the selection's accessibility element and its path
         case settings       // open the app's settings window (the selection is ignored)
+        /// An action of an installed plugin: `plugin` (its id) and `action` (the
+        /// action's id in its manifest). docs/plugin-system.html, section 9.
+        case plugin
         /// A group that runs nothing itself: it only holds `children`. On the
         /// wheel it unfolds a second ring; in the capsule it opens a dropdown.
         /// A group that also DOES something when clicked has that kind instead
@@ -158,9 +161,17 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
     /// `systemTranslate`: which translator. nil = macOS's own (macOS 15+);
     /// "bilibili" = Bilibili's free online Index-Translate (`BilibiliTranslator`).
     var engine: String?
-    /// `ai`, `transform`, `shortcut`, `script`, `systemTranslate`: an `ActionOutput` raw value.
-    /// nil = the panel.
+    /// `ai`, `transform`, `shortcut`, `script`, `systemTranslate`, `plugin`: an
+    /// `ActionOutput` raw value. nil = the panel.
     var output: String?
+    /// `plugin`: the plugin's id, e.g. "com.example.deepl".
+    var plugin: String?
+    /// `plugin`: the id of the action in the plugin's manifest. Written as `"action"`.
+    var pluginAction: String?
+    /// When the action shows up (any kind): a condition tree, the same form as a
+    /// plugin manifest's `when` (docs/plugin-system.html, section 9). nil = always.
+    /// For a plugin action, nil means the manifest's own `when` applies.
+    var when: JSONValue?
 
     /// Where this action's produced text goes. `count` is a report about the
     /// selection, never a stand-in for it, so it always goes to the panel.
@@ -171,7 +182,7 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
 
     /// Whether this kind produces text that `output` applies to. `keystroke`
     /// presses a key and produces nothing, so it is not in this list.
-    var hasOutput: Bool { [.ai, .transform, .shortcut, .script, .systemTranslate].contains(kind) }
+    var hasOutput: Bool { [.ai, .transform, .shortcut, .script, .systemTranslate, .plugin].contains(kind) }
 
     var openTarget: OpenURLTarget { openIn.flatMap(OpenURLTarget.init(rawValue:)) ?? .browser }
 
@@ -258,6 +269,8 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         case url, openIn, op, shortcut, script, keys, output, reader, targetLanguage, secondLanguage, engine
         case marksGroup = "group"
         case urlName
+        case plugin, when
+        case pluginAction = "action"
     }
     private static let knownKeys = Set(CodingKeys.allCases.map(\.stringValue))
     init(from decoder: Decoder) throws {
@@ -289,6 +302,9 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         engine = try? c.decodeIfPresent(String.self, forKey: .engine)
         marksGroup = try? c.decodeIfPresent(Bool.self, forKey: .marksGroup)
         urlName = try? c.decodeIfPresent(String.self, forKey: .urlName)
+        plugin = try? c.decodeIfPresent(String.self, forKey: .plugin)
+        pluginAction = try? c.decodeIfPresent(String.self, forKey: .pluginAction)
+        when = try? c.decodeIfPresent(JSONValue.self, forKey: .when)
         // Flatten anything deeper than one level (see `children`). Decoding is
         // deliberately lenient here for the same reason every other field is: a
         // malformed children array must not throw away the whole action list.
@@ -351,6 +367,9 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         try c.encodeIfPresent(engine, forKey: key(.engine))
         if marksGroup == true { try c.encode(true, forKey: key(.marksGroup)) }
         try c.encodeIfPresent(urlName, forKey: key(.urlName))
+        try c.encodeIfPresent(plugin, forKey: key(.plugin))
+        try c.encodeIfPresent(pluginAction, forKey: key(.pluginAction))
+        try c.encodeIfPresent(when, forKey: key(.when))
         // Only written when there is something to write, so an action that never
         // had children does not grow an empty array.
         if !children.isEmpty { try c.encode(children, forKey: key(.children)) }

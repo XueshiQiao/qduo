@@ -1,4 +1,7 @@
 import AppKit
+import PluginModel
+import PluginProtocol
+import PluginSupervisor
 
 /// One popup window plus ALL the per-window state that drives it: the captured
 /// selection text and the streaming/cancellation generations for the action
@@ -62,6 +65,12 @@ final class PopBarSession {
     /// becomes of that result (replaced, copied) can be added to it.
     private var historyTicket: HistoryTicket?
 
+    /// The plugin call running in this window (docs/plugin-system.html, section 9).
+    /// When the window goes, a long-running one keeps going in the background;
+    /// any other is cancelled.
+    private var pluginCall: PluginRuntime.Call?
+    private var pluginCallIsLong = false
+
     init(llm: LLMService) {
         self.llm = llm
     }
@@ -108,6 +117,7 @@ final class PopBarSession {
         panel.model.canReplace = source?.canReplace ?? false
         panel.model.readVia = source?.via
         stopReading()
+        stopPluginCall()
         panelGeneration &+= 1
         actionTask?.cancel()
         actionTask = nil
@@ -122,6 +132,7 @@ final class PopBarSession {
     /// popup, and cancels this window's stream.
     func hide() {
         stopReading()
+        stopPluginCall()
         panelGeneration &+= 1
         actionTask?.cancel()
         actionTask = nil
@@ -132,6 +143,7 @@ final class PopBarSession {
     /// this window after it's released. Used when a pinned window closes.
     func teardown() {
         stopReading()
+        stopPluginCall()
         panelGeneration &+= 1
         actionGeneration &+= 1
         actionTask?.cancel()
@@ -166,7 +178,8 @@ final class PopBarSession {
     /// Run a tapped action inside THIS window, streaming into THIS window's panel.
     /// All generation/cancellation is local to the session, so a stream here is
     /// never cancelled by a selection or action in another window.
-    func runAction(_ action: PopBarActionConfig) {
+    func runAction(_ action: PopBarActionConfig, pluginData: PluginModel.JSONValue? = nil,
+                   pluginTrigger: PluginContext.Trigger? = nil) {
         let text = self.text
         let url = self.url
         // The app the text was selected in. Nil for OCR, a URL run, a sample
@@ -185,9 +198,15 @@ final class PopBarSession {
         panel.model.notice = nil
         panel.model.comparison = nil
         stopReading()
+        stopPluginCall()
         historyTicket = nil
         let origin = self.origin
         let startedAt = Date()
+
+        if action.kind == .plugin {
+            runPlugin(action, data: pluginData, trigger: pluginTrigger, isCurrent: isCurrent, startedAt: startedAt, origin: origin)
+            return
+        }
 
         guard action.isAI else {
             // Local actions (copy / web preview) have no loading/result chrome — run
@@ -260,6 +279,130 @@ final class PopBarSession {
             }
         }
     }
+
+    // MARK: - Plugin actions
+
+    /// Ends what a plugin call put in this window: a question still open is
+    /// answered as cancelled, and the call is cancelled unless it is a long task.
+    private func stopPluginCall() {
+        panel.model.pluginPrompt?.dismiss()
+        panel.model.pluginPrompt = nil
+        panel.model.pluginButtons = []
+        panel.model.pluginImage = nil
+        if let call = pluginCall {
+            if !pluginCallIsLong { PluginRuntime.shared.cancel(call) }
+            PluginRuntime.shared.detach(call)
+        }
+        pluginCall = nil
+    }
+
+    /// Runs a plugin's action in this window. The context is gathered off the
+    /// main thread (resolving a path asks the file system); the call itself
+    /// runs on the plugin runtime's queue, and its panel updates come back here.
+    private func runPlugin(_ action: PopBarActionConfig, data: PluginModel.JSONValue?, trigger: PluginContext.Trigger?,
+                           isCurrent: @escaping (PopBarSession) -> Bool, startedAt: Date, origin: HistoryOrigin?) {
+        guard let pluginID = action.plugin.flatMap({ try? PluginID.parse($0).get() }), let pluginAction = action.pluginAction else {
+            present(.error(L("plugins.run.misconfigured")), for: action, input: text)
+            return
+        }
+        let runtime = PluginRuntime.shared
+        let declared = runtime.model.plugins.first { $0.id == pluginID }?.manifest?.actions.first { $0.id == pluginAction }
+        pluginCallIsLong = declared?.longRunning ?? false
+        if [.panel, .compare].contains(action.outputMode) { panel.applyPhase(.result("")) }
+        let text = self.text, url = self.url, linked = self.linked
+        let locale = Locale.preferredLanguages.first ?? "en"
+        let triggerValue = trigger ?? origin.flatMap { PluginContext.Trigger(rawValue: $0.trigger.rawValue) } ?? .selection
+        let bridge = PluginPanelBridge(session: self, action: action, isCurrent: isCurrent)
+        Task.detached { [weak self] in
+            var context = PluginContext(text: text, trigger: triggerValue, locale: locale)
+            if let bundleID = origin?.appBundleID {
+                context.app = .init(bundleID: bundleID, name: origin?.appName ?? bundleID, windowTitle: nil)
+            }
+            let links = linked?.urls.map(\.absoluteString) ?? []
+            if !links.isEmpty || url != nil { context.links = .init(inText: links, associated: url?.absoluteString) }
+            if let target = PathResolver.resolve(text) { context.paths = [target.url.path] }
+            await MainActor.run { [weak self] in
+                guard let self, isCurrent(self) else { return }
+                let call = runtime.runAction(pluginID, action: pluginAction, context: context, data: data, ui: bridge) { [weak self] outcome in
+                    self?.finishPlugin(outcome, action: action, input: text, isCurrent: isCurrent, startedAt: startedAt, origin: origin)
+                }
+                bridge.call = call
+                self.pluginCall = call
+            }
+        }
+    }
+
+    private func finishPlugin(_ outcome: CallOutcome, action: PopBarActionConfig, input: String,
+                              isCurrent: @escaping (PopBarSession) -> Bool, startedAt: Date, origin: HistoryOrigin?) {
+        var image: (data: String, alt: String?)?
+        let presentation: PopBarPresentation
+        switch outcome {
+        case .finished(.text(let t), _): presentation = .output(t)
+        case .finished(.markdown(let t), _): presentation = .result(t)
+        case .finished(.keep, let shown): presentation = .result(shown?.markdown ?? panel.model.streamingText)
+        case .finished(.nothing, let shown): presentation = shown.map { .result($0.markdown) } ?? .none
+        case .finished(.image(let data, _, let alt), _):
+            image = (data, alt)
+            presentation = .result(alt ?? "")
+        case .failed(.cancelled): presentation = .none
+        case .failed(let failure): presentation = .error(PluginText.failure(failure))
+        }
+        let cancelled: Bool
+        if case .failed(.cancelled) = outcome { cancelled = true } else { cancelled = false }
+        let ticket = HistoryRecorder.record(action, input: input, origin: origin, presentation: presentation,
+                                            partial: nil, cancelled: cancelled, startedAt: startedAt, config: nil)
+        if let call = pluginCall { PluginRuntime.shared.detach(call) }
+        guard isCurrent(self) else {
+            // The window moved on; a long task that finished still says so.
+            if pluginCallIsLong, !cancelled { PluginNotifications.post(title: action.title, body: PluginText.summary(presentation)) }
+            return
+        }
+        pluginCall = nil
+        historyTicket = ticket
+        if case .failed(.cancelled) = outcome { return }
+        if let image {
+            let generation = panelGeneration, current = actionGeneration
+            Task.detached { [weak self] in
+                let picture = PluginImages.decode(base64: image.data)
+                await MainActor.run { [weak self] in
+                    guard let self, generation == self.panelGeneration, current == self.actionGeneration else { return }
+                    self.panel.model.pluginImage = picture
+                    self.panel.applyPhase(.result(image.alt ?? ""))
+                }
+            }
+        }
+        present(presentation, for: action, input: input)
+    }
+
+    /// A plugin button: a new call of the plugin's action with the button's data.
+    func runPluginButton(_ base: PopBarActionConfig, action: String, data: PluginModel.JSONValue?) {
+        var next = base
+        next.pluginAction = action
+        runAction(next, pluginData: data, pluginTrigger: .button)
+    }
+
+    /// For a plugin effect that needs this window (preview, Quick Look, Finder).
+    func performPluginEffect(_ effect: Effect) {
+        switch effect {
+        case .openURL(let url, _): onWebPreview?(url)
+        case .quickLook(let path): onQuickLook?(URL(fileURLWithPath: path))
+        case .revealInFinder(let path):
+            var isDirectory: ObjCBool = false
+            let url = URL(fileURLWithPath: path)
+            _ = FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
+            revealInFinder(url, isDirectory: isDirectory.boolValue)
+        case .copy, .speak: break
+        }
+    }
+
+    /// Makes sure the result panel is showing (a question or a panel update can
+    /// arrive for an action whose result was going to go elsewhere).
+    func showPluginPanel() {
+        if case .result = panel.model.phase { return }
+        panel.applyPhase(.result(panel.model.streamingText))
+    }
+
+    var pluginPanelGenerationIsCurrent: (Int, Int) { (panelGeneration, actionGeneration) }
 
     /// Resolve the LLM config for an action's optional override via the shared
     /// service: an override names provider/model/effort (key resolved per-provider);

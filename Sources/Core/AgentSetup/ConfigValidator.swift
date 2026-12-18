@@ -1,4 +1,6 @@
 import Foundation
+import Conditions
+import PluginModel
 
 /// One thing `ConfigValidator` found.
 struct ConfigIssue: Codable, Equatable {
@@ -66,7 +68,7 @@ enum ConfigValidator {
     }
 
     /// Kinds whose produced text `output` applies to (`PopBarActionConfig.hasOutput`).
-    static let kindsWithOutput: Set<String> = ["ai", "transform", "shortcut", "script", "systemTranslate"]
+    static let kindsWithOutput: Set<String> = ["ai", "transform", "shortcut", "script", "systemTranslate", "plugin"]
 
     /// The fields that belong to one kind only, and the kinds they belong to.
     /// One of these on an action of another kind is ignored by the app.
@@ -83,6 +85,8 @@ enum ConfigValidator {
         "secondLanguage": ["systemTranslate"],
         "engine": ["systemTranslate"],
         "reader": ["speak"],
+        "plugin": ["plugin"],
+        "action": ["plugin"],
         "output": kindsWithOutput,
     ]
 
@@ -260,6 +264,15 @@ enum ConfigValidator {
 
             let kind = object["kind"]?.stringValue ?? ""
             checkKind(kind, object, path: path, readers: readers, env: env, &issues)
+            if let when = object["when"] {
+                // Code conditions (`js`) belong to plugin actions only; which
+                // functions exist is checked when the plugin loads.
+                let (_, found) = ConditionParser(allowJS: kind == "plugin").parse(when.plugin, path: "\(path).when")
+                for issue in found {
+                    issues.append(ConfigIssue(severity: issue.severity == .error ? .error : .warning,
+                                              path: issue.path, message: issue.code.text(issue.arguments)))
+                }
+            }
 
             for (field, kinds) in kindFields.sorted(by: { $0.key < $1.key })
             where object[field] != nil && !kinds.contains(kind) && !kind.isEmpty {
@@ -358,6 +371,17 @@ enum ConfigValidator {
             }
             if KeyCombo(strictConfigString: keys) == nil {
                 missing("keys", "\"\(keys)\" is not one key combination the app can read (e.g. \"delete\" or \"shift+cmd+k\")")
+            }
+        case "plugin":
+            guard let id = text("plugin") else {
+                missing("plugin", "is missing: name the plugin's id (see `cli plugin list`)")
+                break
+            }
+            if case .failure = PluginID.parse(id) {
+                missing("plugin", "\"\(id)\" is not a plugin id (reverse-DNS, like com.example.tool)")
+            }
+            if text("action") == nil {
+                missing("action", "is missing: name the action's id from the plugin's manifest")
             }
         case "systemTranslate":
             guard let target = text("targetLanguage") else {
