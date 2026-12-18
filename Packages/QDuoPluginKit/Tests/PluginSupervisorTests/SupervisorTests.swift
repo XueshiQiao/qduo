@@ -596,7 +596,9 @@ final class SupervisorTests: XCTestCase {
     }
 
     func testEffectsAreForwarded() {
-        let (p, _, c) = startedCall(grants: Permissions(clipboard: .write, openURLSchemes: ["https"]), paths: ["/Users/u/a.txt"])
+        // quickLook only accepts paths the plugin was given, so `paths` is granted.
+        let (p, _, c) = startedCall(grants: Permissions(clipboard: .write, openURLSchemes: ["https"], context: [.paths]),
+                                    paths: ["/Users/u/a.txt"])
         p.say(.request(id: .number(1), method: "effect.copy", params: ["call": .string(c.rawValue), "text": "t"]))
         p.say(.request(id: .number(2), method: "effect.openURL", params: ["call": .string(c.rawValue), "url": "https://a.com", "in": "preview"]))
         p.say(.request(id: .number(3), method: "effect.quickLook", params: ["call": .string(c.rawValue), "path": "/Users/u/a.txt"]))

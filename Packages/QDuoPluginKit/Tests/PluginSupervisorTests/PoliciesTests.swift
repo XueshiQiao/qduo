@@ -249,7 +249,7 @@ final class LedgersTests: XCTestCase {
         XCTAssertFalse(l.recordCrash(p, at: 600))
         var m = CrashLedger()
         XCTAssertFalse(m.recordCrash(p, at: 0))
-        XCTAssertFalse(m.recordCrash(p, at: 10))
+        XCTAssertFalse(m.recordCrash(p, at: 200))
         XCTAssertFalse(m.recordCrash(p, at: 700))    // the first fell out of the window
         XCTAssertTrue(m.recordCrash(p, at: 701))
     }
@@ -380,6 +380,23 @@ final class PanelCoalescerTests: XCTestCase {
         XCTAssertEqual(s.markdown.utf8.count % 3, 0)
         XCTAssertLessThanOrEqual(s.markdown.utf8.count, PluginLimits.maxPanelBytesWhileStreaming)
         XCTAssertGreaterThan(s.markdown.utf8.count, PluginLimits.maxPanelBytesWhileStreaming - 3)
+    }
+
+    func testSettingTheSameContentAgainSendsNothing() {
+        var p = PanelCoalescer()
+        p.set("a")
+        _ = p.takeIfDue(at: 0)
+        p.didRender(duration: 0.01, at: 0.01)
+        p.set("a")
+        XCTAssertNil(p.takeIfDue(at: 1))
+        XCTAssertNil(p.dueTime())
+    }
+
+    func testAcquiringTheSameSlotTwice() {
+        var s = LongTaskSlots()
+        XCTAssertTrue(s.acquire(CallID("a")))
+        XCTAssertTrue(s.acquire(CallID("a")))
+        XCTAssertEqual(s.running.count, 1)
     }
 
     func testFinishWithNothingPending() {

@@ -64,8 +64,8 @@ echo "regions: $REGIONS (informational)   lines: $LINES (must be 100.00%)"
 if [ "$LINES" != "100.00%" ]; then
     echo "error: line coverage is $LINES, not 100.00%. Uncovered lines (file:line):" >&2
     xcrun llvm-cov export "$FIRST" ${OTHERS[@]+"${OTHERS[@]}"} -instr-profile "$PROFDATA" -ignore-filename-regex="$IGNORE" -format=lcov \
-        | awk -F'[:,]' '/^SF:/ { file = $2 } /^DA:/ { if ($3 == 0) print file ":" $2 }
-                        /^FNDA:0,/ { print file ": never ran: " $3 " (often a ?? or && right-hand side)" }' \
+        | awk -F'[:,]' '/^SF:/ { file = $2 } /^FN:/ { start[$3] = $2 } /^DA:/ { if ($3 == 0) print file ":" $2 }
+                        /^FNDA:0,/ { print file ":" start[$3] ": a closure or function that never ran (often a ?? or && right-hand side)" }' \
         | sed "s|^$PWD/||" \
         | head -80 >&2
     exit 1

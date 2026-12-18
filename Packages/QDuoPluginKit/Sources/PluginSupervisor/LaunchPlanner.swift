@@ -49,6 +49,34 @@ public enum LaunchPlanner {
     /// Always disclaimed. Grants come from `installed`, never the manifest.
     /// `isExecutable` checks `requires` tools on `loginPath`.
     public static func plan(_ inputs: Inputs, isExecutable: (String) -> Bool) -> Result<RegisteredPlugin, Failure> {
-        unimplemented()
+        if case .needsConfirmation(let reasons) = LaunchGate.decide(installed: inputs.installed, current: inputs.manifest) {
+            return .failure(.needsConfirmation(reasons))
+        }
+        let installed = inputs.installed
+        let launch: LaunchSpec
+        var source: String?
+        switch installed.runtime {
+        case .js(let main):
+            guard let data = inputs.files[ManifestPath.normalized(main)], let text = String(data: data, encoding: .utf8) else {
+                return .failure(.sourceUnavailable(main))
+            }
+            source = text
+            // The JS host gets nothing from QDuo's environment but the language.
+            let environment = inputs.baseEnvironment["LANG"].map { ["LANG": $0] } ?? [:]
+            launch = LaunchSpec(executable: inputs.hostExecutable, arguments: [], environment: environment,
+                                workingDirectory: "/")
+        case .process(let command, let requires):
+            if let missing = requires.first(where: { LoginShellPath.find($0, on: inputs.loginPath, isExecutable: isExecutable) == nil }) {
+                return .failure(.toolMissing(missing))
+            }
+            let executable = (installed.location as NSString).appendingPathComponent(ManifestPath.normalized(command[0]))
+            let environment = ProcessPluginEnvironment.build(
+                base: inputs.baseEnvironment, path: inputs.loginPath, plugin: installed.id,
+                dataDirectory: inputs.dataDirectory, apiVersion: inputs.manifest.apiVersion)
+            launch = LaunchSpec(executable: executable, arguments: Array(command.dropFirst()), environment: environment,
+                                workingDirectory: installed.location)
+        }
+        return .success(RegisteredPlugin(manifest: inputs.manifest, grants: installed.granted, launch: launch,
+                                         source: source, preferences: inputs.preferences, isJSHost: source != nil))
     }
 }

@@ -19,7 +19,9 @@ final class LaunchPlannerTests: XCTestCase {
     }
 
     func testJSPlugin() throws {
-        let m = testManifest(permissions: ["network": ["a.com"]])
+        // The manifest asks for nothing; the record granted AI. (A manifest asking
+        // for more than was granted is a LaunchGate confirmation, tested below.)
+        let m = testManifest()
         let r = try LaunchPlanner.plan(inputs(m, files: ["main.js": Data("module.exports={}".utf8)]), isExecutable: { _ in true }).get()
         XCTAssertEqual(r.launch.executable, "/App/QDuo.app/Contents/Helpers/QDuoPluginHost")
         XCTAssertEqual(r.launch.arguments, [])
