@@ -117,6 +117,9 @@ enum ActionRegistry {
                 return .none
             }
 
+        case .systemTranslate where PluginTranslatorRules.parse(engine: action.engine) != nil:
+            return await runPluginTranslate(action, text: text)
+
         case .systemTranslate where action.engine == BilibiliTranslator.engineID:
             return await runBilibiliTranslate(action, text: text)
 
@@ -215,6 +218,30 @@ enum ActionRegistry {
     /// the service cannot be reached, or its answer is not a translation into
     /// the target (see `BilibiliTranslator`), the system translator gets the
     /// same text and settings where it can run (macOS 15+).
+    /// A plugin's translator (docs/plugin-system.html, section 10). A failure
+    /// is shown; no other engine takes over.
+    private static func runPluginTranslate(_ action: PopBarActionConfig, text: String) async -> PopBarPresentation {
+        let translated = await PluginTranslator.translate(text, engine: action.engine ?? "", to: action.targetLanguage,
+                                                          second: action.secondLanguage)
+        if Task.isCancelled { return .none }
+        switch translated {
+        case .success(let out):
+            return out.isEmpty ? .error(L("popbar.error.empty")) : .output(out)
+        case .failure(.noTarget):
+            return .error("⚠️ \(L("systemTranslate.error.noTarget"))")
+        case .failure(.alreadyInTarget(let target)):
+            return .error("⚠️ \(String(format: L("systemTranslate.error.alreadyInTarget"), SystemTranslator.displayName(of: target)))")
+        case .failure(.notInstalled):
+            return .error("⚠️ \(L("plugins.translate.notInstalled"))")
+        case .failure(.unsupported(let target)):
+            return .error("⚠️ \(String(format: L("plugins.translate.unsupported"), SystemTranslator.displayName(of: target)))")
+        case .failure(.plugin(let message)):
+            return .error("⚠️ \(message)")
+        case .failure(.cancelled):
+            return .error("⚠️ \(L("systemTranslate.error.closed"))")
+        }
+    }
+
     private static func runBilibiliTranslate(_ action: PopBarActionConfig, text: String) async -> PopBarPresentation {
         let translated = await BilibiliTranslator.translate(text, to: action.targetLanguage, second: action.secondLanguage)
         if Task.isCancelled { return .none }

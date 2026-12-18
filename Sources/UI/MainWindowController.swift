@@ -132,6 +132,7 @@ struct MainView: View {
         case .general:    GeneralPage(store: appState.store, openOnboarding: appState.showOnboarding)
         case .actions:    ActionsPage(actions: appState.actions, llm: appState.llm,
                                       openAISetup: { appState.selection = .aiSetup })
+        case .plugins:    PluginsPage(actions: appState.actions)
         case .history:    HistoryPage()
         case .advanced:   AdvancedPage(store: appState.store)
         case .ocr:        OCRPage(store: appState.store)

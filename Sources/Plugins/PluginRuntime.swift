@@ -303,6 +303,15 @@ final class PluginRuntime {
         fileprivate var cancelled = false
         let plugin: PluginID
         init(plugin: PluginID) { self.plugin = plugin }
+
+        /// Translator calls: main only. An outcome that arrives first waits here.
+        var onFinish: ((CallOutcome) -> Void)? {
+            didSet { if let outcome = early, let onFinish { early = nil; onFinish(outcome) } }
+        }
+        private var early: CallOutcome?
+        fileprivate func finish(_ outcome: CallOutcome) {
+            if let onFinish { onFinish(outcome) } else { early = outcome }
+        }
     }
 
     /// Starts an action. `ui` receives the panel's updates; `completion` runs
@@ -325,15 +334,18 @@ final class PluginRuntime {
         return call
     }
 
-    /// Starts a translator call; `completion` on main.
-    func translate(_ plugin: PluginID, translator: String, text: String, from: String?, to: String,
-                   completion: @escaping (CallOutcome) -> Void) {
+    /// Starts a translator call. Set `onFinish` (main) right away: the outcome
+    /// is delivered on main, after this returns, exactly once.
+    func translate(_ plugin: PluginID, translator: String, text: String, from: String?, to: String) -> Call {
+        let call = Call(plugin: plugin)
+        let finish: (CallOutcome) -> Void = { outcome in DispatchQueue.main.async { call.finish(outcome) } }
         queue.async { [self] in
-            guard started, let supervisor else { return DispatchQueue.main.async { completion(.failed(.pluginNotRegistered)) } }
-            supervisor.translate(plugin, translator: translator, text: text, from: from, to: to) { outcome in
-                DispatchQueue.main.async { completion(outcome) }
-            }
+            guard started, let supervisor else { return finish(.failed(.pluginNotRegistered)) }
+            let id = supervisor.translate(plugin, translator: translator, text: text, from: from, to: to, completion: finish)
+            call.id = id
+            if call.cancelled { supervisor.cancel(id) }
         }
+        return call
     }
 
     func cancel(_ call: Call) {

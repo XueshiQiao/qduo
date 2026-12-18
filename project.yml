@@ -278,6 +278,7 @@ targets:
       - path: Sources/Core/AgentSetup/ConfigValidator.swift
       - path: Sources/Plugins/PluginJSON.swift
       - path: Sources/Plugins/WhenFilter.swift
+      - path: Sources/Plugins/PluginTranslatorRules.swift
       - path: Sources/Core/AgentSetup/ConfigFiles.swift
       - path: Sources/Core/AgentSetup/AgentIPC.swift
       - path: Sources/Core/AgentSetup/AgentSandbox.swift

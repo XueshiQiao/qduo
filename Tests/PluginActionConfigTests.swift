@@ -215,3 +215,36 @@ final class WhenFilterTests: XCTestCase {
         XCTAssertTrue(AppSelectionFacts(text: "x", appBundleID: nil, linkHint: true).hasLink)
     }
 }
+
+final class PluginTranslatorRulesTests: XCTestCase {
+    func testEngineNames() {
+        XCTAssertEqual(PluginTranslatorRules.parse(engine: "plugin:com.example.deepl/deepl")?.plugin, "com.example.deepl")
+        XCTAssertEqual(PluginTranslatorRules.parse(engine: "plugin:com.example.deepl/deepl")?.translator, "deepl")
+        for bad in [nil, "bilibili", "plugin:", "plugin:/x", "plugin:a.b/", "plugin:a.b", "plugin:a.b/c/d"] {
+            XCTAssertNil(PluginTranslatorRules.parse(engine: bad), bad ?? "nil")
+        }
+        XCTAssertEqual(PluginTranslatorRules.engine(plugin: "a.b", translator: "t"), "plugin:a.b/t")
+    }
+
+    func testLanguagesMatchExactlyFirstThenByBase() {
+        let list = ["en", "zh", "zh-TW", "pt-BR"]
+        XCTAssertEqual(PluginTranslatorRules.match("zh-TW", in: list), "zh-TW")
+        XCTAssertEqual(PluginTranslatorRules.match("zh-tw", in: list), "zh-TW")
+        XCTAssertEqual(PluginTranslatorRules.match("zh-Hans", in: list), "zh")
+        XCTAssertEqual(PluginTranslatorRules.match("en-GB", in: list), "en")
+        XCTAssertEqual(PluginTranslatorRules.match("pt", in: list), "pt-BR")
+        XCTAssertNil(PluginTranslatorRules.match("ja", in: list))
+        XCTAssertNil(PluginTranslatorRules.match("en", in: []))
+    }
+
+    func testTheSchemaTakesPluginEngines() {
+        func errors(_ engine: String) -> [String] {
+            let doc = #"{ "version": 1, "actions": [ { "id": "a", "title": "T", "kind": "systemTranslate", "targetLanguage": "zh", "engine": "\#(engine)" } ] }"#
+            let report = ConfigValidator.validate(data: Data(doc.utf8))
+            return (report.errors + report.warnings).map(\.path)
+        }
+        XCTAssertEqual(errors("plugin:com.example.deepl/deepl"), [])
+        XCTAssertEqual(errors("bilibili"), [])
+        XCTAssertFalse(errors("google").isEmpty)
+    }
+}

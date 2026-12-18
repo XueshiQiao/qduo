@@ -327,8 +327,8 @@ enum ConfigSchema {
               "description": "For \\"systemTranslate\\": the language to translate into, as macOS names it, e.g. \\"zh\\" (Simplified Chinese), \\"zh-TW\\" (Traditional Chinese), \\"en\\", \\"en-GB\\", \\"ja\\", \\"fr\\"." },
             "secondLanguage": { "type": "string",
               "description": "For \\"systemTranslate\\": what to do when the text is already in targetLanguage. Written the same way as targetLanguage. Absent = follow the system's second preferred language. \\"none\\" = do not translate, and show the message that the text is already in that language. Any other value = translate into that language." },
-            "engine": { "type": "string", "enum": ["bilibili"],
-              "description": "For \\"systemTranslate\\": which translator. Absent = macOS's own on-device translator (macOS 15+). \\"bilibili\\" = Bilibili's free online Index-Translate: no key, any macOS, the text is sent to Bilibili; it falls back to macOS's translator when the service fails." },
+            "engine": { "type": "string", "pattern": "^(bilibili|plugin:[^/]+/[^/]+)$",
+              "description": "For \\"systemTranslate\\": which translator. Absent = macOS's own on-device translator (macOS 15+). \\"bilibili\\" = Bilibili's free online Index-Translate: no key, any macOS, the text is sent to Bilibili; it falls back to macOS's translator when the service fails. \\"plugin:<plugin id>/<translator id>\\" = a translator of an installed plugin (its manifest's translators[]), e.g. \\"plugin:com.example.deepl/deepl\\"; QDuo still decides the languages, and a failure is shown without trying another engine." },
             "reader": { "type": "string",
               "description": "For \\"speak\\": the id of the reader (see speech.readers, or \\"system\\"). Absent = speech.defaultReader." },
             "modelOverride": {

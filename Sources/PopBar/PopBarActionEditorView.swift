@@ -1,4 +1,5 @@
 import SwiftUI
+import PluginModel
 import UniformTypeIdentifiers
 
 /// Add/edit sheet for a single configurable action: title, icon, type, prompt,
@@ -8,6 +9,7 @@ struct ActionEditorView: View {
     @State private var draft: PopBarActionConfig
     @ObservedObject private var llm: LLMService
     @ObservedObject private var speech = SpeechSettingsStore.shared
+    @ObservedObject private var plugins = PluginRuntime.shared.model
     /// The system translator's languages, loaded when the editor shows a
     /// `systemTranslate` action (the list comes from an async system call).
     @State private var translateTargets: [SystemTranslator.Target] = []
@@ -89,6 +91,12 @@ struct ActionEditorView: View {
                         Text(L("popbar.editor.kind.pause")).tag(PopBarActionConfig.Kind.pause)
                         Text(L("popbar.editor.kind.inspect")).tag(PopBarActionConfig.Kind.inspect)
                         Text(L("popbar.editor.kind.settings")).tag(PopBarActionConfig.Kind.settings)
+                        // Only once a plugin is installed: with none, there is
+                        // nothing to pick.
+                        if !plugins.plugins.isEmpty || draft.kind == .plugin {
+                            Divider()
+                            Text(L("popbar.editor.kind.plugin")).tag(PopBarActionConfig.Kind.plugin)
+                        }
                     }
                     if draft.isPathAction {
                         Text(L("popbar.editor.kind.pathHint"))
@@ -168,6 +176,7 @@ struct ActionEditorView: View {
         case .script:    return titleOK && filled(draft.script)
         case .keystroke: return titleOK && keystrokeCombo != nil
         case .systemTranslate: return titleOK && filled(draft.targetLanguage)
+        case .plugin:    return titleOK && filled(draft.plugin) && filled(draft.pluginAction)
         default:         return titleOK
         }
     }
@@ -341,6 +350,13 @@ struct ActionEditorView: View {
                         Text(L("popbar.editor.engine.system")).tag("")
                     }
                     Text(L("popbar.editor.engine.bilibili")).tag(BilibiliTranslator.engineID)
+                    let pluginEngines = PluginTranslator.engines()
+                    if !pluginEngines.isEmpty { Divider() }
+                    ForEach(pluginEngines, id: \.engine) { Text($0.name).tag($0.engine) }
+                    if let engine = draft.engine, PluginTranslatorRules.parse(engine: engine) != nil,
+                       !pluginEngines.contains(where: { $0.engine == engine }) {
+                        Text(engine).tag(engine)
+                    }
                 }
                 Picker(L("popbar.editor.targetLanguage"), selection: Binding(
                     get: { draft.targetLanguage ?? "" },
@@ -372,7 +388,12 @@ struct ActionEditorView: View {
                 // Each engine has its own list; switching keeps the chosen
                 // language, shown below the list if the other one lacks it.
                 .task(id: draft.engine) {
-                    translateTargets = isBilibili ? BilibiliTranslator.targets() : await SystemTranslator.supportedTargets()
+                    if let languages = PluginTranslator.engines().first(where: { $0.engine == draft.engine })?.languages {
+                        translateTargets = languages.map { SystemTranslator.Target(id: $0, name: SystemTranslator.displayName(of: $0)) }
+                            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                    } else {
+                        translateTargets = isBilibili ? BilibiliTranslator.targets() : await SystemTranslator.supportedTargets()
+                    }
                 }
                 Picker(L("popbar.editor.secondLanguage"), selection: Binding(
                     get: { draft.secondLanguage ?? "" },
@@ -392,13 +413,14 @@ struct ActionEditorView: View {
                 }
                 outputPicker
             } footer: {
-                Text(isBilibili ? L(SystemTranslator.isAvailable ? "popbar.editor.bilibili.hint"
+                Text(PluginTranslatorRules.parse(engine: draft.engine) != nil ? L("popbar.editor.pluginEngine.hint")
+                     : isBilibili ? L(SystemTranslator.isAvailable ? "popbar.editor.bilibili.hint"
                                                                  : "popbar.editor.bilibili.hint.noFallback")
                                 : L(SystemTranslator.isAvailable ? "popbar.editor.systemTranslate.hint"
                                                                  : "systemTranslate.error.needsNewerSystem"))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if SystemTranslator.isAvailable && !isBilibili {
+            if SystemTranslator.isAvailable && !isBilibili && PluginTranslatorRules.parse(engine: draft.engine) == nil {
                 Section {
                     LabeledContent(L("popbar.editor.systemTranslate.shortcut")) {
                         if translateShortcutInstalled == true {
@@ -428,8 +450,58 @@ struct ActionEditorView: View {
             }
         case .ai:
             Section { outputPicker }
+        case .plugin:
+            pluginSection
         default:
             EmptyView()
+        }
+        if let when = draft.when {
+            Section {
+                Text(when.prettyText).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+            } header: {
+                Text(L("popbar.editor.when"))
+            } footer: {
+                Text(L("popbar.editor.when.hint")).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// A plugin action: which plugin, which of its actions, where the result goes.
+    @ViewBuilder
+    private var pluginSection: some View {
+        let chosen = plugins.plugins.first { $0.id.rawValue == draft.plugin }
+        Section {
+            Picker(L("popbar.editor.plugin"), selection: Binding(
+                get: { draft.plugin ?? "" },
+                set: { id in
+                    draft.plugin = id
+                    let actions = plugins.plugins.first { $0.id.rawValue == id }?.manifest?.actions ?? []
+                    if !actions.contains(where: { $0.id == draft.pluginAction }) { draft.pluginAction = actions.first?.id }
+                })) {
+                if draft.plugin == nil || chosen == nil {
+                    Text(draft.plugin ?? L("popbar.editor.plugin.choose")).tag(draft.plugin ?? "")
+                }
+                ForEach(plugins.plugins) { plugin in
+                    Text(plugin.name).tag(plugin.id.rawValue)
+                }
+            }
+            if let manifest = chosen?.manifest {
+                Picker(L("popbar.editor.pluginAction"), selection: Binding(
+                    get: { draft.pluginAction ?? "" },
+                    set: { draft.pluginAction = $0 })) {
+                    if !manifest.actions.contains(where: { $0.id == draft.pluginAction }) {
+                        Text(draft.pluginAction ?? "").tag(draft.pluginAction ?? "")
+                    }
+                    ForEach(manifest.actions, id: \.id) { action in
+                        Text(action.title.resolved(preferredLanguages: Locale.preferredLanguages)).tag(action.id)
+                    }
+                }
+            } else if draft.plugin != nil {
+                Text(L("popbar.editor.plugin.missing")).font(.caption).foregroundStyle(.orange)
+            }
+            outputPicker
+        } footer: {
+            Text(L("popbar.editor.plugin.hint")).fixedSize(horizontal: false, vertical: true)
         }
     }
 

@@ -27,3 +27,19 @@ extension JSONValue {
         }
     }
 }
+
+extension JSONValue {
+    /// Indented JSON with sorted keys, for showing a condition.
+    var prettyText: String {
+        guard let data = try? JSONEncoder.pretty.encode(self) else { return "" }
+        return String(decoding: data, as: UTF8.self)
+    }
+}
+
+private extension JSONEncoder {
+    static var pretty: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return encoder
+    }
+}
