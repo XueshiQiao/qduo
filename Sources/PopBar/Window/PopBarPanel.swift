@@ -335,6 +335,8 @@ final class PopBarPanel {
         clipboardCardWindow.show(card, centre: CGPoint(x: f.midX, y: f.midY),
                                  top: wheel ? f.midY + radius : f.maxY,
                                  bottom: wheel ? f.midY - radius : f.minY,
+                                 // The bar's own width, so card and bar line up.
+                                 width: wheel ? ClipboardCardWindow.wheelWidth : min(max(f.width, 260), 560),
                                  belowReserve: reserve)
     }
 

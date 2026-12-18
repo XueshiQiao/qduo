@@ -39,20 +39,21 @@ struct ClipboardCard {
 /// popup's size. Owned by `PopBarPanel`, like the debug read-via label.
 final class ClipboardCardWindow {
 
-    static let width: CGFloat = 280
-    private static let gap: CGFloat = 10
+    /// Above the wheel; the capsule bar sets its own width (see `show`).
+    static let wheelWidth: CGFloat = 280
+    private static let gap: CGFloat = 8
 
     private let window: NSPanel
 
     init() {
-        window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 80),
+        window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: Self.wheelWidth, height: 80),
                          styleMask: [.borderless, .nonactivatingPanel],
                          backing: .buffered, defer: true)
         window.level = PopBarPanel.level
         window.collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]
         window.isOpaque = false
         window.backgroundColor = .clear
-        window.hasShadow = true
+        window.hasShadow = false   // like the bar and its dropdown: no window-shadow rim
         window.ignoresMouseEvents = true
         window.hidesOnDeactivate = false
     }
@@ -61,13 +62,17 @@ final class ClipboardCardWindow {
 
     /// Put `card` above the popup — above the ring itself for the wheel (the
     /// popup's window is a larger square that leaves room for the submenu ring),
-    /// above the window for the capsule. Below it when there is no room above.
+    /// above the bar for the capsule. Below it when there is no room above.
     ///
     /// - Parameters:
-    ///   - centre: the ring's centre (the window's centre), screen coordinates.
+    ///   - centre: the popup's horizontal centre (and the ring's centre), screen
+    ///     coordinates.
     ///   - top, bottom: the popup's visible top and bottom edges.
-    func show(_ card: ClipboardCard, centre: CGPoint, top: CGFloat, bottom: CGFloat, belowReserve: CGFloat) {
-        let hosting = NSHostingView(rootView: ClipboardCardView(card: card, sourceLine: card.sourceLine()))
+    ///   - width: the card's width — the bar's own width for the capsule, so the
+    ///     two line up.
+    func show(_ card: ClipboardCard, centre: CGPoint, top: CGFloat, bottom: CGFloat, width: CGFloat,
+              belowReserve: CGFloat) {
+        let hosting = NSHostingView(rootView: ClipboardCardView(card: card, sourceLine: card.sourceLine(), width: width))
         window.contentView = hosting
         hosting.layoutSubtreeIfNeeded()
         let size = hosting.fittingSize
@@ -90,35 +95,46 @@ final class ClipboardCardWindow {
     }
 }
 
+/// Drawn like the capsule bar and its dropdown: the same glass
+/// (`LiquidBarBackground`, with the bar's optional outline), the same ink
+/// (`LiquidInk`), the same corner radius, following the system's dark mode the
+/// way they do.
 private struct ClipboardCardView: View {
     let card: ClipboardCard
     let sourceLine: String
+    let width: CGFloat
+    @ObservedObject private var darkMode = SystemDarkMode.shared
+
+    private static let cornerRadius: CGFloat = 11
+
+    private var ink: AnyShapeStyle { LiquidInk.glyph(hot: false, dark: darkMode.isDark) }
+    /// The bar's ink, faded, for the second-order lines.
+    private var faint: Color {
+        darkMode.isDark ? Color.white.opacity(0.6) : Color(red: 0.17, green: 0.21, blue: 0.27).opacity(0.62)
+    }
+    private var hairline: Color { darkMode.isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.12) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
-                HStack(spacing: 3) {
-                    Image(systemName: icon).font(.system(size: 9.5, weight: .semibold))
-                    Text(kindName).font(.system(size: 11, weight: .semibold))
+                HStack(spacing: 4) {
+                    Image(systemName: icon).font(.system(size: 10.5, weight: .semibold))
+                    Text(kindName).font(.system(size: 11.5, weight: .semibold))
                 }
-                .padding(.horizontal, 7)
-                .padding(.vertical, 1.5)
-                .foregroundStyle(Color.accentColor)
-                .background(Color.accentColor.opacity(0.14), in: Capsule())
+                .foregroundStyle(LiquidInk.glyph(hot: true, dark: darkMode.isDark))
                 Spacer(minLength: 8)
                 Text(sourceLine)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(faint)
                     .lineLimit(1)
             }
             content
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .frame(width: ClipboardCardWindow.width, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
+        .frame(width: width, alignment: .leading)
+        .background(LiquidBarBackground(cornerRadius: Self.cornerRadius, bordered: PopBarPreferences.capsuleBorder))
+        .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -127,7 +143,8 @@ private struct ClipboardCardView: View {
         case .text:
             VStack(alignment: .leading, spacing: 3) {
                 Text(card.title ?? "")
-                    .font(.system(size: 13))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(ink)
                     .lineLimit(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 detail
@@ -139,25 +156,29 @@ private struct ClipboardCardView: View {
                         .resizable()
                         .aspectRatio(contentMode: card.kind == .image ? .fill : .fit)
                         .frame(width: card.kind == .image ? 96 : 40, height: card.kind == .image ? 72 : 40)
-                        .clipShape(RoundedRectangle(cornerRadius: card.kind == .image ? 8 : 0, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: card.kind == .image ? 7 : 0, style: .continuous))
                         .overlay(card.kind == .image
-                                 ? RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.5)
+                                 ? RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(hairline, lineWidth: 0.5)
                                  : nil)
                 } else if card.kind == .link {
                     Image(systemName: "link")
                         .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(LiquidInk.glyph(hot: true, dark: darkMode.isDark))
                         .frame(width: 40, height: 40)
-                        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(hairline.opacity(0.6)))
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     if let title = card.title {
-                        Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                        Text(title)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(ink)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
                     }
                     if let subtitle = card.subtitle {
                         Text(subtitle)
                             .font(.system(size: 11.5, design: .monospaced))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(faint)
                             .lineLimit(2)
                             .truncationMode(.middle)
                     }
@@ -170,7 +191,7 @@ private struct ClipboardCardView: View {
 
     @ViewBuilder private var detail: some View {
         if let text = card.detail {
-            Text(text).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(3)
+            Text(text).font(.system(size: 11.5, weight: .medium)).foregroundStyle(faint).lineLimit(3)
         }
     }
 
@@ -199,7 +220,7 @@ extension ClipboardCard {
     /// (`--clipboard-input-check`). The material behind it has nothing to blur
     /// off screen, so it comes out as a flat fill.
     static func debugRender(_ card: ClipboardCard, dark: Bool, to url: URL) {
-        let view = ClipboardCardView(card: card, sourceLine: card.sourceLine())
+        let view = ClipboardCardView(card: card, sourceLine: card.sourceLine(), width: ClipboardCardWindow.wheelWidth)
             .padding(24)
             .background(dark ? Color(white: 0.12) : Color(white: 0.9))
         let host = NSHostingView(rootView: view)
