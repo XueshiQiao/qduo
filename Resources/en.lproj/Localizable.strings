@@ -47,7 +47,7 @@
 "clipboardCard.kind.image" = "Image";
 "clipboardCard.kind.link" = "Link";
 "clipboardCard.kind.file" = "File";
-"clipboardCard.chars" = "%d characters";
+"clipboardCard.chars" = "%d chars";
 "clipboardCard.recognized" = "%d characters recognized";
 "clipboardCard.files" = "%d files, using the first";
 "clipboardCard.earlier" = "copied earlier";

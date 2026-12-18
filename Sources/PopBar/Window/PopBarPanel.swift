@@ -332,7 +332,10 @@ final class PopBarPanel {
         #if DEBUG
         if DebugReadViaBadge.isEnabled, model.readVia != nil { reserve = 24 }
         #endif
-        clipboardCardWindow.show(card, centre: CGPoint(x: f.midX, y: f.midY),
+        // Takes the look of the popup under it; the 3D ring falls back to the
+        // Liquid ring where Metal is missing (`PopBarContentView.wheelSkin`).
+        let skin: ClipboardCardWindow.Skin = model.style == .donut && DonutSupport.isAvailable ? .ceramic : .liquid
+        clipboardCardWindow.show(card, skin: skin, centre: CGPoint(x: f.midX, y: f.midY),
                                  top: wheel ? f.midY + radius : f.maxY,
                                  bottom: wheel ? f.midY - radius : f.minY,
                                  // The bar's own width, so card and bar line up.

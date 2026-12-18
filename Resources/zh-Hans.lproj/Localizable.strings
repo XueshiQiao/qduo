@@ -47,7 +47,7 @@
 "clipboardCard.kind.image" = "图片";
 "clipboardCard.kind.link" = "链接";
 "clipboardCard.kind.file" = "文件";
-"clipboardCard.chars" = "%d 个字";
+"clipboardCard.chars" = "%d 字";
 "clipboardCard.recognized" = "识别出 %d 个字";
 "clipboardCard.files" = "共 %d 个文件，用第一个";
 "clipboardCard.earlier" = "更早复制的";
