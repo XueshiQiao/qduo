@@ -276,6 +276,7 @@ final class PopBarController {
     }
 
     private func handlePopupHotKey() {
+        Self.log.debug("popup hotkey pressed")
         guard AccessibilityAuthorizer.isTrusted else {
             Self.log.warn("popup hotkey pressed without the Accessibility permission — nothing can be read")
             return
@@ -306,7 +307,21 @@ final class PopBarController {
             ?? NSWorkspace.shared.menuBarOwningApplication
         // Never read our own UI. (The one exception, the onboarding guide's sample
         // text, does not come through here — see `showForOnboardingSample`.)
-        if front?.bundleIdentifier == Bundle.main.bundleIdentifier { return }
+        if front?.bundleIdentifier == Bundle.main.bundleIdentifier {
+            // The hotkey with QDuo itself in front — its settings window, or no
+            // window at all after that window closed, until another app is
+            // clicked. Its own UI is never read, but what was copied can still be
+            // opened (the clipboard-input experiment).
+            if source == .hotKey, clipboardInput.isEnabled {
+                Self.log.debug("trigger (hotkey) — QDuo itself is in front: its own UI is not read, opening on the clipboard")
+                resolveTask?.cancel()
+                resolveGeneration &+= 1
+                clipboardInput.open(anchor: NSEvent.mouseLocation, front: front)
+                return
+            }
+            Self.log.debug("trigger (\(source == .gesture ? "selection" : "hotkey")) ignored — the app in front is QDuo itself")
+            return
+        }
         // Apps the user excluded in Settings: selecting there never opens the popup.
         // Case-insensitive: the list is hand-editable, and bundle IDs are too.
         if source == .gesture, let id = front?.bundleIdentifier,

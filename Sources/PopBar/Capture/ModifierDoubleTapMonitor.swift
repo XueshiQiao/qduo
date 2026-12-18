@@ -169,6 +169,9 @@ final class ModifierDoubleTapMonitor {
         if event.cgEvent?.getIntegerValueField(.eventSourceUserData) == KeySender.syntheticUserData {
             return
         }
+        if event.type == .flagsChanged, !event.isFnOrCapsLockChange {
+            Self.log.debug("modifiers now [\(Set(modifierFlags: event.modifierFlags).map(\.glyph).sorted().joined())]\(self.isSuspended ? " — ignored: suspended while a shortcut is being recorded" : "")")
+        }
         if isSuspended { return }
 
         let time = event.timestamp
@@ -191,6 +194,7 @@ final class ModifierDoubleTapMonitor {
         default:
             return
         }
+        if let fired { Self.log.debug("double tap \(fired.glyph)\(fired.glyph)\(self.handlers[fired] == nil ? " — nobody listens for it" : "")") }
         if let fired, let onFired = handlers[fired]?.onFired {
             // Run the action after this event finishes dispatching. Screenshot
             // Text's full-screen selection window must not be created while
