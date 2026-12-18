@@ -20,7 +20,14 @@ struct PluginsPage: View {
                 HStack {
                     Text(L("plugins.page.intro")).fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Button(L("plugins.page.installFromFile")) { chooseAndInstall() }
+                    // Two ways in, both from a local path: install (QDuo keeps its
+                    // own copy, checked and pinned), or development mode (QDuo
+                    // runs the folder in place and reloads it on every save).
+                    Menu(L("plugins.page.add")) {
+                        Button(L("plugins.page.add.install")) { chooseAndInstall() }
+                        Button(L("plugins.page.add.dev")) { chooseAndDevelop() }
+                    }
+                    .fixedSize()
                 }
                 if let status {
                     Text(status).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -39,16 +46,37 @@ struct PluginsPage: View {
         .navigationTitle(L("page.plugins"))
     }
 
+    /// A plugin folder or a `.qduoplugin` file. QDuo copies it into its own
+    /// plugins folder after the user confirms; the chosen original is not used
+    /// again (moving or deleting it later changes nothing).
     private func chooseAndInstall() {
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [UTType(filenameExtension: "qduoplugin"), .zip].compactMap { $0 }
         panel.message = L("plugins.page.chooseMessage")
+        panel.prompt = L("plugins.page.add.install.prompt")
         panel.begin { response in
             guard response == .OK, let url = panel.url else { return }
             status = nil
             PluginRuntime.shared.install(path: url.path) { result in status = Self.words(result) }
+        }
+    }
+
+    /// A plugin folder used in place (development mode): confirmed once, then
+    /// loaded from there without copying, and reloaded when its files change.
+    private func chooseAndDevelop() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.message = L("plugins.page.chooseDevMessage")
+        panel.prompt = L("plugins.page.add.dev.prompt")
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            status = nil
+            PluginRuntime.shared.startDevelopment(folder: url.path) { result in status = Self.words(result) }
         }
     }
 
@@ -92,6 +120,17 @@ private struct PluginSection: View {
                     stateLine
                 }
             }
+            if isDevelopment {
+                LabeledContent(L("plugins.page.folder")) {
+                    HStack {
+                        Text(plugin.installed.location).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                        Button(L("plugins.page.showInFinder")) {
+                            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: plugin.installed.location)])
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+            }
             if let manifest {
                 ForEach(manifest.preferences, id: \.id) { preference in
                     PreferenceRow(plugin: plugin.id, preference: preference)
@@ -123,8 +162,18 @@ private struct PluginSection: View {
             HStack {
                 Button(L("plugins.page.showLog")) { showLog() }
                 Spacer()
-                Button(L("plugins.page.uninstall"), role: .destructive) {
-                    PluginRuntime.shared.uninstall(id: plugin.id.rawValue) { report(PluginsPage.words($0)) }
+                if isDevelopment {
+                    // The folder is the author's: QDuo only stops using it.
+                    Button(L("plugins.page.reload")) {
+                        PluginRuntime.shared.restartDevelopment(id: plugin.id.rawValue) { report(PluginsPage.words($0)) }
+                    }
+                    Button(L("plugins.page.stopDev")) {
+                        PluginRuntime.shared.stopDevelopment(id: plugin.id.rawValue) { report(PluginsPage.words($0)) }
+                    }
+                } else {
+                    Button(L("plugins.page.uninstall"), role: .destructive) {
+                        PluginRuntime.shared.uninstall(id: plugin.id.rawValue) { report(PluginsPage.words($0)) }
+                    }
                 }
             }
         }
