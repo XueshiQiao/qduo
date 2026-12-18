@@ -6,7 +6,7 @@ import QuartzCore
 /// Slots in the flat uniform array `donutFragment` reads (DonutShaders.metal). A
 /// flat `[Float]` rather than a struct, so Swift and Metal can never disagree about
 /// padding.
-private enum DonutUniform {
+enum DonutUniform {
     static let cx = 0, cy = 1, scale = 2, R = 3, r = 4, K = 5, M = 6, P = 15
     static let unused16 = 16, dark = 17, groove = 18, base = 19, baseA = 22, accent = 23
     static let ground = 26, subOn = 27, subMid = 28, subSpan = 29, subR = 30, subr = 31
@@ -17,7 +17,7 @@ private enum DonutUniform {
 
 /// The donut's surface colours, per appearance (sRGB). Tuned in the
 /// prototype.
-private struct DonutPalette {
+struct DonutPalette {
     var base: (Float, Float, Float)
     var baseAlpha: Float
     var accent: (Float, Float, Float)

@@ -285,3 +285,51 @@ fragment float4 donutFragment(VOut in [[stage_in]],
     }
     return acc * 0.25 * reveal;
 }
+
+// ---------- the clipboard card over the 3D ring (ClipboardCardWindow, .ceramic)
+//
+// The same material as the ring: `shade` above, the same light, environment,
+// base colour and alpha, on a flat slab with a rounded rim instead of a tube, and
+// the same soft shadow on the page below. The card's numbers reuse slots the
+// card never needs (the uniform array has the ring's layout, so `shade` reads
+// DARK, BASE, BASEA, ACCENT and TINT from where it always does):
+#define C_HW     3    // half width of the slab, points   (ring: U_R)
+#define C_HH     4    // half height                       (ring: U_r)
+#define C_RAD    5    // corner radius                     (ring: U_K)
+#define C_BEVEL  27   // width of the rounded rim          (ring: U_SUBON)
+
+static float sdRoundBox(float2 p, float2 b, float r) {
+    float2 q = abs(p) - b + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+fragment float4 donutCardFragment(VOut in [[stage_in]],
+                                  constant float *u [[buffer(0)]]) {
+    Ctx c;
+    c.u = u; c.sel = u; c.subSel = u;   // no slices on a card; never read
+    c.M = float3x3(1.0);
+    float s = u[U_SCALE];
+    float2 px = in.pos.xy;
+    float2 p = float2(px.x - u[U_CX], u[U_CY] - px.y) / s;   // points from the centre, y up
+    float2 b = float2(u[C_HW], u[C_HH]);
+    float rad = u[C_RAD], bevel = max(u[C_BEVEL], 0.5);
+    float d = sdRoundBox(p, b, rad);
+    // The shadow on the page below, as the ring casts it: soft, a little down.
+    float ds = sdRoundBox(p - float2(0, -3), b, rad);
+    float sh = u[U_SHADOW] * (1 - smoothstep(-2.0, u[U_REACH], ds));
+    float4 shadow = float4(0, 0, 0, sh);
+    if (d > 0.75) return shadow;
+    // The slab: flat in the middle, its rim curving away like the tube's side.
+    float e = 0.01;
+    float2 g = float2(sdRoundBox(p + float2(e, 0), b, rad) - sdRoundBox(p - float2(e, 0), b, rad),
+                      sdRoundBox(p + float2(0, e), b, rad) - sdRoundBox(p - float2(0, e), b, rad));
+    g = length(g) > 0 ? normalize(g) : float2(0);
+    float k = clamp(1 + d / bevel, 0.0, 0.999);      // 0 inside the flat, 1 at the edge
+    float3 N = normalize(float3(g * k, sqrt(1 - k * k)));
+    float P = u[U_P];
+    float3 V = normalize(float3(-p, P));               // towards the eye, as for the ring
+    float4 col = shade(c, N, V, N, k, 0.0, 0.0, 1.0);
+    // Edge coverage, one pixel wide; the shadow shows past the edge.
+    float cover = clamp(0.5 - d * s, 0.0, 1.0);
+    return col * cover + shadow * (1 - col.a * cover);
+}

@@ -55,6 +55,9 @@ final class ClipboardCardWindow {
 
     /// Above the wheel; the capsule bar sets its own width (see `show`).
     static let wheelWidth: CGFloat = 280
+    /// Over the 3D ring the card casts the ring's shadow, drawn in its own window:
+    /// this much room is left around the card for it.
+    static let ceramicMargin: CGFloat = 16
     private static let gap: CGFloat = 8
 
     private let window: NSPanel
@@ -98,18 +101,25 @@ final class ClipboardCardWindow {
               belowReserve: CGFloat) {
         let hosting = NSHostingView(rootView: ClipboardCardView(card: card, sourceLine: card.sourceLine(),
                                                                 width: width, skin: skin))
+        // Over the 3D ring, drawn in the light appearance, as the ring's own layer
+        // is (DonutLayerWindow): its glass goes grey when it inherits a dark one.
+        hosting.appearance = skin == .ceramic ? NSAppearance(named: .aqua) : nil
         window.contentView = hosting
         hosting.layoutSubtreeIfNeeded()
         let size = hosting.fittingSize
         window.setContentSize(size)
+        // The window is larger than the card by the room left for its shadow;
+        // the card itself is what is placed.
+        let m = skin == .ceramic ? Self.ceramicMargin : 0
+        let card = CGSize(width: size.width - 2 * m, height: size.height - 2 * m)
         let screen = NSScreen.screens.first { $0.frame.contains(centre) } ?? NSScreen.main
         let visible = screen?.visibleFrame ?? .infinite
         var y = top + Self.gap
-        if y + size.height > visible.maxY {
-            y = bottom - Self.gap - belowReserve - size.height
+        if y + card.height > visible.maxY {
+            y = bottom - Self.gap - belowReserve - card.height
         }
-        let x = min(max(centre.x - size.width / 2, visible.minX + 4), visible.maxX - size.width - 4)
-        window.setFrameOrigin(CGPoint(x: x.rounded(), y: y.rounded()))
+        let x = min(max(centre.x - card.width / 2, visible.minX + 4), visible.maxX - card.width - 4)
+        window.setFrameOrigin(CGPoint(x: (x - m).rounded(), y: (y - m).rounded()))
         window.orderFront(nil)
     }
 
@@ -125,8 +135,10 @@ final class ClipboardCardWindow {
 /// ```
 /// capsule bar, Liquid ring: the bar's glass (LiquidBarBackground, with the
 ///     bar's optional outline) and ink (LiquidInk), dark in dark mode
-/// 3D ring: light glass with a white wash and the light ink, in dark mode
-///     too — the ring's ceramic surface never goes dark either
+/// 3D ring: the ring's three layers in the ring's order — the same adaptive
+///     system glass, the ring's Metal shading on a flat slab with the ring's
+///     shadow around it (DonutCardSurface), and the ring's light ink. Never
+///     dark: the ring's surface never is either
 /// ```
 private struct ClipboardCardView: View {
     let card: ClipboardCard
@@ -136,6 +148,7 @@ private struct ClipboardCardView: View {
     @ObservedObject private var darkMode = SystemDarkMode.shared
 
     private static let cornerRadius: CGFloat = 11
+    private var cornerRadius: CGFloat { skin == .ceramic ? 14 : Self.cornerRadius }
 
     /// Dark ink on light glass or the reverse.
     private var dark: Bool { skin == .liquid && darkMode.isDark }
@@ -147,20 +160,40 @@ private struct ClipboardCardView: View {
     }
     private var hairline: Color { dark ? Color.white.opacity(0.18) : Color.black.opacity(0.12) }
 
-    @ViewBuilder private var backdrop: some View {
+    /// The glass the 3D ring sits on (`WheelActionsView.donutGlassBackdrop`): the
+    /// system's ADAPTIVE Liquid Glass on macOS 26, the frost before it.
+    @ViewBuilder private var ringGlass: some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            Color.clear.glassEffect(.regular, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        } else {
+            VisualEffectBlur(cornerRadius: cornerRadius, bordered: false)
+        }
+        #else
+        VisualEffectBlur(cornerRadius: cornerRadius, bordered: false)
+        #endif
+    }
+
+    @ViewBuilder var body: some View {
         switch skin {
         case .liquid:
-            LiquidBarBackground(cornerRadius: Self.cornerRadius, bordered: PopBarPreferences.capsuleBorder)
+            cardBody
+                .background(LiquidBarBackground(cornerRadius: Self.cornerRadius, bordered: PopBarPreferences.capsuleBorder))
+                .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
+                .fixedSize(horizontal: false, vertical: true)
         case .ceramic:
-            ZStack {
-                GlassPanelBackground(cornerRadius: Self.cornerRadius, bordered: false, pinnedLight: true)
-                RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-                    .fill(Color.white.opacity(0.45))
-            }
+            let m = ClipboardCardWindow.ceramicMargin
+            cardBody
+                .padding(m)
+                .background(ZStack {
+                    ringGlass.padding(m)
+                    DonutCardSurface(cornerRadius: cornerRadius, margin: m, pageDark: darkMode.isDark)
+                })
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    var body: some View {
+    private var cardBody: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
                 HStack(spacing: 4) {
@@ -185,9 +218,6 @@ private struct ClipboardCardView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(width: width, alignment: .leading)
-        .background(backdrop)
-        .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private var content: some View {
