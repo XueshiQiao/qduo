@@ -955,3 +955,4 @@
 "plugins.long.answer" = "等你回答，点这里回答";
 "plugins.long.stop" = "%@开始，点这里停止";
 "plugins.long.stopShort" = "点这里停止";
+"plugins.confirm.permissions.process" = "除了文字，QDuo 还会交给它：";

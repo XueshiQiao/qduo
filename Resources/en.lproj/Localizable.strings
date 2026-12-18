@@ -956,3 +956,4 @@
 "plugins.long.answer" = "Waiting for your answer — click to answer";
 "plugins.long.stop" = "Started %@ — click to stop";
 "plugins.long.stopShort" = "click to stop";
+"plugins.confirm.permissions.process" = "Besides the text, QDuo also gives it:";

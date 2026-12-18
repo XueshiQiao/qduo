@@ -170,7 +170,10 @@ private struct PluginConfirmView: View {
 
     private var permissions: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(L("plugins.confirm.permissions")).font(.callout.bold())
+            // A process plugin can do anything; its list only says what QDuo
+            // hands it on top of the text.
+            Text(L(approval.command == nil ? "plugins.confirm.permissions" : "plugins.confirm.permissions.process"))
+                .font(.callout.bold())
             ForEach(approval.permissions, id: \.self) { line in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("•")
