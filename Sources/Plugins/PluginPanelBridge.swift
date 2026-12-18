@@ -18,6 +18,13 @@ final class PluginPanelBridge: PluginCallUI {
         self.isCurrent = isCurrent
     }
 
+    /// A long task whose window moved on: its question goes to `PluginLongTasks`.
+    private func askLater(_ prompt: PluginPrompt, closed: @escaping () -> Void) -> Bool {
+        guard let call, PluginLongTasks.shared.contains(call) else { return false }
+        PluginLongTasks.shared.ask(call, prompt, timedOut: { prompt.dismissWith(closed) })
+        return true
+    }
+
     /// The window, if it still shows this call.
     private var current: PopBarSession? {
         guard let session, isCurrent(session) else { return nil }
@@ -58,25 +65,33 @@ final class PluginPanelBridge: PluginCallUI {
 
     func pluginChoose(title: String?, items: [ChooseItem], multiple: Bool,
                       reply: @escaping (Result<[PluginModel.JSONValue], RPCError>) -> Void) {
-        guard let session = current else { return reply(.failure(RPCError(.interfaceClosed, "the panel is closed"))) }
-        session.showPluginPanel()
-        session.panel.model.pluginPrompt?.dismiss()
-        session.panel.model.pluginPrompt = PluginPrompt(
+        let prompt = PluginPrompt(
             kind: .choose(title: title, items: items.map { ($0.title, $0.subtitle) }, multiple: multiple),
             choose: { indexes in reply(.success(indexes.map { items[$0].value })) },
             cancel: { reply(.failure(RPCError(.userCancelled, "closed"))) })
+        guard let session = current else {
+            if askLater(prompt, closed: { reply(.failure(RPCError(.interfaceClosed, "nobody answered for 5 minutes"))) }) { return }
+            return prompt.dismissWith { reply(.failure(RPCError(.interfaceClosed, "the panel is closed"))) }
+        }
+        session.showPluginPanel()
+        session.panel.model.pluginPrompt?.dismiss()
+        session.panel.model.pluginPrompt = prompt
         session.panel.applyPhase(.result(session.panel.model.streamingText))
     }
 
     func pluginInput(title: String?, placeholder: String?, multiline: Bool,
                      reply: @escaping (Result<String, RPCError>) -> Void) {
-        guard let session = current else { return reply(.failure(RPCError(.interfaceClosed, "the panel is closed"))) }
-        session.showPluginPanel()
-        session.panel.model.pluginPrompt?.dismiss()
-        session.panel.model.pluginPrompt = PluginPrompt(
+        let prompt = PluginPrompt(
             kind: .input(title: title, placeholder: placeholder, multiline: multiline),
             input: { reply(.success($0)) },
             cancel: { reply(.failure(RPCError(.userCancelled, "closed"))) })
+        guard let session = current else {
+            if askLater(prompt, closed: { reply(.failure(RPCError(.interfaceClosed, "nobody answered for 5 minutes"))) }) { return }
+            return prompt.dismissWith { reply(.failure(RPCError(.interfaceClosed, "the panel is closed"))) }
+        }
+        session.showPluginPanel()
+        session.panel.model.pluginPrompt?.dismiss()
+        session.panel.model.pluginPrompt = prompt
         session.panel.applyPhase(.result(session.panel.model.streamingText))
     }
 

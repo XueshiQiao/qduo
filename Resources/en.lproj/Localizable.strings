@@ -951,3 +951,8 @@
 "plugins.translate.notInstalled" = "This action's translation engine is a plugin that is not installed or is switched off. Choose another engine in the action's settings.";
 "plugins.translate.unsupported" = "This plugin's translator does not translate into %@.";
 "popbar.editor.pluginEngine.hint" = "A plugin's translator. QDuo still decides the language and converts between Simplified and Traditional Chinese itself; the plugin only translates. If it fails, the error is shown and no other engine is tried.";
+"plugins.long.needsAnswer" = "Asks you something. Click to answer (or use the menu bar).";
+"plugins.long.header" = "Running plugin tasks";
+"plugins.long.answer" = "Waiting for your answer — click to answer";
+"plugins.long.stop" = "Started %@ — click to stop";
+"plugins.long.stopShort" = "click to stop";

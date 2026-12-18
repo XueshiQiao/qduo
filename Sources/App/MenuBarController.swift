@@ -217,6 +217,18 @@ final class MenuBarController: NSObject {
         mainWindowController.show(moreAppsFrom: "menu")
     }
 
+    /// A plugin's long task: stop it.
+    @objc private func stopPluginTask(_ sender: NSMenuItem) {
+        guard let task = PluginLongTasks.shared.task(at: sender.tag) else { return }
+        PluginLongTasks.shared.stop(task.call)
+    }
+
+    /// A plugin's long task asked something after its panel closed: answer it.
+    @objc private func answerPluginTask(_ sender: NSMenuItem) {
+        guard let task = PluginLongTasks.shared.task(at: sender.tag) else { return }
+        PluginLongTasks.shared.answer(task.call)
+    }
+
     @objc private func quitApp(_ sender: NSMenuItem) {
         NSApp.terminate(nil)
     }
@@ -238,6 +250,20 @@ extension MenuBarController: NSMenuDelegate {
         }
         appState.store.refreshTrust()
         menu.item(withTag: Tag.finishSetup.rawValue)?.isHidden = appState.store.isTrusted
+
+        // Plugins' long tasks, under Capture Text, only while some run.
+        let marker = "plugin-task"
+        for item in menu.items where item.representedObject as? String == marker { menu.removeItem(item) }
+        let tasks = PluginLongTasks.shared.menuItems(target: self, stop: #selector(stopPluginTask(_:)),
+                                                     answer: #selector(answerPluginTask(_:)))
+        if !tasks.isEmpty, let ocr = menu.item(withTag: Tag.ocr.rawValue) {
+            var index = menu.index(of: ocr) + 1
+            for item in [NSMenuItem.separator()] + tasks {
+                item.representedObject = marker
+                menu.insertItem(item, at: index)
+                index += 1
+            }
+        }
 
         let paused = !appState.store.popupEnabled
         let version = "\(Brand.name) v\(Brand.version)"

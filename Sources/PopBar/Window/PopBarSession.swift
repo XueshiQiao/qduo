@@ -289,10 +289,12 @@ final class PopBarSession {
         panel.model.pluginPrompt = nil
         panel.model.pluginButtons = []
         panel.model.pluginImage = nil
-        if let call = pluginCall {
-            if !pluginCallIsLong { PluginRuntime.shared.cancel(call) }
+        if let call = pluginCall, !pluginCallIsLong {
+            PluginRuntime.shared.cancel(call)
             PluginRuntime.shared.detach(call)
         }
+        // A long task keeps its handlers: its questions and its end still
+        // arrive, and go to `PluginLongTasks` and a notification.
         pluginCall = nil
     }
 
@@ -323,38 +325,74 @@ final class PopBarSession {
             if let target = PathResolver.resolve(text) { context.paths = [target.url.path] }
             await MainActor.run { [weak self] in
                 guard let self, isCurrent(self) else { return }
-                let call = runtime.runAction(pluginID, action: pluginAction, context: context, data: data, ui: bridge) { [weak self] outcome in
-                    self?.finishPlugin(outcome, action: action, input: text, isCurrent: isCurrent, startedAt: startedAt, origin: origin)
+                let isLong = self.pluginCallIsLong
+                let call = runtime.runAction(pluginID, action: pluginAction, context: context, data: data, ui: bridge) { [weak self, weak bridge] outcome in
+                    guard let call = bridge?.call else { return }
+                    PluginRuntime.shared.detach(call)
+                    PluginLongTasks.shared.remove(call)
+                    if let self {
+                        self.finishPlugin(outcome, call: call, isLong: isLong, action: action, input: text, isCurrent: isCurrent,
+                                          startedAt: startedAt, origin: origin)
+                    } else {
+                        PopBarSession.recordDetached(outcome, isLong: isLong, action: action, input: text, startedAt: startedAt, origin: origin)
+                    }
                 }
                 bridge.call = call
+                if isLong { PluginLongTasks.shared.add(call, title: action.title) }
                 self.pluginCall = call
             }
         }
     }
 
-    private func finishPlugin(_ outcome: CallOutcome, action: PopBarActionConfig, input: String,
-                              isCurrent: @escaping (PopBarSession) -> Bool, startedAt: Date, origin: HistoryOrigin?) {
-        var image: (data: String, alt: String?)?
-        let presentation: PopBarPresentation
+    /// A plugin call that ended after its window itself was released (a pinned
+    /// window closed): still recorded, a long task still announced.
+    static func recordDetached(_ outcome: CallOutcome, isLong: Bool, action: PopBarActionConfig, input: String,
+                               startedAt: Date, origin: HistoryOrigin?) {
+        let presentation = Self.presentation(of: outcome, shownMarkdown: nil)
+        let cancelled: Bool
+        if case .failed(.cancelled) = outcome { cancelled = true } else { cancelled = false }
+        _ = HistoryRecorder.record(action, input: input, origin: origin, presentation: presentation,
+                                   partial: nil, cancelled: cancelled, startedAt: startedAt, config: nil)
+        if isLong, !cancelled {
+            PluginNotifications.post(title: action.title, body: PluginText.summary(presentation),
+                                     userInfo: [PluginNotifications.historyKey: "1"])
+        }
+    }
+
+    /// What a finished call shows (without the image, decoded separately).
+    static func presentation(of outcome: CallOutcome, shownMarkdown: String?) -> PopBarPresentation {
         switch outcome {
-        case .finished(.text(let t), _): presentation = .output(t)
-        case .finished(.markdown(let t), _): presentation = .result(t)
-        case .finished(.keep, let shown): presentation = .result(shown?.markdown ?? panel.model.streamingText)
-        case .finished(.nothing, let shown): presentation = shown.map { .result($0.markdown) } ?? .none
-        case .finished(.image(let data, _, let alt), _):
-            image = (data, alt)
-            presentation = .result(alt ?? "")
-        case .failed(.cancelled): presentation = .none
-        case .failed(let failure): presentation = .error(PluginText.failure(failure))
+        case .finished(.text(let t), _): return .output(t)
+        case .finished(.markdown(let t), _): return .result(t)
+        case .finished(.keep, let shown): return .result(shown?.markdown ?? shownMarkdown ?? "")
+        case .finished(.nothing, let shown): return shown.map { .result($0.markdown) } ?? .none
+        case .finished(.image(_, _, let alt), _): return .result(alt ?? "")
+        case .failed(.cancelled): return .none
+        case .failed(let failure): return .error(PluginText.failure(failure))
+        }
+    }
+
+    private func finishPlugin(_ outcome: CallOutcome, call: PluginRuntime.Call, isLong: Bool, action: PopBarActionConfig,
+                              input: String, isCurrent: @escaping (PopBarSession) -> Bool, startedAt: Date,
+                              origin: HistoryOrigin?) {
+        let stillHere = isCurrent(self) && pluginCall === call
+        var image: (data: String, alt: String?)?
+        if case .finished(.image(let data, _, let alt), _) = outcome { image = (data, alt) }
+        var presentation = Self.presentation(of: outcome, shownMarkdown: stillHere ? panel.model.streamingText : nil)
+        if case .failed(.tooManyLongTasks) = outcome {
+            let running = PluginLongTasks.shared.tasks.map { "• " + $0.title }.joined(separator: "\n")
+            presentation = .error(PluginText.failure(.tooManyLongTasks) + (running.isEmpty ? "" : "\n\n" + running))
         }
         let cancelled: Bool
         if case .failed(.cancelled) = outcome { cancelled = true } else { cancelled = false }
         let ticket = HistoryRecorder.record(action, input: input, origin: origin, presentation: presentation,
                                             partial: nil, cancelled: cancelled, startedAt: startedAt, config: nil)
-        if let call = pluginCall { PluginRuntime.shared.detach(call) }
-        guard isCurrent(self) else {
+        guard stillHere else {
             // The window moved on; a long task that finished still says so.
-            if pluginCallIsLong, !cancelled { PluginNotifications.post(title: action.title, body: PluginText.summary(presentation)) }
+            if isLong, !cancelled {
+                PluginNotifications.post(title: action.title, body: PluginText.summary(presentation),
+                                         userInfo: [PluginNotifications.historyKey: "1"])
+            }
             return
         }
         pluginCall = nil

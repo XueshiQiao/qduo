@@ -102,6 +102,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // cleaning up processes a crash left behind, the condition host, the
         // installed plugins. Nothing here waits on the main thread.
         PluginRuntime.shared.start(llm: state.llm, actions: state.actions)
+        PluginNotifications.openHistory = { [weak self, weak state] in
+            state?.selection = .history
+            self?.menuBarController?.showMainWindow()
+        }
 
         // `--settings` forces the window open; scripts/run.sh passes it so a rebuild
         // during development comes back with the window where you left it.

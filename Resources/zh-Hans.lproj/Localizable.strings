@@ -950,3 +950,8 @@
 "plugins.translate.notInstalled" = "这个动作的翻译引擎是一个没有安装或已停用的插件。请在动作设置里换一个引擎。";
 "plugins.translate.unsupported" = "这个插件的翻译引擎不能翻译成%@。";
 "popbar.editor.pluginEngine.hint" = "插件提供的翻译引擎。语言判断、简繁转换仍由 QDuo 自己处理，插件只负责翻译。翻译失败时显示错误，不会改用别的引擎。";
+"plugins.long.needsAnswer" = "需要你回答一个问题。点这里回答（也可以在菜单栏里回答）。";
+"plugins.long.header" = "正在运行的插件任务";
+"plugins.long.answer" = "等你回答，点这里回答";
+"plugins.long.stop" = "%@开始，点这里停止";
+"plugins.long.stopShort" = "点这里停止";

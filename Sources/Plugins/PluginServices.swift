@@ -267,14 +267,49 @@ enum PluginNotifications {
     /// The read-aloud a plugin started outside any panel, kept so it plays on.
     static var speech: SpeechPlayback?
 
-    static func post(title: String, body: String?) {
+    /// userInfo keys: a long task's question to open; the history to open.
+    static let questionKey = "plugin-question"
+    static let historyKey = "plugin-history"
+    /// Set by the app delegate: opens Settings › History.
+    static var openHistory: (() -> Void)?
+
+    private static let delegate = Delegate()
+
+    static func post(title: String, body: String?, userInfo: [String: String] = [:]) {
         let center = UNUserNotificationCenter.current()
+        if center.delegate == nil { center.delegate = delegate }
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
-            guard granted else { return }
+            guard granted else {
+                FileLog("Plugins").warn("a plugin notification was dropped: notifications are not allowed")
+                return
+            }
             let content = UNMutableNotificationContent()
             content.title = title
             if let body { content.body = body }
+            content.userInfo = userInfo
             center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        }
+    }
+
+    /// Clicking a plugin notification: a question opens its window, a finished
+    /// long task opens the history. Shown even while QDuo is in front.
+    private final class Delegate: NSObject, UNUserNotificationCenterDelegate {
+        func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+            completionHandler([.banner, .sound])
+        }
+
+        func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                    withCompletionHandler completionHandler: @escaping () -> Void) {
+            let info = response.notification.request.content.userInfo
+            DispatchQueue.main.async {
+                if let key = info[PluginNotifications.questionKey] as? String {
+                    PluginLongTasks.shared.answer(key: key)
+                } else if info[PluginNotifications.historyKey] != nil {
+                    PluginNotifications.openHistory?()
+                }
+            }
+            completionHandler()
         }
     }
 }

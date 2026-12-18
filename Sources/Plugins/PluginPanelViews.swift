@@ -33,6 +33,8 @@ final class PluginPrompt: Identifiable {
     func answer(_ indexes: [Int]) { choose?(indexes); done() }
     func answer(_ text: String) { input?(text); done() }
     func dismiss() { cancel?(); done() }
+    /// Ends it with another answer than "cancelled" (the panel was already gone).
+    func dismissWith(_ answer: () -> Void) { done(); answer() }
 }
 
 /// The list or the text field of a `PluginPrompt`, under the result's toolbar.
