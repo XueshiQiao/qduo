@@ -276,7 +276,8 @@ targets:
       - path: Sources/Core/Backup/BackupLayout.swift
       - path: Sources/Core/AgentSetup/SchemaCheck.swift
       - path: Sources/Core/AgentSetup/ConfigValidator.swift
-      - Sources/Plugins/PluginJSON.swift
+      - path: Sources/Plugins/PluginJSON.swift
+      - path: Sources/Plugins/WhenFilter.swift
       - path: Sources/Core/AgentSetup/ConfigFiles.swift
       - path: Sources/Core/AgentSetup/AgentIPC.swift
       - path: Sources/Core/AgentSetup/AgentSandbox.swift

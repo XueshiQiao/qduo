@@ -88,22 +88,35 @@ final class PopBarWindowManager {
 
     /// Show (or recycle) the transient window for a new selection. Works regardless
     /// of how many pinned windows exist.
+    /// `applyConditions`: hide the actions whose `when` says no for this
+    /// selection (docs/plugin-system.html, section 9). Worked out off the main
+    /// thread within 30 ms; the popup appears when the answer is in. Without
+    /// any `when` it appears at once, as before.
     func showTransient(text: String, url: URL?, source: SelectionSource? = nil, element: AXUIElement? = nil,
                        anchor: CGPoint, actions: [PopBarActionConfig], origin: HistoryOrigin? = nil,
-                       linked: LinkedText? = nil) {
-        // The stacking nudge is worked out from the capsule's geometry (bottom-center a
-        // little above the anchor). The wheel is centred ON its anchor instead, and
-        // should stay on the pointer, so it is never nudged.
-        let placed = PopBarPreferences.style.isWheel ? anchor : offsetAwayFromPinned(anchor)
-        transient.show(text: text, url: url, source: source, element: element, anchor: placed, actions: actions,
-                       origin: origin, linked: linked)
+                       linked: LinkedText? = nil, applyConditions: Bool = true) {
+        let present: ([PopBarActionConfig]) -> Void = { [weak self] shown in
+            guard let self else { return }
+            // The stacking nudge is worked out from the capsule's geometry (bottom-center a
+            // little above the anchor). The wheel is centred ON its anchor instead, and
+            // should stay on the pointer, so it is never nudged.
+            let placed = PopBarPreferences.style.isWheel ? anchor : self.offsetAwayFromPinned(anchor)
+            self.transient.show(text: text, url: url, source: source, element: element, anchor: placed, actions: shown,
+                                origin: origin, linked: linked)
+        }
+        guard applyConditions else {
+            WhenGate.shared.invalidate()
+            return present(actions)
+        }
+        WhenGate.shared.resolve(actions, text: text, appBundleID: origin?.appBundleID,
+                                linkHint: url != nil || !(linked?.urls.isEmpty ?? true), show: present)
     }
 
     /// Show the transient window for text that came with a request to run one
     /// action on it (a URL from another app), and run that action in it.
     func showTransientAndRun(_ action: PopBarActionConfig, text: String, anchor: CGPoint,
                              actions: [PopBarActionConfig], origin: HistoryOrigin?) {
-        showTransient(text: text, url: nil, anchor: anchor, actions: actions, origin: origin)
+        showTransient(text: text, url: nil, anchor: anchor, actions: actions, origin: origin, applyConditions: false)
         // On the next turn of the main queue, not now: the panel places itself
         // and comes to the front in a block it has just queued there. Running
         // first would let the result measure itself against the panel's OLD
@@ -120,12 +133,14 @@ final class PopBarWindowManager {
     /// Dismiss the transient window (outside click / auto-dismiss). Pinned windows
     /// are untouched.
     func dismissTransient() {
+        WhenGate.shared.invalidate()
         transient.hide()
     }
 
     /// A click outside every popup: the transient goes, and so does every
     /// un-pinned window. Pinned ones stay.
     func dismissOnOutsideClick() {
+        WhenGate.shared.invalidate()
         transient.hide()
         for session in loose { closeLoose(session) }
     }
@@ -156,6 +171,7 @@ final class PopBarWindowManager {
 
     /// Hide & release everything (controller stop / tool shutdown).
     func closeAll() {
+        WhenGate.shared.invalidate()
         transient.hide()
         for session in pinned {
             session.teardown()

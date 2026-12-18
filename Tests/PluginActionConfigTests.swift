@@ -93,3 +93,125 @@ final class AgentCLIPluginRoutingTests: XCTestCase {
         XCTAssertTrue(AgentCLI.usage.contains("  plugin <command>"))
     }
 }
+
+import Conditions
+import PluginModel
+
+/// Which actions the popup shows (docs/plugin-system.html, section 9).
+final class WhenFilterTests: XCTestCase {
+
+    private func action(_ id: String, kind: String = "copy", when: String? = nil, extra: String = "",
+                        children: String? = nil) -> String {
+        var json = #"{ "id": "\#(id)", "title": "\#(id)", "iconSymbol": "star", "kind": "\#(kind)" \#(extra)"#
+        if let when { json += #", "when": \#(when)"# }
+        if let children { json += #", "children": [\#(children)]"# }
+        return json + "}"
+    }
+
+    private func decode(_ items: [String]) throws -> [PopBarActionConfig] {
+        try JSONDecoder().decode([PopBarActionConfig].self, from: Data("[\(items.joined(separator: ","))]".utf8))
+    }
+
+    private final class NoJS: JSConditionRunner {
+        var asked: [[String]] = []
+        let answer: Tri
+        init(_ answer: Tri) { self.answer = answer }
+        func evaluate(functions: [String], selection: ConditionSelection, deadline: TimeInterval) -> [String: Tri] {
+            asked.append(functions)
+            return Dictionary(uniqueKeysWithValues: functions.map { ($0, answer) })
+        }
+    }
+
+    private func shown(_ actions: [PopBarActionConfig], text: String, manifests: WhenFilter.Manifests = [:],
+                       js: JSConditionRunner? = nil, deadline: TimeInterval = .infinity) -> [String] {
+        let facts = AppSelectionFacts(text: text, appBundleID: "com.apple.Safari", linkHint: false)
+        let evaluator = ConditionEvaluator(now: { ProcessInfo.processInfo.systemUptime },
+                                           regex: TimedRegexMatcher(now: { ProcessInfo.processInfo.systemUptime },
+                                                                    onFirstTimeout: { _ in }))
+        func ids(_ list: [PopBarActionConfig]) -> [String] {
+            list.flatMap { [$0.id] + ids($0.children).map { "\($0)" } }
+        }
+        return ids(WhenFilter.filter(actions, manifests: manifests, facts: facts, evaluator: evaluator,
+                                     runner: { _ in js }, deadline: deadline))
+    }
+
+    func testWithoutConditionsNothingIsEvaluated() throws {
+        let list = try decode([action("a"), action("g", kind: "group", children: action("b"))])
+        XCTAssertFalse(WhenFilter.needsEvaluation(list, manifests: [:]))
+        XCTAssertTrue(WhenFilter.needsEvaluation(try decode([action("g", kind: "group", children: action("b", when: #"{"lang":"en"}"#))]),
+                                                 manifests: [:]))
+    }
+
+    func testNoHidesYesAndUnknownShow() throws {
+        let list = try decode([
+            action("long", when: #"{"length":{"min":20}}"#),
+            action("short", when: #"{"length":{"max":20}}"#),
+            action("safari", when: #"{"app":"com.apple.Safari"}"#),
+            action("url", when: #"{"is":"url"}"#),
+            action("broken", when: #"{"nonsense":1}"#),
+        ])
+        XCTAssertEqual(shown(list, text: "hello"), ["short", "safari", "broken"])
+        XCTAssertEqual(shown(list, text: "https://example.com/a/rather/long/path"), ["long", "safari", "url", "broken"])
+        // Past the deadline every leaf is unknown: everything shows.
+        XCTAssertEqual(shown(list, text: "hello", deadline: 0), ["long", "short", "safari", "url", "broken"])
+    }
+
+    func testGroupsLoseHiddenChildrenAndEmptyGroupsGo() throws {
+        let list = try decode([
+            action("g", kind: "group", children: action("x", when: #"{"length":{"min":99}}"#)),
+            action("h", kind: "copy", children: action("y", when: #"{"length":{"min":99}}"#)),
+            action("k", kind: "group", when: #"{"length":{"min":99}}"#, children: action("z")),
+        ])
+        // The empty group goes; a group that runs something itself stays.
+        XCTAssertEqual(shown(list, text: "hi"), ["h"])
+    }
+
+    func testPluginActionsUseTheManifestUnlessTheyHaveTheirOwn() throws {
+        let manifestJSON = #"""
+        { "id": "com.example.p", "name": "P", "version": "1.0.0", "apiVersion": 1, "runtime": "js", "main": "main.js",
+          "conditions": "conditions.js",
+          "actions": [ { "id": "go", "title": "Go", "when": { "js": "isIssue" } } ] }
+        """#
+        let manifest = try XCTUnwrap(ManifestReader(qduoVersion: SemanticVersion("99.0.0")!, ownURLSchemes: [])
+            .read(Data(manifestJSON.utf8)).manifest)
+        let manifests = ["com.example.p": manifest]
+        let plain = action("p1", kind: "plugin", extra: #", "plugin": "com.example.p", "action": "go""#)
+        let own = action("p2", kind: "plugin", when: #"{"length":{"max":1}}"#, extra: #", "plugin": "com.example.p", "action": "go""#)
+        let list = try decode([plain, own])
+        XCTAssertTrue(WhenFilter.needsEvaluation(try decode([plain]), manifests: manifests))
+        XCTAssertFalse(WhenFilter.needsEvaluation(try decode([plain]), manifests: [:]))
+
+        let no = NoJS(.no)
+        XCTAssertEqual(shown(list, text: "hello", manifests: manifests, js: no), [])
+        XCTAssertEqual(no.asked, [["isIssue"]])
+        XCTAssertEqual(shown(list, text: "hello", manifests: manifests, js: NoJS(.yes)), ["p1"])
+        XCTAssertEqual(shown(list, text: "h", manifests: manifests, js: NoJS(.unknown(.timedOut))), ["p1", "p2"])
+        // No condition host: unknown, shown.
+        XCTAssertEqual(shown(list, text: "h", manifests: manifests, js: nil), ["p1", "p2"])
+    }
+
+    func testJSIsNeverRunForOrdinaryActions() throws {
+        let js = NoJS(.no)
+        XCTAssertEqual(shown(try decode([action("a", when: #"{"js":"x"}"#)]), text: "hi", js: js), ["a"])
+        XCTAssertEqual(js.asked, [])
+    }
+
+    func testFacts() {
+        let facts = AppSelectionFacts(text: "Hello there\nsecond line, see https://example.com", appBundleID: nil, linkHint: false)
+        XCTAssertEqual(facts.lineCount, 2)
+        XCTAssertTrue(facts.hasLink)
+        XCTAssertEqual(facts.scripts(deadline: .infinity), [.latin])
+        XCTAssertEqual(facts.matches(.url, whole: false, deadline: .infinity), true)
+        XCTAssertEqual(facts.matches(.url, whole: true, deadline: .infinity), false)
+        XCTAssertTrue(AppSelectionFacts.language("zh-Hans", is: "zh"))
+        XCTAssertTrue(AppSelectionFacts.language("en-GB", is: "en"))
+        XCTAssertFalse(AppSelectionFacts.language("zh-Hans", is: "zh-Hant"))
+        XCTAssertFalse(AppSelectionFacts.language("english", is: "en"))
+        let chinese = AppSelectionFacts(text: "这是一段中文文字，用来测试语言识别。", appBundleID: nil, linkHint: false)
+        XCTAssertEqual(chinese.isLanguage("zh", deadline: .infinity), true)
+        XCTAssertEqual(chinese.scripts(deadline: .infinity), [.han])
+        XCTAssertEqual(AppSelectionFacts(text: "/usr/bin", appBundleID: nil, linkHint: false).matches(.path, whole: true, deadline: 1), true)
+        XCTAssertEqual(AppSelectionFacts(text: "1,234.5", appBundleID: nil, linkHint: false).matches(.number, whole: true, deadline: 1), true)
+        XCTAssertTrue(AppSelectionFacts(text: "x", appBundleID: nil, linkHint: true).hasLink)
+    }
+}

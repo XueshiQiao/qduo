@@ -342,7 +342,7 @@ extension PluginRuntime {
     static func actionIDs(using plugin: PluginID, in list: [PopBarActionConfig]) -> [String] {
         list.flatMap { action -> [String] in
             let own = action.kind == .plugin && action.plugin == plugin.rawValue ? [action.id] : []
-            return own + actionIDs(using: plugin, in: action.children ?? [])
+            return own + actionIDs(using: plugin, in: action.children)
         }
     }
 

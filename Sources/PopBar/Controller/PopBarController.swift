@@ -549,7 +549,8 @@ final class PopBarController {
     func showPreview() {
         let anchor = previewAnchor()
         lastAnchor = anchor
-        windows.showTransient(text: L("popbar.preview.sample"), url: nil, anchor: anchor, actions: actionStore.actions)
+        windows.showTransient(text: L("popbar.preview.sample"), url: nil, anchor: anchor, actions: actionStore.actions,
+                              applyConditions: false)
         // The anchor is worth logging: the preview is meant to land dead centre of
         // one screen, and "which screen" is the only thing that can be surprising.
         Self.log.info("showing preview capsule at \(anchor)")
