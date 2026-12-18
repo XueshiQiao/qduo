@@ -53,6 +53,10 @@ packages:
   AIModelKit:
     url: https://github.com/XueshiQiao/AIModelKit
     from: "1.3.0"
+  # The plugin system (docs/plugin-system.html): its logic, the two host
+  # executables' code and the command line. Local, tested with `swift test`.
+  QDuoPluginKit:
+    path: Packages/QDuoPluginKit
 
 schemes:
   QDuo:
@@ -103,7 +107,7 @@ targets:
         SWIFT_VERSION: "5.9"
         CODE_SIGN_IDENTITY: "Apple Development"
         CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: 584KQTRF3B
+        DEVELOPMENT_TEAM: &TEAM 584KQTRF3B
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       configs:
         Debug:
@@ -120,6 +124,36 @@ targets:
         product: MoreAppsKit
       - package: AIModelKit
         product: AIModelKit
+      - package: QDuoPluginKit
+        product: PluginModel
+      - package: QDuoPluginKit
+        product: PluginProtocol
+      - package: QDuoPluginKit
+        product: Conditions
+      - package: QDuoPluginKit
+        product: PluginSupervisor
+      - package: QDuoPluginKit
+        product: PluginStore
+      - package: QDuoPluginKit
+        product: PluginJSRuntime
+      - package: QDuoPluginKit
+        product: PluginCLI
+      - package: QDuoPluginKit
+        product: AppAdapters
+      # The plugin hosts, signed with their own sandbox entitlements and placed
+      # in Contents/Helpers, where Brand looks for them.
+      - target: QDuoPluginHost
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
+      - target: QDuoConditionHost
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
       # macOS 15+ only, and the app runs on 13: weak, or dyld refuses to launch
       # it on 13/14. `_Translation_SwiftUI` is the overlay `.translationTask`
       # lives in, linked implicitly by Swift, so it is weakened the same way.
@@ -127,6 +161,56 @@ targets:
         weak: true
       - sdk: _Translation_SwiftUI.framework
         weak: true
+
+  # The two plugin hosts (docs/plugin-system.html, section 3): command-line
+  # tools built from the package's executable sources, each sandboxed by its
+  # own entitlements, embedded in the app by the QDuo target above.
+  QDuoPluginHost: &PLUGIN_HOST
+    type: tool
+    platform: macOS
+    sources:
+      - path: Packages/QDuoPluginKit/Sources/QDuoPluginHost
+    dependencies:
+      - package: QDuoPluginKit
+        product: HostAdapters
+      - package: QDuoPluginKit
+        product: PluginJSRuntime
+    settings:
+      base:
+        PRODUCT_NAME: QDuoPluginHost
+        BRAND_BASE_ID: *BASE_ID
+        PRODUCT_BUNDLE_IDENTIFIER: $(BRAND_BASE_ID).plugin-host
+        CODE_SIGN_ENTITLEMENTS: Supporting/PluginHost.entitlements
+        # A sandboxed tool needs an identifier inside the binary.
+        GENERATE_INFOPLIST_FILE: YES
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        SKIP_INSTALL: YES
+        MACOSX_DEPLOYMENT_TARGET: "13.0"
+        SWIFT_VERSION: "5.9"
+        CODE_SIGN_IDENTITY: "Apple Development"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: *TEAM
+
+  QDuoConditionHost:
+    <<: *PLUGIN_HOST
+    sources:
+      - path: Packages/QDuoPluginKit/Sources/QDuoConditionHost
+    settings:
+      base:
+        PRODUCT_NAME: QDuoConditionHost
+        BRAND_BASE_ID: *BASE_ID
+        PRODUCT_BUNDLE_IDENTIFIER: $(BRAND_BASE_ID).condition-host
+        CODE_SIGN_ENTITLEMENTS: Supporting/ConditionHost.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        SKIP_INSTALL: YES
+        MACOSX_DEPLOYMENT_TARGET: "13.0"
+        SWIFT_VERSION: "5.9"
+        CODE_SIGN_IDENTITY: "Apple Development"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: *TEAM
 
   # Unit tests for the parts that are pure calculation. Deliberately NOT hosted
   # in the app: QDuo installs global input monitors at launch, so a test host

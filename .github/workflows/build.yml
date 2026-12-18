@@ -81,6 +81,11 @@ jobs:
       # Before anything is built for release: the pure-logic tests. They run in a
       # second or two, need no signing and no app host, so there is no reason for a
       # tagged build to get as far as notarising something that fails them.
+      # The plugin system's package: every test (the integration tests start the
+      # real host executables) and the 100% line-coverage gate.
+      - name: Plugin system tests and coverage
+        run: scripts/plugin-coverage.sh
+
       - name: Run Tests
         run: |
           xcodebuild test \
@@ -158,6 +163,18 @@ jobs:
                 --sign "Developer ID Application" "$b"
             done
           fi
+
+          # The plugin hosts (docs/plugin-system.html, section 3): each signed with
+          # its OWN sandbox entitlements before the app's seal covers them. Signing
+          # them with the app's entitlements would give them the keychain group and
+          # no sandbox.
+          for helper in "QDuoPluginHost:Supporting/PluginHost.entitlements" "QDuoConditionHost:Supporting/ConditionHost.entitlements"; do
+            name="${helper%%:*}"; ents="${helper#*:}"
+            [ -f "$APP_PATH/Contents/Helpers/$name" ] || { echo "::error::$name is missing from Contents/Helpers"; exit 1; }
+            echo "Signing helper: $name"
+            codesign --force --options runtime --timestamp --entitlements "$ents" \
+              --sign "Developer ID Application" "$APP_PATH/Contents/Helpers/$name"
+          done
 
           # Embed the Developer ID provisioning profile that AUTHORIZES the restricted
           # keychain-access-groups entitlement. keychain-access-groups is a *restricted*

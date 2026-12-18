@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- QDuoPluginHost runs one JS plugin (docs/plugin-system.html, sections 3 and 12).
+     App Sandbox with outgoing network only: no files outside its container, no
+     Apple Events, no devices. QDuo starts it with responsibility disclaimed, so it
+     does not inherit QDuo's Accessibility or Screen Recording either. -->
+<dict>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.network.client</key>
+	<true/>
+</dict>
+</plist>
