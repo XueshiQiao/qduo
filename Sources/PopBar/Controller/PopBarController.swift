@@ -315,21 +315,10 @@ final class PopBarController {
             windows.dismissTransient()
             return
         }
-        // The drag landed on ANOTHER app's window (a screenshot tool's region
-        // overlay floating over the frontmost app): nothing is selected in the
-        // frontmost app, and pressing ⌘C there would race that tool's own clipboard
-        // write (see `GestureTarget`).
-        let windowOwner = monitor.gestureStartWindowOwnerPID
-        if source == .gesture,
-           GestureTarget.landedOnAnotherApp(windowOwner: windowOwner,
-                                            frontmost: front?.processIdentifier,
-                                            ourselves: ProcessInfo.processInfo.processIdentifier) {
-            Self.log.debug("trigger ignored — the drag was on another app's window (pid \(windowOwner ?? 0)), not on the frontmost \(front?.bundleIdentifier ?? "?")")
-            resolveTask?.cancel()
-            resolveGeneration &+= 1
-            windows.dismissTransient()
-            return
-        }
+        // Whose window the gesture started on, looked up at the mouse-down (a
+        // screenshot overlay is gone by now). Weighed against the keyboard focus
+        // off the main thread below — see `GestureTarget.decide`.
+        let windowOwner = source == .gesture ? monitor.gestureStartWindowOwnerPID : nil
         // Places the popup should stay away from (a browser's address bar, the
         // user's own rules). Read here; matched off the main thread below, since
         // it asks the other app over accessibility.
@@ -390,6 +379,28 @@ final class PopBarController {
             // the Inspect action reports.
             let focused = AXSelectionProbe.focusedElement()
             if Task.isCancelled { return }
+            // A drag on another app's window (issue #37): never a ⌘C there — it
+            // would race a screenshot tool's own clipboard write, and the restore
+            // would throw the screenshot away.
+            var context = context
+            let focusOwner = GestureTarget.focusOwner(focused)
+            switch GestureTarget.decide(windowOwner: windowOwner, frontmost: front?.processIdentifier,
+                                        ourselves: ProcessInfo.processInfo.processIdentifier,
+                                        focusOwner: focusOwner) {
+            case .read:
+                break
+            case .readWithoutCopy:
+                Self.log.debug("drag on another app's window (pid \(windowOwner ?? 0)), focus there too (pid \(focusOwner ?? 0)) — read without ⌘C")
+                context.allowsSimulatedCopy = false
+            case .ignore:
+                await MainActor.run {
+                    guard generation == self.resolveGeneration else { return }
+                    self.resolveGeneration &+= 1
+                    Self.log.debug("trigger ignored — the drag was on another app's window (pid \(windowOwner ?? 0)), the focus stayed in the frontmost \(frontID ?? "?")")
+                    if !inPlace { self.windows.dismissTransient() }
+                }
+                return
+            }
             if let focused, !ignoreRules.isEmpty,
                let rule = SelectionIgnoreRules.match(focused, bundleID: frontID, rules: ignoreRules) {
                 if Task.isCancelled { return }
