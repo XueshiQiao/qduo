@@ -49,5 +49,11 @@ let package = Package(
         .testTarget(name: "PluginStoreTests", dependencies: ["PluginStore", "PluginTestSupport"], resources: [.copy("Fixtures")]),
         .testTarget(name: "PluginJSRuntimeTests", dependencies: ["PluginJSRuntime"]),
         .testTarget(name: "PluginCLITests", dependencies: ["PluginCLI", "PluginStore", "PluginSupervisor", "PluginJSRuntime", "PluginTestSupport"]),
+        // Real processes, real files, the real hosts (built by `swift build`
+        // first; the tests skip when the binaries are missing). Covers the
+        // adapters, which the line-coverage rule leaves out.
+        .testTarget(name: "PluginIntegrationTests", dependencies: ["AppAdapters", "HostAdapters", "PluginSupervisor",
+                                                                   "PluginStore", "PluginJSRuntime", "PluginProtocol",
+                                                                   "PluginModel", "Conditions"]),
     ]
 )

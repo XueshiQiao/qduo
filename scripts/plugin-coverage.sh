@@ -32,6 +32,8 @@ fi
 if [ -n "$MODULE" ]; then
     swift test --parallel --enable-code-coverage --filter "${MODULE}Tests\\."
 else
+    # The integration tests start the real host executables: build them first.
+    swift build
     swift test --parallel --enable-code-coverage
 fi
 
