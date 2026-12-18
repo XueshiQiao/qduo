@@ -145,6 +145,7 @@ final class PopBarPanel {
     /// doesn't get mistaken for a user drag in the move observer.
     private var repositioning = false
     private var moveObserver: NSObjectProtocol?
+    private var occlusionObserver: NSObjectProtocol?
     /// Last window height we fit to. Used to coalesce auto-expand re-fits: a
     /// content-height change only re-fits if the measured window size actually
     /// changed, so steady text costs nothing.
@@ -218,6 +219,14 @@ final class PopBarPanel {
         // block *inside* the call while `repositioning == true`, so a programmatic
         // move can never be mistaken for a user drag. A `.main`-queue observer would
         // instead defer the callback until after `repositioning` is reset to false.
+        // Every change between "on screen" and "not", with why.
+        occlusionObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: panel, queue: .main
+        ) { [weak self] _ in
+            guard let self, self.panel.isVisible else { return }
+            self.logVisibility(prefix: "occlusion changed")
+        }
+
         moveObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.didMoveNotification, object: panel, queue: nil
         ) { [weak self] _ in
@@ -318,8 +327,16 @@ final class PopBarPanel {
             self?.placeClipboardCard()
             if let self {
                 let f = self.panel.frame
-                let onScreen = NSScreen.screens.contains { $0.frame.intersects(f) }
-                Self.log.debug("shown: style \(self.model.style.rawValue), phase \(self.model.phase), frame (\(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height))), visible \(self.panel.isVisible), on a screen \(onScreen), occlusion visible \(self.panel.occlusionState.contains(.visible)), level \(self.panel.level.rawValue)")
+                let screen = NSScreen.screens.firstIndex { $0.frame.intersects(f) }
+                Self.log.debug("ordered front: style \(self.model.style.rawValue), frame (\(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height))) on screen #\(screen.map(String.init) ?? "none"), level \(self.panel.level.rawValue)")
+                // AppKit's "visible" only says the window was ordered in; whether it
+                // actually reached the screen is the occlusion state, which the window
+                // server reports a moment later. Look again then, and say why not.
+                let token = self.model.appearToken
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                    guard let self, self.model.appearToken == token, self.panel.isVisible else { return }
+                    self.logVisibility(prefix: "0.3 s after showing")
+                }
             }
         }
     }
@@ -354,6 +371,19 @@ final class PopBarPanel {
     func clearClipboardCard() {
         clipboardCard = nil
         clipboardCardWindow.hide()
+    }
+
+    /// One line: is the popup really on screen, and everything that decides it.
+    private func logVisibility(prefix: String) {
+        let seen = panel.occlusionState.contains(.visible)
+        let app = NSApp.isActive ? "QDuo is the active app" : "QDuo is not active"
+        let others = NSApp.windows.filter { $0.isVisible && $0 !== panel && !($0 is NSPanel) && $0.parent == nil }
+            .map { w in "\(w.title.isEmpty ? String(describing: type(of: w)) : w.title) (level \(w.level.rawValue), active space \(w.isOnActiveSpace), key \(w.isKeyWindow))" }
+        let children = (panel.childWindows ?? []).map { w in
+            "child level \(w.level.rawValue), shown \(w.isVisible), on screen \(w.occlusionState.contains(.visible))"
+        }
+        let line = "\(prefix): on screen \(seen), active space \(panel.isOnActiveSpace), level \(panel.level.rawValue), \(app), front \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "nil"); 3D layer: \(children.isEmpty ? "none" : children.joined(separator: "; ")); card: \(clipboardCard == nil ? "none" : clipboardCardWindow.diagnostics); QDuo windows open: \(others.isEmpty ? "none" : others.joined(separator: ", "))"
+        if seen { Self.log.debug(line) } else { Self.log.warn("NOT ON SCREEN — " + line) }
     }
 
     #if DEBUG

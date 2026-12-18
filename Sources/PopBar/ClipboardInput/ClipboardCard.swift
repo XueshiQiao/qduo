@@ -78,6 +78,11 @@ final class ClipboardCardWindow {
     }
 
     var isVisible: Bool { window.isVisible }
+    /// For the popup's visibility log.
+    var diagnostics: String {
+        guard window.isVisible else { return "not shown" }
+        return "shown, on screen \(window.occlusionState.contains(.visible)), active space \(window.isOnActiveSpace), level \(window.level.rawValue)"
+    }
 
     /// Put `card` above the popup — above the ring itself for the wheel (the
     /// popup's window is a larger square that leaves room for the submenu ring),
