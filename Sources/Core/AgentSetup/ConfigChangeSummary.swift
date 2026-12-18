@@ -181,7 +181,11 @@ struct ConfigChangeSummary: Equatable {
         }
         let kind: Kind = old == nil ? .added : (new == nil ? .removed : .changed)
         let name = path.split(separator: ".").last.map(String.init) ?? path
-        return [Line(kind: kind, subject: .setting(path: path), old: old, new: new, sensitive: isSensitive(name))]
+        // A plugin's preferences can change where it sends the text (a server
+        // address) and its switch whether it runs: always marked
+        // (docs/plugin-system.html, section 9).
+        let plugin = path.hasPrefix("plugins.")
+        return [Line(kind: kind, subject: .setting(path: path), old: old, new: new, sensitive: plugin || isSensitive(name))]
     }
 
     /// A service address, an action's URL or a script: where something is sent,

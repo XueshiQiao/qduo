@@ -248,3 +248,20 @@ final class PluginTranslatorRulesTests: XCTestCase {
         XCTAssertFalse(errors("google").isEmpty)
     }
 }
+
+final class PluginConfigChangeTests: XCTestCase {
+    func testChangesToAPluginsSettingsAreMarked() throws {
+        func summary(_ old: String, _ new: String) throws -> ConfigChangeSummary {
+            try ConfigChangeSummary.between(JSONDecoder().decode(JSONValue.self, from: Data(old.utf8)),
+                                            JSONDecoder().decode(JSONValue.self, from: Data(new.utf8)))
+        }
+        let changed = try summary(#"{ "plugins": { "com.example.p": { "preferences": { "formality": "default" } } } }"#,
+                                  #"{ "plugins": { "com.example.p": { "preferences": { "formality": "more" } } } }"#)
+        XCTAssertEqual(changed.lines.count, 1)
+        XCTAssertTrue(changed.hasSensitive)
+        let switchedOff = try summary(#"{ "plugins": {} }"#, #"{ "plugins": { "com.example.p": { "enabled": false } } }"#)
+        XCTAssertTrue(switchedOff.hasSensitive)
+        let other = try summary(#"{ "popup": { "enabled": true } }"#, #"{ "popup": { "enabled": false } }"#)
+        XCTAssertFalse(other.hasSensitive)
+    }
+}
