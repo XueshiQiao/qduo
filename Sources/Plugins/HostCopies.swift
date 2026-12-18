@@ -13,7 +13,8 @@ import Security
 ///             write the original's bytes next to it, then rename over it (atomic)
 ///         check the COPY's code signature against the original's designated
 ///             requirement: same identifier, same signing certificate
-///         不通过 → the host is not run (plugins show "could not start")
+///             and its signature must carry the sandbox entitlement and the hardened runtime
+///         不通过 → delete the copy; the host is not run (plugins show "could not start")
 ///
 /// File and Security calls: never on the main thread.
 enum HostCopies {
@@ -44,7 +45,11 @@ enum HostCopies {
                 return .failure(Problem(description: "could not copy \(name): \(error.localizedDescription)"))
             }
         }
-        if let problem = signatureProblem(copy: target, original: source) { return .failure(problem) }
+        if let problem = signatureProblem(copy: target, original: source) {
+            // Nothing is left at the path QDuo starts: the launch fails instead.
+            try? FileManager.default.removeItem(at: target)
+            return .failure(problem)
+        }
         return .success(target.path)
     }
 
@@ -63,6 +68,27 @@ enum HostCopies {
         let status = SecStaticCodeCheckValidity(copyCode, flags, requirement)
         guard status == errSecSuccess else {
             return Problem(description: "the copy of \(copy.lastPathComponent) failed its signature check (\(status))")
+        }
+        return isolationProblem(copyCode, name: copy.lastPathComponent)
+    }
+
+    /// A host must be signed with the sandbox entitlement and the hardened
+    /// runtime: a build without signing (`CODE_SIGNING_ALLOWED=NO`) would
+    /// otherwise run plugin code with the user's full access to files.
+    private static func isolationProblem(_ code: SecStaticCode, name: String) -> Problem? {
+        var information: CFDictionary?
+        let wanted = SecCSFlags(rawValue: kSecCSSigningInformation | kSecCSRequirementInformation)
+        guard SecCodeCopySigningInformation(code, wanted, &information) == errSecSuccess,
+              let info = information as? [String: Any] else {
+            return Problem(description: "\(name)'s signature cannot be read")
+        }
+        let entitlements = info[kSecCodeInfoEntitlementsDict as String] as? [String: Any]
+        guard entitlements?["com.apple.security.app-sandbox"] as? Bool == true else {
+            return Problem(description: "\(name) is not signed with the sandbox entitlement (an unsigned build?); plugins do not run")
+        }
+        let flags = (info[kSecCodeInfoFlags as String] as? NSNumber)?.uint32Value ?? 0
+        guard flags & SecCodeSignatureFlags.runtime.rawValue != 0 else {
+            return Problem(description: "\(name) is not signed with the hardened runtime; plugins do not run")
         }
         return nil
     }

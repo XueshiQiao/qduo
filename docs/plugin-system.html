@@ -588,8 +588,12 @@ module.exports = {
         读 QDuo.app 里的那一份（可信的原件）
         如果 &lt;支持文件夹&gt;/plugin-hosts/ 里的副本不存在、或者字节和原件不同（QDuo 更新过）：
             把原件的字节写到旁边一个临时文件，再改名覆盖副本（原子操作）
-        检查副本的代码签名，要满足原件的 designated requirement（同一个标识符、同一个签名证书）
-            不满足 → 不启动这个宿主，插件显示「没能启动」
+        检查副本的代码签名，要满足原件的 designated requirement（同一个标识符、同一个签名证书），
+            并且签名里带着沙箱 entitlement 和 hardened runtime
+            （没签名的构建，比如 CODE_SIGNING_ALLOWED=NO 的测试构建，宿主没有沙箱，不能拿来跑插件代码）
+            不满足 → 删掉副本，不启动这个宿主，插件显示「没能启动」
+构建好的 App 用 scripts/check-plugin-sandbox.sh 检查：两个宿主签名有效、有 hardened runtime、
+    entitlements 对（宿主有出站网络，条件宿主没有网络），复制到包外 disclaim 启动后内核确认在沙箱里、没有拒绝运行
     之后启动的都是副本
 命令行的 plugin run / validate 也这样做（在 agent 沙箱里时 JS 在命令行进程里跑，不启动宿主）</pre>
 <p>Release 和 Debug 各自用自己的支持文件夹，副本互不覆盖。同一个用户的别的进程能在检查和启动之间换掉副本，但这样的进程本来就能做更多的事（比如改 shell 的启动脚本），这里不防。</p>
