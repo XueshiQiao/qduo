@@ -60,6 +60,7 @@ public enum IssueCode: String, Sendable, CaseIterable {
     case iconInvalid = "icon-invalid"              // args: path, reason
     case toolNotFound = "tool-not-found"           // args: tool name
     case fileTooLarge = "file-too-large"           // args: path, limit
+    case scriptError = "script-error"              // args: the JavaScript error message
 
     // Runtime choice
     case invalidRuntime = "invalid-runtime"
@@ -132,6 +133,7 @@ extension IssueCode {
         case .iconInvalid: return "icon \"\(a(0))\" cannot be used (\(a(1)))"
         case .toolNotFound: return "command-line tool \"\(a(0))\" was not found on the plugin's PATH"
         case .fileTooLarge: return "file \"\(a(0))\" is larger than \(a(1)) bytes"
+        case .scriptError: return "the code failed to load: \(a(0))"
         case .invalidRuntime: return "runtime must be \"js\" or \"process\", not \"\(a(0))\""
         case .runtimeFieldMismatch: return "this field is not used with runtime \"\(a(0))\""
         case .nothingProvided: return "the plugin provides no actions and no translators"
