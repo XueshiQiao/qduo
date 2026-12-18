@@ -570,8 +570,8 @@ struct ManifestWalk {
 /// Language codes in the form the system uses: a 2–3 letter language
 /// ("zh", "yue"), optionally a script ("zh-Hans") and/or a region ("zh-TW",
 /// "es-419").
-enum LanguageCode {
-    static func isValid(_ code: String) -> Bool {
+public enum LanguageCode {
+    public static func isValid(_ code: String) -> Bool {
         var parts = ArraySlice(code.split(separator: "-", omittingEmptySubsequences: false))
         guard let language = parts.popFirst(), (2...3).contains(language.count),
               language.unicodeScalars.allSatisfy({ ("a"..."z").contains($0) }) else { return false }

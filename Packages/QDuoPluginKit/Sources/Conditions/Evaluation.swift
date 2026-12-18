@@ -13,7 +13,7 @@ public enum Tri: Equatable, Sendable {
     case unknown(UnknownReason)
 
     /// Whether the action is shown.
-    public var shows: Bool { unimplemented() }
+    public var shows: Bool { self != .no }
 }
 
 public enum UnknownReason: String, Equatable, Sendable {
@@ -81,10 +81,34 @@ public struct ConditionSelection: Equatable, Sendable {
     /// Built from the facts; the text is cut to the limit without splitting a
     /// character.
     public static func from(_ facts: SelectionFacts, language: String?, scripts: Set<TextScript>) -> ConditionSelection {
-        unimplemented()
+        ConditionSelection(text: cut(facts.text, toUTF8Bytes: PluginLimits.maxConditionTextBytes),
+                           length: facts.characterCount, lines: facts.lineCount, lang: language,
+                           scripts: scripts.sorted { $0.rawValue < $1.rawValue },
+                           appBundleID: facts.appBundleID, hasLink: facts.hasLink)
     }
 
-    public var json: JSONValue { unimplemented() }
+    /// The longest prefix of whole characters that fits in `maxBytes` of UTF-8.
+    static func cut(_ text: String, toUTF8Bytes maxBytes: Int) -> String {
+        guard text.utf8.count > maxBytes else { return text }
+        var used = 0
+        var end = text.startIndex
+        for character in text {
+            used += character.utf8.count
+            if used > maxBytes { break }
+            end = text.index(after: end)
+        }
+        return String(text[..<end])
+    }
+
+    public var json: JSONValue {
+        var o: [String: JSONValue] = [
+            "text": .string(text), "length": .number(Double(length)), "lines": .number(Double(lines)),
+            "scripts": .array(scripts.map(\.rawValue).sorted().map(JSONValue.string)), "hasLink": .bool(hasLink),
+        ]
+        if let lang { o["lang"] = .string(lang) }
+        if let appBundleID { o["app"] = .string(appBundleID) }
+        return .object(o)
+    }
 }
 
 /// Evaluates a condition tree against one selection.
@@ -112,7 +136,9 @@ public struct ConditionEvaluator {
     /// `unknown(.hostUnavailable)`.
     public func evaluate(_ condition: Condition, facts: SelectionFacts,
                          js: JSConditionRunner?, deadline: TimeInterval) -> Tri {
-        unimplemented()
+        let run = EvaluationRun(evaluator: self, facts: facts, runner: js, deadline: deadline,
+                                allJSNames: condition.jsFunctionNames.sorted())
+        return run.evaluate(condition)
     }
 }
 
@@ -130,9 +156,54 @@ public enum RegexOutcome: Equatable, Sendable {
 public final class TimedRegexMatcher: RegexMatching {
     /// `onFirstTimeout` is called the first time each pattern times out, and only
     /// then (docs section 15: one log line per pattern, never the text).
-    public init(now: @escaping () -> TimeInterval, onFirstTimeout: @escaping (String) -> Void) { unimplemented() }
+    private let now: () -> TimeInterval
+    private let onFirstTimeout: (String) -> Void
+    private let lock = NSLock()
+    /// Compiled patterns; nil records a pattern that does not compile.
+    private var cache: [CacheKey: NSRegularExpression?] = [:]
+    private var reportedTimeouts = Set<String>()
+
+    private struct CacheKey: Hashable {
+        var pattern: String
+        var caseInsensitive: Bool
+    }
+
+    public init(now: @escaping () -> TimeInterval, onFirstTimeout: @escaping (String) -> Void) {
+        self.now = now
+        self.onFirstTimeout = onFirstTimeout
+    }
+
     public func firstMatch(pattern: String, caseInsensitive: Bool, in text: String, deadline: TimeInterval) -> RegexOutcome {
-        unimplemented()
+        lock.lock()
+        defer { lock.unlock() }
+        guard let expression = compiled(pattern, caseInsensitive) else { return .invalidPattern }
+        guard now() < deadline else { return .timedOut }
+        var matched = false
+        var stoppedByDeadline = false
+        let whole = NSRange(text.startIndex..., in: text)
+        expression.enumerateMatches(in: text, options: [.reportProgress], range: whole) { result, _, stop in
+            if result != nil {
+                matched = true
+                stop.pointee = true
+            } else if now() >= deadline {
+                stoppedByDeadline = true
+                stop.pointee = true
+            }
+        }
+        if matched { return .matched }
+        if stoppedByDeadline {
+            if reportedTimeouts.insert(pattern).inserted { onFirstTimeout(pattern) }
+            return .timedOut
+        }
+        return .notMatched
+    }
+
+    private func compiled(_ pattern: String, _ caseInsensitive: Bool) -> NSRegularExpression? {
+        let key = CacheKey(pattern: pattern, caseInsensitive: caseInsensitive)
+        if let cached = cache[key] { return cached }
+        let expression = try? NSRegularExpression(pattern: pattern, options: caseInsensitive ? [.caseInsensitive] : [])
+        cache[key] = .some(expression)
+        return expression
     }
 }
 
@@ -140,9 +211,159 @@ public final class TimedRegexMatcher: RegexMatching {
 /// a plugin's `js` leaves off after `PluginLimits.conditionKillLimit` kills within
 /// `PluginLimits.conditionKillWindow` (docs section 9).
 public struct JSConditionHealth: Sendable {
+    private var kills: [PluginID: [TimeInterval]] = [:]
+    private var disabled = Set<PluginID>()
+
     public init() {}
-    public mutating func recordKill(plugin: PluginID, at time: TimeInterval) { unimplemented() }
-    public func isDisabled(_ plugin: PluginID, at time: TimeInterval) -> Bool { unimplemented() }
+
+    /// A kill counts while it is less than `conditionKillWindow` old.
+    public mutating func recordKill(plugin: PluginID, at time: TimeInterval) {
+        var recent = (kills[plugin] ?? []).filter { time - $0 < PluginLimits.conditionKillWindow }
+        recent.append(time)
+        kills[plugin] = recent
+        if recent.count >= PluginLimits.conditionKillLimit { disabled.insert(plugin) }
+    }
+
+    /// Once switched off, a plugin's `js` leaves stay off until `reset`.
+    public func isDisabled(_ plugin: PluginID, at time: TimeInterval) -> Bool { disabled.contains(plugin) }
+
     /// Called when the plugin is updated or re-enabled by the user.
-    public mutating func reset(_ plugin: PluginID) { unimplemented() }
+    public mutating func reset(_ plugin: PluginID) {
+        kills[plugin] = nil
+        disabled.remove(plugin)
+    }
+}
+
+// MARK: - One evaluation
+
+/// The state of one `evaluate` call: the `js` answers, fetched at most once.
+final class EvaluationRun {
+    let evaluator: ConditionEvaluator
+    let facts: SelectionFacts
+    let runner: JSConditionRunner?
+    let deadline: TimeInterval
+    let allJSNames: [String]
+    private var jsAnswers: [String: Tri]?
+
+    init(evaluator: ConditionEvaluator, facts: SelectionFacts, runner: JSConditionRunner?,
+         deadline: TimeInterval, allJSNames: [String]) {
+        self.evaluator = evaluator
+        self.facts = facts
+        self.runner = runner
+        self.deadline = deadline
+        self.allJSNames = allJSNames
+    }
+
+    func evaluate(_ condition: Condition) -> Tri {
+        switch condition {
+        case .all(let children):
+            var unknown: Tri?
+            for child in ordered(children) {
+                let r = evaluate(child)
+                if r == .no { return .no }
+                if case .unknown = r, unknown == nil { unknown = r }
+            }
+            return unknown ?? .yes
+        case .any(let children):
+            var unknown: Tri?
+            for child in ordered(children) {
+                let r = evaluate(child)
+                if r == .yes { return .yes }
+                if case .unknown = r, unknown == nil { unknown = r }
+            }
+            return unknown ?? .no
+        case .not(let child):
+            switch evaluate(child) {
+            case .yes: return .no
+            case .no: return .yes
+            case let unknown: return unknown
+            }
+        case .lang(let languages):
+            return timed { firstYes(languages) { facts.isLanguage($0, deadline: deadline) } }
+        case .script(let wanted, let only):
+            return timed {
+                guard let present = facts.scripts(deadline: deadline) else { return .unknown(.unavailable) }
+                return EvaluationRun.scripts(present, match: wanted, only: only) ? .yes : .no
+            }
+        case .isKind(let kinds):
+            return timed { firstYes(kinds) { facts.matches($0, whole: true, deadline: deadline) } }
+        case .hasKind(let kinds):
+            return timed { firstYes(kinds) { facts.matches($0, whole: false, deadline: deadline) } }
+        case .regex(let pattern, let caseInsensitive):
+            return timed {
+                switch evaluator.regex.firstMatch(pattern: pattern, caseInsensitive: caseInsensitive,
+                                                  in: facts.text, deadline: deadline) {
+                case .matched: return .yes
+                case .notMatched: return .no
+                case .timedOut: return .unknown(.timedOut)
+                case .invalidPattern: return .unknown(.unavailable)
+                }
+            }
+        case .length(let min, let max):
+            return timed { EvaluationRun.within(facts.characterCount, min, max) ? .yes : .no }
+        case .lines(let min, let max):
+            return timed { EvaluationRun.within(facts.lineCount, min, max) ? .yes : .no }
+        case .app(let ids):
+            return timed {
+                guard let current = facts.appBundleID?.lowercased() else { return .no }
+                return ids.contains { $0.lowercased() == current } ? .yes : .no
+            }
+        case .link(let wanted):
+            return timed { facts.hasLink == wanted ? .yes : .no }
+        case .js(let name):
+            return timed { jsAnswer(name) }
+        }
+    }
+
+    /// A leaf reached after the deadline is not run at all.
+    private func timed(_ body: () -> Tri) -> Tri {
+        evaluator.now() < deadline ? body() : .unknown(.timedOut)
+    }
+
+    /// Children without `js` leaves first, each group in written order.
+    private func ordered(_ children: [Condition]) -> [Condition] {
+        children.filter { $0.jsFunctionNames.isEmpty } + children.filter { !$0.jsFunctionNames.isEmpty }
+    }
+
+    /// Asks one item at a time and stops at the first yes, so
+    /// `lang: ["ja", "en"]` never computes more than it needs.
+    private func firstYes<T>(_ items: [T], _ ask: (T) -> Bool?) -> Tri {
+        var unknown = false
+        for item in items {
+            switch ask(item) {
+            case true?: return .yes
+            case nil: unknown = true
+            case false?: continue
+            }
+        }
+        return unknown ? .unknown(.unavailable) : .no
+    }
+
+    static func within(_ n: Int, _ min: Int?, _ max: Int?) -> Bool {
+        if let min, n < min { return false }
+        if let max, n > max { return false }
+        return true
+    }
+
+    /// `kana` stands for hiragana and katakana together.
+    static func scripts(_ present: Set<TextScript>, match wanted: [TextScript], only: Bool) -> Bool {
+        var accepted = Set(wanted)
+        if accepted.contains(.kana) { accepted.formUnion([.hiragana, .katakana]) }
+        if only {
+            return !present.isEmpty && present.isSubset(of: accepted)
+        }
+        var seen = present
+        if !present.isDisjoint(with: [.hiragana, .katakana]) { seen.insert(.kana) }
+        return !seen.isDisjoint(with: accepted)
+    }
+
+    private func jsAnswer(_ name: String) -> Tri {
+        if jsAnswers == nil {
+            guard let runner else { return .unknown(.hostUnavailable) }
+            let selection = ConditionSelection.from(facts, language: facts.primaryLanguage(deadline: deadline),
+                                                    scripts: facts.scripts(deadline: deadline) ?? [])
+            jsAnswers = runner.evaluate(functions: allJSNames, selection: selection, deadline: deadline)
+        }
+        return jsAnswers![name] ?? .unknown(.hostUnavailable)
+    }
 }

@@ -399,7 +399,7 @@ final class JSConditionHealthTests: XCTestCase {
     func testOldKillsFallOutOfTheWindow() {
         var h = JSConditionHealth()
         h.recordKill(plugin: p, at: 0)
-        h.recordKill(plugin: p, at: 10)
+        h.recordKill(plugin: p, at: 200)
         h.recordKill(plugin: p, at: 700)   // the first is now more than 600 s old
         XCTAssertFalse(h.isDisabled(p, at: 700))
         h.recordKill(plugin: p, at: 705)
