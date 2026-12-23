@@ -2,7 +2,7 @@
   "$schema": "https://qduo.app/schema/plugin-1.json",
   "id": "com.example.deepl",
   "name": { "en": "DeepL", "zh-Hans": "DeepL 翻译" },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": { "en": "Translate the selection with DeepL, and add DeepL as a translation engine.",
                    "zh-Hans": "用 DeepL 翻译选中的文字，并把 DeepL 加进系统翻译的引擎列表。" },
   "author": "QDuo examples",

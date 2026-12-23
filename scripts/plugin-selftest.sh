@@ -5,10 +5,10 @@
 # Claude Code example runs `claude -p` once), switches one off, draws the settings
 # page, and removes everything again.
 #
-#   stop every running QDuo (they share the config and the plugins folder)
-#   back up ~/.config/qduo/config.json
-#   run the self-test; it prints PASS / FAIL lines and quits
-#   put the config file back byte for byte (checked by its hash)
+# It runs isolated (QDUO_SELFTEST_ROOT): its own config file (a copy of yours, for
+# your AI model settings), its own plugins folder and record, its own keychain
+# names. Your installed plugins, your config and a running QDuo are not touched;
+# the script checks afterwards that your config file is byte for byte the same.
 #
 # Usage: scripts/plugin-selftest.sh <QDuo-Debug.app> [report folder]
 set -uo pipefail
@@ -18,18 +18,26 @@ REPORT="${2:-$(mktemp -d)}"
 mkdir -p "$REPORT"
 EXE="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")"
 CONFIG="$HOME/.config/qduo/config.json"
-
-scripts/stop-qduo.sh >/dev/null
-BACKUP="$REPORT/config-backup.json"
-cp -p "$CONFIG" "$BACKUP"
 BEFORE=$(shasum -a 256 "$CONFIG" | cut -d' ' -f1)
 
-"$EXE" --plugin-selftest "$PWD/plugins/examples" "$REPORT" 2>/dev/null | grep -E '^(PASS|FAIL|ALL PASSED|[0-9]+ FAILED)'
-STATUS=${PIPESTATUS[0]}
+ROOT="$(mktemp -d)"
+mkdir -p "$ROOT/config"
+cp "$CONFIG" "$ROOT/config/config.json"
+# The copy starts with none of your ring actions or plugin settings.
+python3 - "$ROOT/config/config.json" <<'PY'
+import json, sys
+path = sys.argv[1]
+doc = json.load(open(path))
+doc["actions"] = []
+doc.pop("plugins", None)
+json.dump(doc, open(path, "w"), ensure_ascii=False, indent=2)
+PY
 
-if [ "$(shasum -a 256 "$CONFIG" | cut -d' ' -f1)" != "$BEFORE" ]; then
-    cp -p "$BACKUP" "$CONFIG"
-fi
-[ "$(shasum -a 256 "$CONFIG" | cut -d' ' -f1)" = "$BEFORE" ] && echo "config: restored as it was" || { echo "config: COULD NOT RESTORE — the backup is $BACKUP"; exit 2; }
+QDUO_SELFTEST_ROOT="$ROOT" "$EXE" --plugin-selftest "$PWD/plugins/examples" "$REPORT" 2>/dev/null \
+    | grep -E '^(PASS|FAIL|note|ALL PASSED|[0-9]+ FAILED)'
+STATUS=${PIPESTATUS[0]}
+rm -rf "$ROOT"
+
+[ "$(shasum -a 256 "$CONFIG" | cut -d' ' -f1)" = "$BEFORE" ] && echo "your config: untouched" || { echo "your config: CHANGED"; STATUS=2; }
 echo "report: $REPORT"
 exit "$STATUS"

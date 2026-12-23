@@ -10,11 +10,19 @@ import AppAdapters
 /// Plugins and the install record are shared by the Release and Debug builds,
 /// like the history; logs belong to each build.
 enum PluginPaths {
-    static var pluginsDirectory: URL { Brand.sharedSupportDirectory.appendingPathComponent("plugins", isDirectory: true) }
-    static var dataDirectory: URL { Brand.sharedSupportDirectory.appendingPathComponent("plugin-data", isDirectory: true) }
+    /// Where installed plugins and their data live; the self-test's own folder
+    /// in its isolated mode (`Brand.selfTestRoot`).
+    private static var root: URL { Brand.selfTestRoot ?? Brand.sharedSupportDirectory }
+    static var pluginsDirectory: URL { root.appendingPathComponent("plugins", isDirectory: true) }
+    static var dataDirectory: URL { root.appendingPathComponent("plugin-data", isDirectory: true) }
+    /// The keychain names: the install record's key, and each plugin's secrets.
+    private static var keychainSuffix: String { Brand.selfTestRoot == nil ? "" : ".selftest" }
+    static var recordKeyService: String { "\(Brand.baseID).plugins" + keychainSuffix }
     static var logsDirectory: URL { Brand.logDirectory.appendingPathComponent("plugins", isDirectory: true) }
     /// The pids of plugin processes this build started, for the next launch's cleanup.
-    static var processRecord: URL { Brand.supportDirectory.appendingPathComponent("plugin-processes.json") }
+    static var processRecord: URL {
+        (Brand.selfTestRoot ?? Brand.supportDirectory).appendingPathComponent("plugin-processes.json")
+    }
     static var helpers: URL { Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers", isDirectory: true) }
     /// The copies that run, outside QDuo.app (`HostCopies`, which makes them).
     static var pluginHost: String { HostCopies.directory.appendingPathComponent("QDuoPluginHost").path }
@@ -22,7 +30,17 @@ enum PluginPaths {
     static func log(_ id: PluginID) -> URL { logsDirectory.appendingPathComponent("\(id.rawValue).log") }
     static func data(_ id: PluginID) -> URL { dataDirectory.appendingPathComponent(id.rawValue, isDirectory: true) }
     /// Secrets: one keychain service per plugin, the preference id as the account.
-    static func secretService(_ id: PluginID) -> String { "\(Brand.baseID).plugin.\(id.rawValue)" }
+    static func secretService(_ id: PluginID) -> String { "\(Brand.baseID).plugin.\(id.rawValue)" + keychainSuffix }
+}
+
+/// The language plugin texts are shown in: QDuo's own interface language (the
+/// language setting, else the one the app is showing), then the system's list.
+/// Not the system's list alone: on an English Mac with QDuo set to Chinese,
+/// a plugin's Chinese names must win, like every other label in QDuo.
+enum PluginLanguage {
+    static var preferred: [String] { [code] + Locale.preferredLanguages }
+    /// Sent to plugins as `locale` (`input.locale`, `initialize`).
+    static var code: String { LocalizationOverride.locale.identifier }
 }
 
 /// What the settings page and the action editor show about one plugin.
@@ -59,7 +77,7 @@ struct PluginInfo: Identifiable, Equatable {
     var installed: InstalledPlugin
     var state: State
     var name: String {
-        manifest?.name.resolved(preferredLanguages: Locale.preferredLanguages) ?? installed.id.rawValue
+        manifest?.name.resolved(preferredLanguages: PluginLanguage.preferred) ?? installed.id.rawValue
     }
 }
 
@@ -122,7 +140,7 @@ final class PluginRuntime {
             supervisor = PluginSupervisor(launcher: launcher, clock: clock, scheduler: clock, memory: RusageMemoryProbe(),
                                           services: services, delegate: services,
                                           configuration: SupervisorConfiguration(qduoVersion: Brand.version,
-                                                                                 locale: Locale.preferredLanguages.first ?? "en",
+                                                                                 locale: PluginLanguage.code,
                                                                                  ownURLSchemes: ["qduo", "qduo-debug", Brand.urlScheme]))
             conditions = ConditionHostClient(launcher: launcher, clock: clock, scheduler: clock, memory: RusageMemoryProbe(),
                                              launch: LaunchSpec(executable: PluginPaths.conditionHost, arguments: [], environment: [:],
@@ -132,7 +150,7 @@ final class PluginRuntime {
                 if case .failure(let problem) = HostCopies.prepare(host) { log.error("plugins: \(problem)") }
             }
             if FileManager.default.isExecutableFile(atPath: PluginPaths.conditionHost) { conditions.start() }
-            records = InstallRecordStore(fileSystem: fs, keys: KeychainRecordKeyStore(service: "\(Brand.baseID).plugins",
+            records = InstallRecordStore(fileSystem: fs, keys: KeychainRecordKeyStore(service: PluginPaths.recordKeyService,
                                                                                        accessGroup: KeychainAccessGroup.resolved),
                                          directory: PluginPaths.pluginsDirectory.path, now: Date.init)
             try? fs.createDirectory(PluginPaths.pluginsDirectory.path)

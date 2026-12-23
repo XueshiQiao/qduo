@@ -2,7 +2,7 @@
   "$schema": "https://qduo.app/schema/plugin-1.json",
   "id": "com.example.claude-handoff",
   "name": { "en": "Hand to Claude Code", "zh-Hans": "交给 Claude Code" },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": { "en": "Ask Claude Code about the selection; it keeps working after you close the panel.",
                    "zh-Hans": "把选中的内容交给 Claude Code 处理；关掉面板后它会继续在后台做完。" },
   "author": "QDuo examples",

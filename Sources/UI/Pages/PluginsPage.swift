@@ -149,7 +149,7 @@ private struct PluginCard: View {
                     if isDevelopment { tag(L("plugins.page.development"), .orange) }
                     if manifest?.runtime.isProcess == true { tag(L("plugins.page.process"), .gray) }
                 }
-                if let description = manifest?.description?.resolved(preferredLanguages: Locale.preferredLanguages) {
+                if let description = manifest?.description?.resolved(preferredLanguages: PluginLanguage.preferred) {
                     Text(description).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 stateLine
@@ -197,7 +197,9 @@ private struct PluginCard: View {
             } else if onRing.isEmpty {
                 Button(L("plugins.page.addToRing")) {
                     let added = PluginRuntime.addToRing(plugin.id, action, in: actions)
-                    report(PageStatus(text: String(format: L("plugins.page.added"), added.title), ok: true))
+                    // Say when it shows, too: "on the ring" is not "on every ring".
+                    let when = WhenWording.sentence(action.when.map(JSONValue.init)) ?? L("plugins.page.alwaysShown")
+                    report(PageStatus(text: String(format: L("plugins.page.added"), added.title) + " " + when, ok: true))
                 }
             } else {
                 HStack(spacing: 8) {
@@ -213,7 +215,7 @@ private struct PluginCard: View {
             HStack(spacing: 10) {
                 IconTile(symbol: symbol, color: .indigo)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(action.title.resolved(preferredLanguages: Locale.preferredLanguages))
+                    Text(action.title.resolved(preferredLanguages: PluginLanguage.preferred))
                     Text(action.buttonOnly ? L("plugins.page.buttonOnly")
                          : WhenWording.sentence(action.when.map(JSONValue.init)) ?? L("plugins.page.alwaysShown"))
                         .font(.caption).foregroundStyle(.secondary)
@@ -357,7 +359,7 @@ private struct PreferenceRow: View {
     @State private var secretDraft = ""
     @State private var secretSaved: Bool?
 
-    private var title: String { preference.title.resolved(preferredLanguages: Locale.preferredLanguages) }
+    private var title: String { preference.title.resolved(preferredLanguages: PluginLanguage.preferred) }
 
     private var current: JSONValue? {
         PluginSettings.current().preferences(plugin)[preference.id] ?? preference.defaultValue.map(JSONValue.init)
@@ -384,7 +386,7 @@ private struct PreferenceRow: View {
             case .choice:
                 Picker(selection: Binding(get: { current?.stringValue ?? "" }, set: { write(.string($0)) })) {
                     ForEach(preference.choices, id: \.value) { choice in
-                        Text(choice.title.resolved(preferredLanguages: Locale.preferredLanguages)).tag(choice.value)
+                        Text(choice.title.resolved(preferredLanguages: PluginLanguage.preferred)).tag(choice.value)
                     }
                 } label: { label }
             case .number:
@@ -418,7 +420,7 @@ private struct PreferenceRow: View {
                 .task { loadSecretState() }
             }
         }
-        .help(preference.description?.resolved(preferredLanguages: Locale.preferredLanguages) ?? "")
+        .help(preference.description?.resolved(preferredLanguages: PluginLanguage.preferred) ?? "")
     }
 
     private func write(_ value: JSONValue) {

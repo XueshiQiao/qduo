@@ -493,7 +493,7 @@ struct ActionEditorView: View {
                         Text(draft.pluginAction ?? "").tag(draft.pluginAction ?? "")
                     }
                     ForEach(manifest.actions.filter { !$0.buttonOnly || $0.id == draft.pluginAction }, id: \.id) { action in
-                        Text(action.title.resolved(preferredLanguages: Locale.preferredLanguages)).tag(action.id)
+                        Text(action.title.resolved(preferredLanguages: PluginLanguage.preferred)).tag(action.id)
                     }
                 }
             } else if draft.plugin != nil {

@@ -170,7 +170,7 @@ extension PluginRuntime {
                 let keychain = KeychainStore(service: PluginPaths.secretService(id))
                 removedSecrets.forEach { keychain.remove($0) }
                 reload()
-                let name = manifest.name.resolved(preferredLanguages: Locale.preferredLanguages)
+                let name = manifest.name.resolved(preferredLanguages: PluginLanguage.preferred)
                 onMain(reply, .done(String(format: L("plugins.manage.installed"), name, manifest.version.description, id.rawValue)))
             }
         }
@@ -345,7 +345,7 @@ extension PluginRuntime {
     static func addToRing(_ plugin: PluginID, _ action: PluginManifest.Action, in store: ActionStore) -> PopBarActionConfig {
         var symbol = "puzzlepiece.extension"
         if case .symbol(let name)? = action.icon { symbol = name }
-        var config = PopBarActionConfig(title: action.title.resolved(preferredLanguages: Locale.preferredLanguages),
+        var config = PopBarActionConfig(title: action.title.resolved(preferredLanguages: PluginLanguage.preferred),
                                         iconSymbol: symbol, kind: .plugin)
         config.plugin = plugin.rawValue
         config.pluginAction = action.id
@@ -400,7 +400,7 @@ extension PluginRuntime {
         if case .process(let words, _) = manifest.runtime { command = words.joined(separator: " ") }
         let added = existing.map { PermissionWording.lines(for: $0.granted.additions(in: manifest.permissions)) } ?? []
         return PluginApproval(kind: kind, id: manifest.id.rawValue,
-                              name: manifest.name.resolved(preferredLanguages: Locale.preferredLanguages),
+                              name: manifest.name.resolved(preferredLanguages: PluginLanguage.preferred),
                               author: manifest.author, version: manifest.version.description, source: source,
                               command: command, permissions: PermissionWording.lines(for: manifest.permissions),
                               added: added, warnings: warnings, quarantined: quarantined)

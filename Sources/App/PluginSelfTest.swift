@@ -165,6 +165,8 @@ enum PluginSelfTest {
         check(!forAddress.contains("copySummary"), "a button-only action never shows on the ring")
         let forText = await shown(store.actions, text: "hello world", app: "com.apple.TextEdit")
         check(Set(forText) == ["translate", "ask"], "plain text in TextEdit hides the web summary", forText.joined(separator: ", "))
+        let withLink = await shown(store.actions, text: "see https://example.com for more", app: "com.apple.TextEdit")
+        check(withLink.contains("summarize"), "text with a link in it shows the web summary", withLink.joined(separator: ", "))
         let inBrowser = await shown(store.actions, text: "hello world", app: "com.apple.Safari")
         check(inBrowser.contains("summarize"), "plain text in Safari shows the web summary", inBrowser.joined(separator: ", "))
         // Twice more: the first call may have warmed the conditions host up.
@@ -181,6 +183,19 @@ enum PluginSelfTest {
         let summaryBadge = store.actions.first { $0.pluginAction == "summarize" }.flatMap(runtime.model.badge(for:))
         check(askBadge == .development && summaryBadge == nil, "ring marks: hammer for development, none for installed",
               badges.joined(separator: "; "))
+
+        // Plugin texts follow QDuo's interface language, not the system's.
+        if PluginLanguage.code.hasPrefix("zh") {
+            let names = runtime.model.plugins.map(\.name)
+            check(names.contains("网页总结") && names.contains("DeepL 翻译") && names.contains("交给 Claude Code"),
+                  "with QDuo in Chinese, plugin names are the Chinese ones", names.joined(separator: ", "))
+            let prefs = info("com.example.deepl")?.manifest?.preferences.map { $0.title.resolved(preferredLanguages: PluginLanguage.preferred) } ?? []
+            check(prefs.contains("语气"), "and so are their settings' labels", prefs.joined(separator: ", "))
+        } else {
+            say("note  QDuo's interface is not Chinese (\(PluginLanguage.code)): the Chinese-name checks are skipped")
+        }
+        let chinese = await run("com.example.deepl", "translate", text: "Hallo Welt", locale: "zh-Hans")
+        check(chinese.failure?.contains("请在插件设置里") == true, "a call made in Chinese answers in Chinese", chinese.describe)
 
         // 3. Running
         let deepl = await run("com.example.deepl", "translate", text: "Hallo Welt")
@@ -280,12 +295,12 @@ enum PluginSelfTest {
     }
 
     private static func run(_ plugin: String, _ action: String, text: String, input: String? = nil,
-                            timeout: Double = 30) async -> Run {
+                            locale: String = "en", timeout: Double = 30) async -> Run {
         guard case .success(let id) = PluginID.parse(plugin) else { return Run(failure: "bad id") }
         let ui = CaptureUI(input: input)
         let outcome: CallOutcome? = await withCheckedContinuation { continuation in
             var resumed = false
-            let call = PluginRuntime.shared.runAction(id, action: action, context: PluginContext(text: text, trigger: .selection, locale: "en"),
+            let call = PluginRuntime.shared.runAction(id, action: action, context: PluginContext(text: text, trigger: .selection, locale: locale),
                                                       data: nil, ui: ui) { outcome in
                 guard !resumed else { return }
                 resumed = true

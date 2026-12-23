@@ -47,10 +47,18 @@ def notify(method, params):
     send({"method": method, "params": params})
 
 
+def say(context, english, chinese):
+    """Messages in QDuo's interface language (context["locale"])."""
+    return chinese if context.get("locale", "").lower().startswith("zh") else english
+
+
 def run_ask(call, context):
     try:
-        instruction = ask_qduo("ui.input", {"call": call, "title": "What should Claude Code do with it?",
-                                            "placeholder": "Explain this, fix it, turn it into a script…", "multiline": True})
+        instruction = ask_qduo("ui.input", {"call": call,
+                                            "title": say(context, "What should Claude Code do with it?", "要 Claude Code 做什么？"),
+                                            "placeholder": say(context, "Explain this, fix it, turn it into a script…",
+                                                               "解释一下、修好它、写成脚本……"),
+                                            "multiline": True})
     except RuntimeError as error:
         if len(error.args) > 1 and error.args[1] == -32002:   # the user closed the panel
             return None
@@ -68,8 +76,10 @@ def run_ask(call, context):
     process.wait()
     _running.pop(call, None)
     if process.returncode != 0:
-        raise RuntimeError("claude exited with code %d: %s" % (process.returncode, process.stderr.read().strip()[-500:]))
-    notify("ui.notify", {"call": call, "title": "Claude Code is done", "body": instruction[:80]})
+        raise RuntimeError(say(context, "claude exited with code %d: %s", "claude 退出了，返回码 %d：%s")
+                           % (process.returncode, process.stderr.read().strip()[-500:]))
+    notify("ui.notify", {"call": call, "title": say(context, "Claude Code is done", "Claude Code 做完了"),
+                         "body": instruction[:80]})
     return {"type": "keep"}
 
 

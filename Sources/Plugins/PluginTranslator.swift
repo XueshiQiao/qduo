@@ -73,7 +73,7 @@ enum PluginTranslator {
         PluginRuntime.shared.model.plugins.flatMap { plugin in
             (plugin.manifest?.translators ?? []).map { t in
                 (PluginTranslatorRules.engine(plugin: plugin.id.rawValue, translator: t.id),
-                 t.title.resolved(preferredLanguages: Locale.preferredLanguages) + " (\(plugin.name))", t.languages)
+                 t.title.resolved(preferredLanguages: PluginLanguage.preferred) + " (\(plugin.name))", t.languages)
             }
         }
     }

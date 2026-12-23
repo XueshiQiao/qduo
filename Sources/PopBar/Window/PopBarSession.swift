@@ -312,7 +312,7 @@ final class PopBarSession {
         pluginCallIsLong = declared?.longRunning ?? false
         if [.panel, .compare].contains(action.outputMode) { panel.applyPhase(.result("")) }
         let text = self.text, url = self.url, linked = self.linked
-        let locale = Locale.preferredLanguages.first ?? "en"
+        let locale = PluginLanguage.code
         let triggerValue = trigger ?? origin.flatMap { PluginContext.Trigger(rawValue: $0.trigger.rawValue) } ?? .selection
         let bridge = PluginPanelBridge(session: self, action: action, isCurrent: isCurrent)
         Task.detached { [weak self] in

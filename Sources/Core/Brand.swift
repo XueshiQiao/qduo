@@ -94,8 +94,21 @@ enum Brand {
     /// meant to be opened in an editor, diffed, and symlinked into a dotfiles repo.
     /// Keyed off `baseID`, so Debug and Release read the same one.
     static var configDirectory: URL {
-        home.appendingPathComponent(".config/\(slug)", isDirectory: true)
+        if let root = selfTestRoot { return root.appendingPathComponent("config", isDirectory: true) }
+        return home.appendingPathComponent(".config/\(slug)", isDirectory: true)
     }
+
+    /// Debug builds only: `QDUO_SELFTEST_ROOT=<folder>` (scripts/plugin-selftest.sh)
+    /// gives the plugin self-test a config, plugins folder and keychain names of
+    /// its own, so it never touches the user's setup. Always nil in Release.
+    static let selfTestRoot: URL? = {
+        #if DEBUG
+        guard let path = ProcessInfo.processInfo.environment["QDUO_SELFTEST_ROOT"], !path.isEmpty else { return nil }
+        return URL(fileURLWithPath: path, isDirectory: true)
+        #else
+        return nil
+        #endif
+    }()
 
     /// Keychain service for the LLM API keys. Off `baseID`, so the keys survive
     /// switching between Debug and Release.

@@ -14,9 +14,15 @@ function autoTarget(text) {
   return /[\u3400-\u9fff]/.test(text) ? 'en' : 'zh-Hans'
 }
 
-async function translate(qduo, text, to, from, signal) {
+/** Messages in QDuo's interface language. Translator calls carry no
+ *  language (the API gives it only to actions), so they are in English. */
+function say(locale, english, chinese) {
+  return /^zh/i.test(locale || '') ? chinese : english
+}
+
+async function translate(qduo, text, to, from, signal, locale) {
   const key = await qduo.secrets.get('apiKey')
-  if (!key) throw new Error('Add your DeepL API key in the plugin settings')
+  if (!key) throw new Error(say(locale, 'Add your DeepL API key in the plugin settings', '请在插件设置里填写 DeepL API Key'))
   const base = qduo.preferences.endpoint || (key.endsWith(':fx') ? 'https://api-free.deepl.com' : 'https://api.deepl.com')
   const body = { text: [text], target_lang: DEEPL[to] || to.toUpperCase() }
   if (from) body.source_lang = (DEEPL[from] || from).split('-')[0]
@@ -28,9 +34,10 @@ async function translate(qduo, text, to, from, signal) {
     body: JSON.stringify(body),
     signal
   })
-  if (response.status === 403) throw new Error('DeepL refused the API key (403): check it in the plugin settings')
-  if (response.status === 456) throw new Error('The DeepL quota for this month is used up (456)')
-  if (!response.ok) throw new Error('DeepL answered ' + response.status)
+  if (response.status === 403) throw new Error(say(locale, 'DeepL refused the API key (403): check it in the plugin settings',
+                                                         'DeepL 拒绝了这个 API Key（403），请在插件设置里检查'))
+  if (response.status === 456) throw new Error(say(locale, 'The DeepL quota for this month is used up (456)', '这个月的 DeepL 额度用完了（456）'))
+  if (!response.ok) throw new Error(say(locale, 'DeepL answered ', 'DeepL 返回了 ') + response.status)
   const data = await response.json()
   return data.translations.map(t => t.text).join('\n')
 }
@@ -38,7 +45,7 @@ async function translate(qduo, text, to, from, signal) {
 /** @type {import("../../../sdk/typescript/qduo").Plugin} */
 module.exports = {
   actions: {
-    translate: (input, qduo) => translate(qduo, input.text, autoTarget(input.text), null, input.signal)
+    translate: (input, qduo) => translate(qduo, input.text, autoTarget(input.text), null, input.signal, input.locale)
   },
   services: {
     translators: {

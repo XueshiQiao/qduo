@@ -53,7 +53,7 @@ extension AgentCLIEnvironment {
         let loop = ThreadRunLoop()
         let records = {
             InstallRecordStore(fileSystem: fs,
-                               keys: KeychainRecordKeyStore(service: "\(Brand.baseID).plugins",
+                               keys: KeychainRecordKeyStore(service: PluginPaths.recordKeyService,
                                                             accessGroup: KeychainAccessGroup.resolved),
                                directory: PluginPaths.pluginsDirectory.path, now: Date.init).load()
         }
@@ -68,7 +68,7 @@ extension AgentCLIEnvironment {
             realSecret: { id, key in env.sandboxed ? nil : KeychainStore(service: PluginPaths.secretService(id)).get(key) },
             liveAI: env.sandboxed ? nil : CLILiveAI(loop: loop),
             hostExecutable: PluginPaths.pluginHost, sandboxed: env.sandboxed, qduoVersion: Brand.version,
-            locale: Locale.preferredLanguages.first ?? "en", ownURLSchemes: ["qduo", "qduo-debug", Brand.urlScheme],
+            locale: PluginLanguage.code, ownURLSchemes: ["qduo", "qduo-debug", Brand.urlScheme],
             toolPath: loginPath())
         let channel = IPCPluginChannel(ipc: env.ipc, configPath: AgentIPC.canonicalPath(env.location.configURL),
                                        canReach: env.canReachApp, wait: env.confirmWait)

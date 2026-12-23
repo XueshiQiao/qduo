@@ -2,9 +2,14 @@
 // Shows: `when` with conditions.js, the browser context, fetch, ai.stream into
 // the panel, and a button under the result that starts a new call.
 
+/** The page to summarize: the selected address, else the first web address
+ *  in the selected text, else the page the browser shows. */
 function pageAddress(input) {
   const selected = input.text.trim()
   if (/^https?:\/\/\S+$/i.test(selected)) return selected
+  const inText = selected.match(/https?:\/\/[^\s<>"'）)】」]+/i)
+  if (inText) return inText[0]
+  if (input.links && input.links.inText && input.links.inText.length > 0) return input.links.inText[0]
   if (input.browser && input.browser.url) return input.browser.url
   return null
 }
@@ -22,6 +27,11 @@ function htmlToText(html) {
     .join('\n')
 }
 
+/** Messages in QDuo's interface language (`input.locale`), Chinese or English. */
+function say(input, english, chinese) {
+  return /^zh/i.test(input.locale || '') ? chinese : english
+}
+
 function language(input, qduo) {
   const chosen = qduo.preferences.language
   return chosen && chosen !== 'auto' ? chosen : input.locale
@@ -32,12 +42,13 @@ module.exports = {
   actions: {
     summarize: async (input, qduo) => {
       const address = pageAddress(input)
-      if (!address) throw new Error('Select a web address, or select text on a page in your browser')
-      qduo.ui.progress('Reading ' + address)
+      if (!address) throw new Error(say(input, 'Select a web address, or select text on a page in your browser',
+                                        '请选中一个网址，或者在浏览器里选中网页上的文字'))
+      qduo.ui.progress(say(input, 'Reading ', '正在读取 ') + address)
       const response = await fetch(address, { headers: { Accept: 'text/html' }, signal: input.signal })
-      if (!response.ok) throw new Error('The page answered ' + response.status)
+      if (!response.ok) throw new Error(say(input, 'The page answered ', '网页返回了 ') + response.status)
       const text = htmlToText(await response.text()).slice(0, 20000)
-      if (!text) throw new Error('The page has no readable text')
+      if (!text) throw new Error(say(input, 'The page has no readable text', '这个网页没有可读的文字'))
 
       let summary = ''
       const stream = qduo.ai.stream({
@@ -48,14 +59,14 @@ module.exports = {
         summary = chunk.text
         qduo.ui.set(summary)
       }
-      qduo.ui.addButton({ title: 'Copy summary', action: 'copySummary', data: { summary } })
+      qduo.ui.addButton({ title: say(input, 'Copy summary', '复制总结'), action: 'copySummary', data: { summary } })
       return undefined // keep what the panel shows
     },
 
     /** The button's call: a new call with the summary as its data. */
     copySummary: async (input, qduo, data) => {
       await qduo.copy(data.summary)
-      qduo.ui.notify('Summary copied')
+      qduo.ui.notify(say(input, 'Summary copied', '总结已复制'))
       return null
     }
   }
