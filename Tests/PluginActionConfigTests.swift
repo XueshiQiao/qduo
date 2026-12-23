@@ -338,11 +338,12 @@ final class ButtonOnlyActionTests: XCTestCase {
 /// What QDuo hands a plugin about the selection (PluginContextFacts).
 final class PluginContextFactsTests: XCTestCase {
     func testAddressesAreCompleteAndWebOnly() {
-        XCTAssertEqual(PluginContextFacts.webAddresses(in: "example.com", linked: []), ["http://example.com"])
+        XCTAssertEqual(PluginContextFacts.webAddresses(in: "example.com", linked: []), ["https://example.com"])
         XCTAssertEqual(PluginContextFacts.webAddresses(in: "https://example.com/a?b=1", linked: []), ["https://example.com/a?b=1"])
-        XCTAssertEqual(PluginContextFacts.webAddresses(in: "（example.com）", linked: []), ["http://example.com"])
+        XCTAssertEqual(PluginContextFacts.webAddresses(in: "（example.com）", linked: []), ["https://example.com"])
         XCTAssertEqual(PluginContextFacts.webAddresses(in: "see example.org and https://example.net/x for more", linked: []),
-                       ["http://example.org", "https://example.net/x"])
+                       ["https://example.org", "https://example.net/x"])
+        XCTAssertEqual(PluginContextFacts.webAddresses(in: "http://example.com/plain", linked: []), ["http://example.com/plain"])
         XCTAssertEqual(PluginContextFacts.webAddresses(in: "hello world", linked: []), [])
         XCTAssertEqual(PluginContextFacts.webAddresses(in: "mail me@example.com or call", linked: []), [])
         XCTAssertEqual(PluginContextFacts.webAddresses(in: "ftp://example.com/file", linked: []), [])
