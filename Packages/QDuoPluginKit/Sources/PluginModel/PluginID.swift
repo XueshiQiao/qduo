@@ -8,7 +8,7 @@ public struct PluginID: Hashable, Comparable, Sendable, CustomStringConvertible 
     public let rawValue: String
 
     public static let maxLength = 100
-    public static let reservedPrefixes = ["app.qduo.", "me.xueshi."]
+    public static let reservedPrefixes = ["app.qduo.", "me.xueshi.", "dev.xueshi."]
 
     /// Why a string is not a valid id.
     public enum Problem: String, Error, Equatable, Sendable {

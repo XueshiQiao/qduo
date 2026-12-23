@@ -24,6 +24,12 @@ enum PluginPaths {
         (Brand.selfTestRoot ?? Brand.supportDirectory).appendingPathComponent("plugin-processes.json")
     }
     static var helpers: URL { Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers", isDirectory: true) }
+    /// The plugins QDuo ships (plugins/builtin in the repository).
+    static var builtinDirectory: URL? { Bundle.main.resourceURL?.appendingPathComponent("builtin", isDirectory: true) }
+    /// Which built-in plugins QDuo installed, and at what version: one the
+    /// user uninstalled stays uninstalled.
+    static var builtinRecord: URL { pluginsDirectory.appendingPathComponent(".builtin.json") }
+
     /// The copies that run, outside QDuo.app (`HostCopies`, which makes them).
     static var pluginHost: String { HostCopies.directory.appendingPathComponent("QDuoPluginHost").path }
     static var conditionHost: String { HostCopies.directory.appendingPathComponent("QDuoConditionHost").path }
@@ -76,6 +82,8 @@ struct PluginInfo: Identifiable, Equatable {
     var manifest: PluginManifest?
     var installed: InstalledPlugin
     var state: State
+    /// Shipped with QDuo and installed by it.
+    var builtIn = false
     var name: String {
         manifest?.name.resolved(preferredLanguages: PluginLanguage.preferred) ?? installed.id.rawValue
     }
@@ -158,6 +166,7 @@ final class PluginRuntime {
             LoginShellRunner.path(shell: ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh") { [self] path in
                 queue.async { [self] in
                     if let path { loginPath = path }
+                    installBuiltins()
                     reload()
                 }
             }
@@ -191,6 +200,10 @@ final class PluginRuntime {
             }
         }
         for id in loaded.keys where infos[id] == nil { drop(id) }
+        let builtIns = Set(readBuiltinRecord().keys)
+        for id in infos.keys where builtIns.contains(id.rawValue) && infos[id]?.installed.mode == .installed {
+            infos[id]?.builtIn = true
+        }
         loaded = infos
         updateWatchers()
         let snapshot = infos.values.sorted { $0.id < $1.id }

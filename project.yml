@@ -81,6 +81,11 @@ targets:
       - path: skill
         type: folder
         buildPhase: resources
+      # The plugins QDuo ships, copied to Contents/Resources/builtin and
+      # installed at launch (PluginRuntime.installBuiltins).
+      - path: plugins/builtin
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: *APP_NAME

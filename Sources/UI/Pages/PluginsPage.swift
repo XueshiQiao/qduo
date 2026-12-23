@@ -145,6 +145,7 @@ private struct PluginCard: View {
                 HStack(spacing: 6) {
                     Text(plugin.name)
                     Text(plugin.installed.version.description).foregroundStyle(.secondary)
+                    if plugin.builtIn { tag(L("plugins.page.builtIn"), .blue) }
                     if isDevelopment { tag(L("plugins.page.development"), .orange) }
                     if manifest?.runtime.isProcess == true { tag(L("plugins.page.process"), .gray) }
                 }

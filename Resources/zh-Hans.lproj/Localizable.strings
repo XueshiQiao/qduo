@@ -1017,3 +1017,5 @@
 "plugins.page.footer.switch" = "插件打开后，它的动作会自动出现在圆环上；可以在 设置 › 动作 里调整位置、放进分组。插件关掉后，这些动作从圆环上消失，位置保留。";
 "aisetup.ex.pluginGitHub.title" = "写插件：GitHub 仓库速览";
 "aisetup.ex.pluginDictionary.title" = "写插件：查英文单词";
+"popbar.action.calculate" = "计算";
+"plugins.page.builtIn" = "QDuo 自带";

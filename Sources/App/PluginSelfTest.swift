@@ -118,7 +118,20 @@ enum PluginSelfTest {
         ipc.start()
         defer { _ = ipc }
         await wait(3)
-        let leftovers = await infos()
+        // QDuo's own plugins are there from the start; nothing else may be.
+        let atStart = await infos()
+        let builtIn = atStart.filter(\.builtIn)
+        check(builtIn.contains { $0.id.rawValue == DefaultActions.calculatorPlugin && $0.state == .ready },
+              "the built-in calculator is installed by itself and ready", atStart.map { "\($0.id.rawValue): \($0.state.text)" }.joined(separator: "; "))
+        let onRingAtStart = await until { state.actions.actions.contains { $0.plugin == DefaultActions.calculatorPlugin } }
+        check(onRingAtStart, "and its Calculate action is on the ring")
+        let sum = await run(DefaultActions.calculatorPlugin, "calculate", text: "(1+2)*3^2 - 10%")
+        check(sum.lastPanel == "26.9", "Calculate works: (1+2)*3^2 - 10% = 26.9", sum.describe + " " + sum.lastPanel)
+        let mathShown = await shown(state.actions.actions, text: "1,234.5 × 2 =", app: "com.apple.TextEdit")
+        let phoneShown = await shown(state.actions.actions, text: "138-1234-5678", app: "com.apple.TextEdit")
+        check(mathShown.contains("calculate") && !phoneShown.contains("calculate"),
+              "Calculate shows for an expression, not for a phone number")
+        let leftovers = atStart.filter { !$0.builtIn }
         guard leftovers.isEmpty else {
             // Never touch the user's own plugins: the test installs and removes.
             check(false, "no plugin may be installed before the test (it removes what it installs); uninstall first",
@@ -296,7 +309,7 @@ enum PluginSelfTest {
         for item in store.actions where item.kind == .plugin && ["ask", "copySummary"].contains(item.pluginAction ?? "") {
             store.delete(id: item.id)
         }
-        check(await until { runtime.model.plugins.isEmpty }, "nothing is left installed")
+        check(await until { runtime.model.plugins.allSatisfy(\.builtIn) }, "nothing but the built-in plugins is left installed")
         PluginConfirmWindow.selfTestAnswer = nil
     }
 

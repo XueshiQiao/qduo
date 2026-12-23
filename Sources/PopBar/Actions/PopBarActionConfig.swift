@@ -424,12 +424,24 @@ enum DefaultActions {
             polishAction(),
             PopBarActionConfig(title: L("popbar.action.explain"), iconSymbol: "lightbulb",
                                kind: .ai, prompt: explainPrompt),
+            calculatorAction(),
             toolsGroup(),
             searchAction(),
             speakAction(),
             PopBarActionConfig(title: L("popbar.action.copy"), iconSymbol: "doc.on.doc",
                                kind: .copy),
         ]
+    }
+
+    /// The built-in calculator plugin (plugins/builtin): shows only when the
+    /// selection looks like an expression, so it costs the ring nothing otherwise.
+    static let calculatorPlugin = "dev.xueshi.calc"
+
+    static func calculatorAction() -> PopBarActionConfig {
+        var a = PopBarActionConfig(title: L("popbar.action.calculate"), iconSymbol: "function", kind: .plugin)
+        a.plugin = calculatorPlugin
+        a.pluginAction = "calculate"
+        return a
     }
 
     /// Polish rewrites the selection, so it shows what it changed before Replace

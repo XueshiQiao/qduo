@@ -344,7 +344,10 @@ final class ActionRoundTripTests: XCTestCase {
 
     func testTheDefaultsFoldTheLessUsedActionsIntoOneToolsGroup() throws {
         let seed = DefaultActions.seed()
-        XCTAssertEqual(seed.map(\.kind), [.ai, .ai, .ai, .group, .openURL, .speak, .copy])
+        XCTAssertEqual(seed.map(\.kind), [.ai, .ai, .ai, .plugin, .group, .openURL, .speak, .copy])
+        // The built-in calculator, which shows only for an expression.
+        XCTAssertEqual(seed[3].plugin, DefaultActions.calculatorPlugin)
+        XCTAssertEqual(seed[3].pluginAction, "calculate")
         let group = try XCTUnwrap(seed.first { $0.kind == .group })
         XCTAssertEqual(group.children.map(\.kind), [.webPreview, .settings, .openURL])
         // The third is ChatGPT, asked with the selection.
@@ -357,7 +360,7 @@ final class ActionRoundTripTests: XCTestCase {
 
     func testTheDefaultPolishComparesBeforeReplacing() {
         let seed = DefaultActions.seed()
-        XCTAssertEqual(seed.map(\.outputMode), [.panel, .compare, .panel, .panel, .panel, .panel, .panel])
+        XCTAssertEqual(seed.map(\.outputMode), [.panel, .compare, .panel, .panel, .panel, .panel, .panel, .panel])
     }
 
     func testAnEmptyListRoundTripsAsEmpty() throws {

@@ -70,6 +70,54 @@ extension PluginRuntime {
         }
     }
 
+    // MARK: Built-in plugins
+
+    func readBuiltinRecord() -> [String: String] {
+        guard let data = try? fs.contents(of: PluginPaths.builtinRecord.path),
+              case .object(let o)? = try? PluginModel.JSONValue.parse(data) else { return [:] }
+        return o.compactMapValues(\.stringValue)
+    }
+
+    /// Installs (or updates) the plugins QDuo ships, without a window: they
+    /// are QDuo's own code, signed with it. One the user uninstalled is not
+    /// installed again. On the queue, before the first load.
+    func installBuiltins() {
+        guard let directory = PluginPaths.builtinDirectory,
+              let folders = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return }
+        var record = readBuiltinRecord()
+        let before = record
+        for name in folders.sorted() where !name.hasPrefix(".") {
+            let folder = directory.appendingPathComponent(name).path
+            let stager = self.stager
+            guard case .success(let staged) = stager.stage(.folder(folder)) else {
+                log.error("plugins: the built-in plugin \(name) does not pass its checks")
+                continue
+            }
+            let id = staged.manifest.id.rawValue
+            guard case .success(let installedRecord) = currentRecord() else { stager.discard(staged); return }
+            let existing = installedRecord.plugins[staged.manifest.id]
+            let ours = record[id] != nil
+            let install: Bool
+            switch existing {
+            case nil: install = !ours                               // never installed, or the user removed it
+            case let e?: install = ours && e.mode == .installed && e.version < staged.manifest.version
+            }
+            guard install else { stager.discard(staged); continue }
+            do {
+                _ = try installer.commit(staged, granted: staged.manifest.permissions, record: installedRecord)
+                record[id] = staged.manifest.version.description
+                log.info("plugins: installed the built-in \(id) \(staged.manifest.version)")
+            } catch {
+                stager.discard(staged)
+                log.error("plugins: could not install the built-in \(id): \(error)")
+            }
+        }
+        if record != before {
+            let json = PluginModel.JSONValue.object(record.mapValues { .string($0) })
+            try? fs.write(json.serialized(), to: PluginPaths.builtinRecord.path)
+        }
+    }
+
     // MARK: Install
 
     /// Installs a folder or a `.qduoplugin` file after the user agrees.

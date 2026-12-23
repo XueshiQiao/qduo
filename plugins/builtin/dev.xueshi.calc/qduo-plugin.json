@@ -1,0 +1,32 @@
+{
+  "$schema": "https://qduo.app/schema/plugin-1.json",
+  "id": "dev.xueshi.calc",
+  "name": {
+    "en": "Calculator",
+    "zh-Hans": "计算器"
+  },
+  "version": "1.0.0",
+  "description": {
+    "en": "Calculate the selected expression and show the result.",
+    "zh-Hans": "计算选中的算式，直接显示结果。"
+  },
+  "author": "QDuo",
+  "runtime": "js",
+  "main": "main.js",
+  "conditions": "conditions.js",
+  "apiVersion": 1,
+  "actions": [
+    {
+      "id": "calculate",
+      "title": {
+        "en": "Calculate",
+        "zh-Hans": "计算"
+      },
+      "icon": "symbol:function",
+      "when": {
+        "js": "looksLikeMath"
+      },
+      "timeoutSeconds": 5
+    }
+  ]
+}

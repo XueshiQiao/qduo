@@ -1018,3 +1018,5 @@
 "plugins.page.footer.switch" = "Switched on, a plugin's actions are on the ring by themselves; move them or put them in groups in Settings › Actions. Switched off, they leave the ring and keep their place.";
 "aisetup.ex.pluginGitHub.title" = "Plugin: repo at a glance";
 "aisetup.ex.pluginDictionary.title" = "Plugin: look up a word";
+"popbar.action.calculate" = "Calculate";
+"plugins.page.builtIn" = "Built into QDuo";
