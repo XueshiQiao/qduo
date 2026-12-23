@@ -31,7 +31,7 @@ struct PluginsPage: View {
                 }
                 if let status { status.view }
             } footer: {
-                Text(L("plugins.page.footer.add"))
+                Text(L("plugins.page.footer.add") + "\n" + L("plugins.page.footer.switch"))
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -128,9 +128,8 @@ private struct PluginCard: View {
             if isDevelopment { folderRow }
             if let manifest {
                 ForEach(manifest.preferences, id: \.id) { PreferenceRow(plugin: plugin.id, preference: $0) }
-                // A button-only action is listed only when it is on the ring
-                // anyway (added before), so it can be taken off.
-                ForEach(manifest.actions.filter { !$0.buttonOnly || isOnRing($0) }, id: \.id) { actionRow($0) }
+                // Button-only actions are not ring actions: not listed.
+                ForEach(manifest.actions.filter { !$0.buttonOnly }, id: \.id) { actionRow($0) }
                 permissionsRow(manifest)
             }
             footerRow
@@ -184,44 +183,28 @@ private struct PluginCard: View {
         }
     }
 
-    /// An action of the plugin: when it shows, and whether it is on the ring.
+    /// An action of the plugin and when it shows. Switched on, the plugin's
+    /// actions are on the ring by themselves (PluginRing); one the user deleted
+    /// from the ring says so.
     private func actionRow(_ action: PluginManifest.Action) -> some View {
-        let onRing = PluginRuntime.ringActions(running: action.id, of: plugin.id, in: actions.actions)
+        let onRing = !PluginRuntime.ringActions(running: action.id, of: plugin.id, in: actions.actions).isEmpty
+        let deleted = !onRing && PluginSettings.current().placed(plugin.id).contains(action.id)
         var symbol = "puzzlepiece.extension"
         if case .symbol(let name)? = action.icon { symbol = name }
-        return LabeledContent {
-            if action.buttonOnly {
-                Button(L("plugins.page.removeFromRing")) {
-                    for item in onRing { actions.delete(id: item.id) }
-                }
-            } else if onRing.isEmpty {
-                Button(L("plugins.page.addToRing")) {
-                    let added = PluginRuntime.addToRing(plugin.id, action, in: actions)
-                    // Say when it shows, too: "on the ring" is not "on every ring".
-                    let when = WhenWording.sentence(action.when.map(JSONValue.init)) ?? L("plugins.page.alwaysShown")
-                    report(PageStatus(text: String(format: L("plugins.page.added"), added.title) + " " + when, ok: true))
-                }
-            } else {
-                HStack(spacing: 8) {
-                    Label(L("plugins.page.onRing"), systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .font(.callout)
-                    Button(L("plugins.page.removeFromRing")) {
-                        for item in onRing { actions.delete(id: item.id) }
-                    }
-                }
-            }
-        } label: {
-            HStack(spacing: 10) {
-                IconTile(symbol: symbol, color: .indigo)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(action.title.resolved(preferredLanguages: PluginLanguage.preferred))
-                    Text(action.buttonOnly ? L("plugins.page.buttonOnly")
-                         : WhenWording.sentence(action.when.map(JSONValue.init)) ?? L("plugins.page.alwaysShown"))
-                        .font(.caption).foregroundStyle(.secondary)
+        return HStack(spacing: 10) {
+            IconTile(symbol: symbol, color: .indigo)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(action.title.resolved(preferredLanguages: PluginLanguage.preferred))
+                Text(WhenWording.sentence(action.when.map(JSONValue.init)) ?? L("plugins.page.alwaysShown"))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if deleted {
+                    Text(L("plugins.page.deletedFromRing"))
+                        .font(.caption).foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            Spacer(minLength: 0)
         }
     }
 
@@ -267,10 +250,6 @@ private struct PluginCard: View {
         } label: {
             Text(plugin.id.rawValue).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
         }
-    }
-
-    private func isOnRing(_ action: PluginManifest.Action) -> Bool {
-        !PluginRuntime.ringActions(running: action.id, of: plugin.id, in: actions.actions).isEmpty
     }
 
     @ViewBuilder private var stateLine: some View {

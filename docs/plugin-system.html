@@ -220,7 +220,7 @@ com.example.claude-handoff/     ← 进程插件
 <tr><td><code>minQDuoVersion</code></td><td>否</td><td>QDuo 版本低于这个就装不上，提示升级。</td></tr>
 <tr><td><code>permissions</code></td><td>否</td><td>不写等于什么权限都不要。见第 12 节。</td></tr>
 <tr><td><code>preferences</code></td><td>否</td><td>插件的设置项，QDuo 在插件设置页里自动画出来。类型：<code>string</code>、<code>text</code>（多行）、<code>number</code>、<code>boolean</code>、<code>choice</code>、<code>secret</code>。<code>secret</code> 存钥匙串，不写进配置文件，不能有默认值。</td></tr>
-<tr><td><code>actions</code></td><td>否</td><td>插件提供的动作。<code>id</code> 在插件内唯一，只能是字母、数字、<code>_</code>、<code>-</code>。<code>when</code> 是默认的出现条件（第 9 节）；<code>timeoutSeconds</code> 见第 9 节；<code>longRunning: true</code> 表示长任务。<code>buttonOnly: true</code> 表示这个动作只给结果面板上的插件按钮用（比如「复制总结」）：设置页不提供「加到圆环上」，圆环上指向它的动作也不显示（2026-12-23 加）。</td></tr>
+<tr><td><code>actions</code></td><td>否</td><td>插件提供的动作。<code>id</code> 在插件内唯一，只能是字母、数字、<code>_</code>、<code>-</code>。<code>when</code> 是默认的出现条件（第 9 节）；<code>timeoutSeconds</code> 见第 9 节；<code>longRunning: true</code> 表示长任务。<code>buttonOnly: true</code> 表示这个动作只给结果面板上的插件按钮用（比如「复制总结」）：设置页不提供「加到圆环上」，圆环上指向它的动作也不显示（2026-12-23 加）。<br>没有单独的「加到圆环上」（2026-12-23 用户定）：插件打开时，它从没上过圆环的动作自动加到圆环最后，并记在配置的 <code>plugins.&lt;id&gt;.placed</code> 里；用户在圆环上删掉的不再加回；插件关掉时它的动作不在圆环上显示、在动作列表里原位保留并标「插件已停用」，打开后回到原位。</td></tr>
 <tr><td><code>services.translators</code></td><td>否</td><td>插件提供的翻译引擎。见第 10 节。</td></tr>
 </table>
 <p>一个插件至少要提供一个动作或者一个翻译引擎，否则装不上。清单里有 QDuo 不认识的字段：<code>plugin validate</code> 报一条警告（多半是拼错了），安装不受影响。</p>

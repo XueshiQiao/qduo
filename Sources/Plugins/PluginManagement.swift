@@ -355,9 +355,23 @@ extension PluginRuntime {
 
     /// The ring actions (groups included) that run this action of this plugin.
     static func ringActions(running action: String, of plugin: PluginID, in list: [PopBarActionConfig]) -> [PopBarActionConfig] {
-        list.flatMap { item -> [PopBarActionConfig] in
-            let own = item.kind == .plugin && item.plugin == plugin.rawValue && item.pluginAction == action ? [item] : []
-            return own + ringActions(running: action, of: plugin, in: item.children)
+        PluginRing.actions(running: action, of: plugin.rawValue, in: list)
+    }
+
+    /// Puts the actions of switched-on plugins on the ring once (PluginRing).
+    /// Runs on main after every load: install, update, switch on, development.
+    func placeOnRing() {
+        guard let store = actions else { return }
+        let settings = PluginSettings.current()
+        for plugin in model.plugins {
+            guard settings.enabled(plugin.id), let manifest = plugin.manifest else { continue }
+            let before = settings.placed(plugin.id)
+            let (add, placed) = PluginRing.toAdd(plugin: plugin.id.rawValue, actions: manifest.actions,
+                                                 ring: store.actions, placed: before)
+            for action in add { Self.addToRing(plugin.id, action, in: store) }
+            if placed != before {
+                PluginSettings.write(plugin.id) { $0["placed"] = .array(placed.sorted().map(JSONValue.string)) }
+            }
         }
     }
 

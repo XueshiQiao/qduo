@@ -136,21 +136,17 @@ enum PluginSelfTest {
         check(allReady, "all three are loaded and ready",
               runtime.model.plugins.map { "\($0.id.rawValue): \($0.state.text)" }.joined(separator: "; "))
 
-        // 2. The ring
+        // 2. The ring: switched on, the actions are there by themselves.
         let store = state.actions
-        for (id, action) in [("com.example.web-summary", "summarize"), ("com.example.deepl", "translate"),
-                             ("com.example.claude-handoff", "ask")] {
-            guard let plugin = info(id), let declared = plugin.manifest?.actions.first(where: { $0.id == action }) else {
-                check(false, "add \(action) to the ring", "not loaded"); continue
-            }
-            let before = PluginRuntime.ringActions(running: action, of: plugin.id, in: store.actions).count
-            let added = PluginRuntime.addToRing(plugin.id, declared, in: store)
-            let onRing = PluginRuntime.ringActions(running: action, of: plugin.id, in: store.actions)
-            check(onRing.count == before + 1 && onRing.contains { $0.id == added.id },
-                  "\(action) is on the ring after “Add to the Ring”")
-            if case .symbol(let name)? = declared.icon {
-                check(added.iconSymbol == name, "\(action) has the plugin's icon on the ring", added.iconSymbol)
-            }
+        let placedAll = await until {
+            ["summarize", "translate", "ask"].allSatisfy { action in store.actions.contains { $0.kind == .plugin && $0.pluginAction == action } }
+        }
+        check(placedAll, "installed plugins' actions are on the ring by themselves",
+              store.actions.filter { $0.kind == .plugin }.compactMap(\.pluginAction).joined(separator: ", "))
+        check(!store.actions.contains { $0.pluginAction == "copySummary" }, "a button-only action is not put on the ring")
+        for (action, symbol) in [("summarize", "doc.text.magnifyingglass"), ("translate", "character.bubble"), ("ask", "terminal")] {
+            let item = store.actions.first { $0.pluginAction == action }
+            check(item?.iconSymbol == symbol, "\(action) has the plugin's icon on the ring", item?.iconSymbol ?? "missing")
         }
         // A ring action pointing at a button-only action (added by hand, or
         // before the plugin said so) never shows.
@@ -229,13 +225,26 @@ enum PluginSelfTest {
         runtime.reload()
         let off = await until { info("com.example.web-summary")?.state == .switchedOff }
         check(off, "switching web-summary off")
-        let offBadge = store.actions.first { $0.pluginAction == "summarize" }.flatMap(runtime.model.badge(for:))
-        check(offBadge == .warning, "its ring action gets the warning mark")
+        let positionBefore = store.actions.firstIndex { $0.pluginAction == "summarize" }
+        let hidden = await shown(store.actions, text: "https://example.com", app: "com.apple.TextEdit")
+        check(!hidden.contains("summarize") && hidden.contains("translate"), "a switched-off plugin's actions leave the ring",
+              hidden.joined(separator: ", "))
+        check(positionBefore != nil && store.actions.firstIndex { $0.pluginAction == "summarize" } == positionBefore,
+              "and keep their place in the action list")
         let refused = await run("com.example.web-summary", "summarize", text: "https://example.com")
         check(refused.failure != nil, "a switched-off plugin does not run", refused.describe)
         PluginSettings.write(PluginID.parse("com.example.web-summary").value!) { $0.removeValue(forKey: "enabled") }
         runtime.reload()
         check(await until { info("com.example.web-summary")?.state == .ready }, "switching it on again")
+        let back = await shown(store.actions, text: "https://example.com", app: "com.apple.TextEdit")
+        check(back.contains("summarize"), "switched on again, its action is back on the ring", back.joined(separator: ", "))
+        check(store.actions.filter { $0.pluginAction == "summarize" }.count == 1, "and not added a second time")
+
+        // An action the user deletes from the ring is not put back.
+        for item in store.actions where item.pluginAction == "translate" { store.delete(id: item.id) }
+        runtime.reload()
+        await wait(2)
+        check(!store.actions.contains { $0.pluginAction == "translate" }, "an action deleted from the ring is not put back")
 
         // 5. The settings page, as it looks with these three
         render(AnyView(PluginsPage(actions: store).frame(width: 680).fixedSize(horizontal: false, vertical: true)),

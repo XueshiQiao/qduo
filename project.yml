@@ -281,6 +281,7 @@ targets:
       - path: Sources/Plugins/PluginTranslatorRules.swift
       - path: Sources/Plugins/WhenWording.swift
       - path: Sources/Plugins/PluginContextFacts.swift
+      - path: Sources/Plugins/PluginRing.swift
       - path: Sources/Core/AgentSetup/ConfigFiles.swift
       - path: Sources/Core/AgentSetup/AgentIPC.swift
       - path: Sources/Core/AgentSetup/AgentSandbox.swift

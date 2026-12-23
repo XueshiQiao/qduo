@@ -1012,3 +1012,7 @@
 "plugins.page.id" = "Id";
 "plugins.page.buttonOnly" = "Only for a button under the plugin's result; on the ring it never shows.";
 "when.anyOf" = ", or ";
+"popbar.tag.plugin" = "Plugin";
+"popbar.tag.pluginOff" = "Plugin off";
+"plugins.page.deletedFromRing" = "You deleted it from the ring, so it is not put back. To use it again, add an action of kind Plugin in Settings › Actions.";
+"plugins.page.footer.switch" = "Switched on, a plugin's actions are on the ring by themselves; move them or put them in groups in Settings › Actions. Switched off, they leave the ring and keep their place.";

@@ -194,7 +194,10 @@ final class PluginRuntime {
         loaded = infos
         updateWatchers()
         let snapshot = infos.values.sorted { $0.id < $1.id }
-        DispatchQueue.main.async { [self] in model.plugins = snapshot }
+        DispatchQueue.main.async { [self] in
+            model.plugins = snapshot
+            placeOnRing()
+        }
     }
 
     private func loadOne(_ entry: InstalledPlugin, settings: PluginSettings) -> PluginInfo {
@@ -412,6 +415,17 @@ struct PluginSettings {
 
     func preferences(_ id: PluginID) -> [String: JSONValue] {
         entries[id.rawValue]?.objectValue?["preferences"]?.objectValue ?? [:]
+    }
+
+    /// The ids of the plugins switched off in the config. Main only.
+    static func switchedOff() -> Set<String> {
+        Set(current().entries.compactMap { id, entry in entry.objectValue?["enabled"] == .bool(false) ? id : nil })
+    }
+
+    /// The plugin's action ids that have been put on the ring once
+    /// (`PluginRing.toAdd`): one the user deleted from the ring is not added back.
+    func placed(_ id: PluginID) -> Set<String> {
+        Set(entries[id.rawValue]?.objectValue?["placed"]?.arrayValue?.compactMap(\.stringValue) ?? [])
     }
 }
 

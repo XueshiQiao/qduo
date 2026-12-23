@@ -328,10 +328,13 @@ final class ButtonOnlyActionTests: XCTestCase {
           { "id": "d", "title": "Copy", "iconSymbol": "x", "kind": "copy" } ]
         """
         let actions = try JSONDecoder().decode([PopBarActionConfig].self, from: Data(json.utf8))
-        let kept = WhenFilter.removingButtonOnly(actions, manifests: ["com.example.p": manifest])
+        let kept = PluginRing.shown(actions, manifests: ["com.example.p": manifest], switchedOff: [])
         XCTAssertEqual(kept.map(\.id), ["a", "d"])   // the group lost its only child, so it goes too
         // Without the manifest (plugin not loaded) nothing is dropped here.
-        XCTAssertEqual(WhenFilter.removingButtonOnly(actions, manifests: [:]).map(\.id), ["a", "b", "g", "d"])
+        XCTAssertEqual(PluginRing.shown(actions, manifests: [:], switchedOff: []).map(\.id), ["a", "b", "g", "d"])
+        // A switched-off plugin: none of its actions show; the rest stay.
+        XCTAssertEqual(PluginRing.shown(actions, manifests: ["com.example.p": manifest], switchedOff: ["com.example.p"]).map(\.id),
+                       ["d"])
     }
 }
 
@@ -387,5 +390,47 @@ final class PluginContextFactsTests: XCTestCase {
         let untitled = Node("AXWebArea", url: "https://example.com", title: "", parent: window)
         XCTAssertNil(page(Node("AXStaticText", parent: untitled))?.title)
         XCTAssertNil(page(Node("AXStaticText", parent: Node("AXWebArea", parent: window))), "no address")
+    }
+}
+
+
+/// The switch decides what is on the ring (PluginRing.toAdd).
+final class PluginRingTests: XCTestCase {
+    private func manifest() throws -> PluginManifest {
+        let json = #"""
+        { "id": "com.example.p", "name": "P", "version": "1.0.0", "apiVersion": 1, "runtime": "js", "main": "main.js",
+          "actions": [ { "id": "go", "title": "Go" }, { "id": "two", "title": "Two" }, { "id": "copy", "title": "Copy", "buttonOnly": true } ] }
+        """#
+        return try XCTUnwrap(ManifestReader(qduoVersion: SemanticVersion("99.0.0")!, ownURLSchemes: []).read(Data(json.utf8)).manifest)
+    }
+
+    private func ring(_ json: String) throws -> [PopBarActionConfig] {
+        try JSONDecoder().decode([PopBarActionConfig].self, from: Data(json.utf8))
+    }
+
+    func testFirstTimeEveryRingActionIsAdded() throws {
+        let (add, placed) = PluginRing.toAdd(plugin: "com.example.p", actions: try manifest().actions, ring: [], placed: [])
+        XCTAssertEqual(add.map(\.id), ["go", "two"], "not the button-only one")
+        XCTAssertEqual(placed, ["go", "two"])
+    }
+
+    func testAnActionAlreadyOnTheRingAnywhereStaysWhereItIs() throws {
+        let list = try ring(#"[ { "id": "g", "title": "G", "iconSymbol": "x", "kind": "group", "children": [ { "id": "a", "title": "Go", "iconSymbol": "x", "kind": "plugin", "plugin": "com.example.p", "action": "go" } ] } ]"#)
+        let (add, placed) = PluginRing.toAdd(plugin: "com.example.p", actions: try manifest().actions, ring: list, placed: [])
+        XCTAssertEqual(add.map(\.id), ["two"])
+        XCTAssertEqual(placed, ["go", "two"])
+    }
+
+    func testAnActionTheUserDeletedIsNotAddedBack() throws {
+        let (add, placed) = PluginRing.toAdd(plugin: "com.example.p", actions: try manifest().actions, ring: [], placed: ["go"])
+        XCTAssertEqual(add.map(\.id), ["two"])
+        XCTAssertEqual(placed, ["go", "two"])
+        let (again, _) = PluginRing.toAdd(plugin: "com.example.p", actions: try manifest().actions, ring: [], placed: ["go", "two"])
+        XCTAssertEqual(again.map(\.id), [], "nothing on the ring, both placed before: nothing added")
+    }
+
+    func testActionsAreFoundInGroups() throws {
+        let list = try ring(#"[ { "id": "g", "title": "G", "iconSymbol": "x", "kind": "group", "children": [ { "id": "a", "title": "Go", "iconSymbol": "x", "kind": "plugin", "plugin": "com.example.p", "action": "go" } ] }, { "id": "b", "title": "Go", "iconSymbol": "x", "kind": "plugin", "plugin": "com.example.other", "action": "go" } ]"#)
+        XCTAssertEqual(PluginRing.actions(running: "go", of: "com.example.p", in: list).map(\.id), ["a"])
     }
 }

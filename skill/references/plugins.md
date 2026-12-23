@@ -65,13 +65,18 @@ cd com.yourname.word-count
 # edit qduo-plugin.json and main.js
 "$BIN" cli plugin validate .
 "$BIN" cli plugin run . run --text "some words to count"
-"$BIN" cli plugin dev .            # the user confirms once; the action appears in Settings › Plugins
+"$BIN" cli plugin dev .            # the user confirms once; the plugin's actions appear on the ring
 ```
 
-Then tell the user to add the action to the ring (Settings › Plugins ›
-Actions › Add to the Ring), or add it yourself with `cli apply` as an action
-of kind `plugin` (below). Keep development folders out of Documents, Desktop
-and Downloads: macOS asks the user before QDuo may read those.
+There is no separate "add to the ring" step: once a plugin is installed (or
+loaded with `dev`) and switched on, each of its actions that was never on the
+ring is put at the end of the ring, and QDuo remembers it (`plugins.<id>.placed`).
+The user can move it or put it into a group in Settings › Actions; one the user
+deletes is not put back. Switching the plugin off (Settings › Plugins, or
+`plugins.<id>.enabled: false`) takes its actions off the ring but keeps their
+place; switching it on brings them back there. Actions marked `buttonOnly` are
+never put on the ring. Keep development folders out of Documents, Desktop and
+Downloads: macOS asks the user before QDuo may read those.
 
 ## The manifest: `qduo-plugin.json`
 

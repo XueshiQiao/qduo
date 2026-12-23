@@ -4,6 +4,9 @@ import SwiftUI
 /// that belongs to an action kind rather than to the popup as a whole (what a
 /// web-preview action does when the selection is not a link).
 struct ActionsPage: View {
+    /// Plugin actions are tagged with their plugin's state.
+    @ObservedObject private var plugins = PluginRuntime.shared.model
+
 
     @ObservedObject private var actions: ActionStore
     @ObservedObject private var llm: LLMService
@@ -209,6 +212,16 @@ struct ActionsPage: View {
             tags.append(Tag(text: L("popbar.tag.ai"), color: .indigo))
             if !llm.isConfigured(forProvider: action.modelOverride?.provider ?? llm.settings.provider) {
                 tags.append(Tag(text: L("popbar.tag.needsKey"), color: .orange, solid: true))
+            }
+        }
+        if action.kind == .plugin {
+            tags.append(Tag(text: L("popbar.tag.plugin"), color: .brown))
+            // A switched-off plugin's actions keep their place here, and the
+            // ring leaves them out until it is switched on again.
+            if let id = action.plugin, PluginSettings.switchedOff().contains(id) {
+                tags.append(Tag(text: L("popbar.tag.pluginOff"), color: .gray, solid: true))
+            } else if plugins.plugins.first(where: { $0.id.rawValue == action.plugin })?.installed.mode == .development {
+                tags.append(Tag(text: L("plugins.page.development"), color: .orange))
             }
         }
         if action.kind == .script { tags.append(Tag(text: L("popbar.tag.script"), color: .red)) }

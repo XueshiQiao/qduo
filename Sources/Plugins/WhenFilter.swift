@@ -114,20 +114,6 @@ enum WhenFilter {
         return JSONValue(declared)
     }
 
-    /// Drops ring actions that point at a plugin action meant only for a
-    /// result button (`buttonOnly`), groups included. Cheap: no evaluation.
-    static func removingButtonOnly(_ actions: [PopBarActionConfig], manifests: Manifests) -> [PopBarActionConfig] {
-        actions.compactMap { action in
-            if action.kind == .plugin, let id = action.plugin,
-               manifests[id]?.actions.first(where: { $0.id == action.pluginAction })?.buttonOnly == true { return nil }
-            guard !action.children.isEmpty else { return action }
-            var kept = action
-            kept.children = removingButtonOnly(action.children, manifests: manifests)
-            if kept.children.isEmpty, action.kind == .group { return nil }
-            return kept
-        }
-    }
-
     /// Whether any action needs evaluating; if none does the popup shows at once.
     static func needsEvaluation(_ actions: [PopBarActionConfig], manifests: Manifests) -> Bool {
         actions.contains { condition(of: $0, manifests: manifests) != nil || needsEvaluation($0.children, manifests: manifests) }
