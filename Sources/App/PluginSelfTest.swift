@@ -206,6 +206,11 @@ enum PluginSelfTest {
         check(summary.panels > 1 && !summary.lastPanel.isEmpty, "the summary streams into the panel", "\(summary.panels) updates")
         check(summary.buttons.contains("Copy summary"), "the summary adds its Copy summary button", summary.buttons.joined(separator: ", "))
 
+        // A bare domain, as QDuo hands it over (complete address in links).
+        let bare = await run("com.example.web-summary", "summarize", text: "example.com",
+                             links: PluginContextFacts.webAddresses(in: "example.com", linked: []), timeout: 120)
+        check(bare.finished && !bare.lastPanel.isEmpty, "a bare domain (example.com) is summarized", bare.describe)
+
         let claude = await run("com.example.claude-handoff", "ask", text: "QDuo plugin self-test",
                                input: "Reply with exactly one word: pong. No other text.", timeout: 180)
         check(claude.finished && claude.lastPanel.lowercased().contains("pong"), "Claude Code answers through the panel",
@@ -295,12 +300,14 @@ enum PluginSelfTest {
     }
 
     private static func run(_ plugin: String, _ action: String, text: String, input: String? = nil,
-                            locale: String = "en", timeout: Double = 30) async -> Run {
+                            locale: String = "en", links: [String] = [], timeout: Double = 30) async -> Run {
         guard case .success(let id) = PluginID.parse(plugin) else { return Run(failure: "bad id") }
         let ui = CaptureUI(input: input)
+        var context = PluginContext(text: text, trigger: .selection, locale: locale)
+        if !links.isEmpty { context.links = .init(inText: links, associated: nil) }
         let outcome: CallOutcome? = await withCheckedContinuation { continuation in
             var resumed = false
-            let call = PluginRuntime.shared.runAction(id, action: action, context: PluginContext(text: text, trigger: .selection, locale: locale),
+            let call = PluginRuntime.shared.runAction(id, action: action, context: context,
                                                       data: nil, ui: ui) { outcome in
                 guard !resumed else { return }
                 resumed = true

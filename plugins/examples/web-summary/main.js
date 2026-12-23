@@ -2,15 +2,18 @@
 // Shows: `when` with conditions.js, the browser context, fetch, ai.stream into
 // the panel, and a button under the result that starts a new call.
 
-/** The page to summarize: the selected address, else the first web address
- *  in the selected text, else the page the browser shows. */
+/** The page to summarize. QDuo hands over complete addresses: the selection
+ *  if it is one (a bare "example.com" already made "http://example.com"),
+ *  addresses found in the text, and in a browser the page being shown. The
+ *  text itself is only looked at when QDuo gave nothing (`cli plugin run`). */
 function pageAddress(input) {
-  const selected = input.text.trim()
-  if (/^https?:\/\/\S+$/i.test(selected)) return selected
-  const inText = selected.match(/https?:\/\/[^\s<>"'）)】」]+/i)
-  if (inText) return inText[0]
-  if (input.links && input.links.inText && input.links.inText.length > 0) return input.links.inText[0]
+  const links = (input.links && input.links.inText) || []
+  if (links.length > 0) return links[0]
   if (input.browser && input.browser.url) return input.browser.url
+  const selected = input.text.trim()
+  const full = selected.match(/https?:\/\/[^\s<>"'）)】」]+/i)
+  if (full) return full[0]
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/\S*)?$/i.test(selected)) return 'https://' + selected
   return null
 }
 

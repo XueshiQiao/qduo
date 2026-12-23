@@ -311,7 +311,7 @@ final class PopBarSession {
         let declared = runtime.model.plugins.first { $0.id == pluginID }?.manifest?.actions.first { $0.id == pluginAction }
         pluginCallIsLong = declared?.longRunning ?? false
         if [.panel, .compare].contains(action.outputMode) { panel.applyPhase(.result("")) }
-        let text = self.text, url = self.url, linked = self.linked
+        let text = self.text, url = self.url, linked = self.linked, element = self.element
         let locale = PluginLanguage.code
         let triggerValue = trigger ?? origin.flatMap { PluginContext.Trigger(rawValue: $0.trigger.rawValue) } ?? .selection
         let bridge = PluginPanelBridge(session: self, action: action, isCurrent: isCurrent)
@@ -320,8 +320,13 @@ final class PopBarSession {
             if let bundleID = origin?.appBundleID {
                 context.app = .init(bundleID: bundleID, name: origin?.appName ?? bundleID, windowTitle: nil)
             }
-            let links = linked?.urls.map(\.absoluteString) ?? []
+            // Complete addresses, so a plugin never has to recognise
+            // "example.com" itself; and, in a browser, the page shown.
+            let links = PluginContextFacts.webAddresses(in: text, linked: linked?.urls ?? [])
             if !links.isEmpty || url != nil { context.links = .init(inText: links, associated: url?.absoluteString) }
+            if let element, let page = BrowserPageReader.page(around: element) {
+                context.browser = .init(url: page.url, title: page.title)
+            }
             if let target = PathResolver.resolve(text) { context.paths = [target.url.path] }
             await MainActor.run { [weak self] in
                 guard let self, isCurrent(self) else { return }

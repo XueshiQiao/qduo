@@ -334,3 +334,57 @@ final class ButtonOnlyActionTests: XCTestCase {
         XCTAssertEqual(WhenFilter.removingButtonOnly(actions, manifests: [:]).map(\.id), ["a", "b", "g", "d"])
     }
 }
+
+/// What QDuo hands a plugin about the selection (PluginContextFacts).
+final class PluginContextFactsTests: XCTestCase {
+    func testAddressesAreCompleteAndWebOnly() {
+        XCTAssertEqual(PluginContextFacts.webAddresses(in: "example.com", linked: []), ["http://example.com"])
+        XCTAssertEqual(PluginContextFacts.webAddresses(in: "https://example.com/a?b=1", linked: []), ["https://example.com/a?b=1"])
+        XCTAssertEqual(PluginContextFacts.webAddresses(in: "（example.com）", linked: []), ["http://example.com"])
+        XCTAssertEqual(PluginContextFacts.webAddresses(in: "see example.org and https://example.net/x for more", linked: []),
+                       ["http://example.org", "https://example.net/x"])
+        XCTAssertEqual(PluginContextFacts.webAddresses(in: "hello world", linked: []), [])
+        XCTAssertEqual(PluginContextFacts.webAddresses(in: "mail me@example.com or call", linked: []), [])
+        XCTAssertEqual(PluginContextFacts.webAddresses(in: "ftp://example.com/file", linked: []), [])
+        XCTAssertEqual(PluginContextFacts.webAddresses(in: "https://user@example.com", linked: []), [])
+        // The selection's own links come last, without repeating one already found.
+        XCTAssertEqual(PluginContextFacts.webAddresses(in: "Read the docs",
+                                                       linked: [URL(string: "https://example.com/docs")!,
+                                                                URL(string: "file:///etc/passwd")!]),
+                       ["https://example.com/docs"])
+        XCTAssertEqual(PluginContextFacts.webAddresses(in: "https://example.com/docs",
+                                                       linked: [URL(string: "https://example.com/docs")!]),
+                       ["https://example.com/docs"])
+        let many = (0..<80).map { "https://example.com/\($0)" }.joined(separator: " ")
+        XCTAssertEqual(PluginContextFacts.webAddresses(in: many, linked: []).count, 50)
+    }
+
+    /// A tree: text → group → web area (with the page) → window.
+    private final class Node {
+        let role: String; let url: URL?; let title: String?; var parent: Node?
+        init(_ role: String, url: String? = nil, title: String? = nil, parent: Node? = nil) {
+            self.role = role; self.url = url.flatMap(URL.init(string:)); self.title = title; self.parent = parent
+        }
+    }
+
+    private func page(_ start: Node, depth: Int = 40) -> (url: String, title: String?)? {
+        PluginContextFacts.browserPage(from: start, parent: { $0.parent }, role: { $0.role }, url: { $0.url },
+                                       title: { $0.title }, maxDepth: depth)
+    }
+
+    func testThePageIsTheWebAreaAboveTheSelection() {
+        let window = Node("AXWindow")
+        let area = Node("AXWebArea", url: "https://example.com/article", title: "An article", parent: window)
+        let group = Node("AXGroup", parent: area)
+        let text = Node("AXStaticText", parent: group)
+        XCTAssertEqual(page(text)?.url, "https://example.com/article")
+        XCTAssertEqual(page(text)?.title, "An article")
+        XCTAssertNil(page(text, depth: 1), "too far up")
+        XCTAssertNil(page(window), "not inside a page")
+        let local = Node("AXWebArea", url: "file:///Users/someone/page.html", parent: window)
+        XCTAssertNil(page(Node("AXStaticText", parent: local)), "only web pages")
+        let untitled = Node("AXWebArea", url: "https://example.com", title: "", parent: window)
+        XCTAssertNil(page(Node("AXStaticText", parent: untitled))?.title)
+        XCTAssertNil(page(Node("AXStaticText", parent: Node("AXWebArea", parent: window))), "no address")
+    }
+}

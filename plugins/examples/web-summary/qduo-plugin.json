@@ -2,7 +2,7 @@
   "$schema": "https://qduo.app/schema/plugin-1.json",
   "id": "com.example.web-summary",
   "name": { "en": "Web page summary", "zh-Hans": "网页总结" },
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": { "en": "Summarize the page a link points to, or the page you are reading.",
                    "zh-Hans": "总结选中的网址指向的网页，或者正在看的网页。" },
   "author": "QDuo examples",
