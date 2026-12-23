@@ -14,7 +14,16 @@ final class PluginConfirmWindow: NSObject, NSWindowDelegate {
     private var window: NSWindow?
 
     /// `decided` runs once, on main.
+    #if DEBUG
+    /// The self-test (PluginSelfTest, Debug builds only) answers instead of
+    /// the user, and sees what the window would have said.
+    static var selfTestAnswer: ((PluginApproval) -> PluginApprovalAnswer)?
+    #endif
+
     static func show(_ approval: PluginApproval, decided: @escaping (PluginApprovalAnswer) -> Void) {
+        #if DEBUG
+        if let answer = selfTestAnswer { return decided(answer(approval)) }
+        #endif
         let controller = PluginConfirmWindow()
         controller.onDecision = decided
         current = controller

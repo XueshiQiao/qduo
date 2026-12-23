@@ -41,6 +41,10 @@ public struct PluginManifest: Equatable, Sendable {
         public var when: JSONValue?
         public var timeoutSeconds: Int?
         public var longRunning: Bool
+        /// Reached only from a button the plugin put under a result
+        /// (`qduo.ui.addButton`): QDuo does not offer it for the ring, and a ring
+        /// action pointing at it is not shown.
+        public var buttonOnly: Bool
 
         /// Seconds of the plugin's own working time before the call times out
         /// (docs section 9, "超时"): the declared value, else the default.
@@ -498,6 +502,7 @@ struct ManifestWalk {
                 icon = readIcon(text, at: "\(path).icon")
             }
             let longRunning = bool(a, "longRunning", at: "\(path).longRunning") ?? false
+            let buttonOnly = bool(a, "buttonOnly", at: "\(path).buttonOnly") ?? false
             let timeout = integer(a, "timeoutSeconds", at: "\(path).timeoutSeconds", required: false)
             if let timeout {
                 let range = longRunning ? ManifestLimits.longRunningTimeoutRange : ManifestLimits.timeoutRange
@@ -508,10 +513,11 @@ struct ManifestWalk {
             }
             var when = a["when"]
             if when == .null { when = nil }
-            _ = warnUnknown(a, known: ["id", "title", "icon", "when", "timeoutSeconds", "longRunning"], prefix: "\(path).")
+            _ = warnUnknown(a, known: ["id", "title", "icon", "when", "timeoutSeconds", "longRunning", "buttonOnly"],
+                            prefix: "\(path).")
             if !Array(issues[before...]).hasErrors, let id, let title {
                 out.append(.init(id: id, title: title, icon: icon, when: when, timeoutSeconds: timeout,
-                                 longRunning: longRunning))
+                                 longRunning: longRunning, buttonOnly: buttonOnly))
             }
         }
         return (out, !items.isEmpty || v.arrayValue == nil)

@@ -416,13 +416,15 @@ final class ManifestEdgeCaseTests: XCTestCase {
     func testActionShapes() {
         var doc = minimal()
         doc["actions"] = ["oops", ["title": "No id"], ["id": "x", "title": "X", "longRunning": "yes"],
-                          ["id": "y", "title": "Y", "timeoutSeconds": "5"], ["id": "z", "title": "Z", "icon": 3]]
+                          ["id": "y", "title": "Y", "timeoutSeconds": "5"], ["id": "z", "title": "Z", "icon": 3],
+                          ["id": "b", "title": "B", "buttonOnly": "yes"]]
         XCTAssertEqual(issues(doc), [
             ValidationIssue(.error, "actions[0]", .wrongType, ["object", "string"]),
             ValidationIssue(.error, "actions[1].id", .missingField),
             ValidationIssue(.error, "actions[2].longRunning", .wrongType, ["boolean", "string"]),
             ValidationIssue(.error, "actions[3].timeoutSeconds", .wrongType, ["integer", "string"]),
             ValidationIssue(.error, "actions[4].icon", .wrongType, ["string", "number"]),
+            ValidationIssue(.error, "actions[5].buttonOnly", .wrongType, ["boolean", "string"]),
         ])
     }
 

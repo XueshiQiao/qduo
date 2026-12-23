@@ -26,6 +26,7 @@ final class WhenGate {
                  show: @escaping ([PopBarActionConfig]) -> Void) {
         invalidate()
         let manifests = PluginRuntime.shared.model.manifestsByID
+        let actions = WhenFilter.removingButtonOnly(actions, manifests: manifests)
         guard WhenFilter.needsEvaluation(actions, manifests: manifests) else { return show(actions) }
         let mine = generation
         let deadline = ProcessInfo.processInfo.systemUptime + Self.budget

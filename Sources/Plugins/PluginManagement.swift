@@ -338,6 +338,29 @@ extension PluginRuntime {
         }
     }
 
+    /// Puts a plugin's action at the end of the ring, with the plugin's own
+    /// symbol (a picture icon falls back to the puzzle piece). Main only.
+    /// Returns the new ring action.
+    @discardableResult
+    static func addToRing(_ plugin: PluginID, _ action: PluginManifest.Action, in store: ActionStore) -> PopBarActionConfig {
+        var symbol = "puzzlepiece.extension"
+        if case .symbol(let name)? = action.icon { symbol = name }
+        var config = PopBarActionConfig(title: action.title.resolved(preferredLanguages: Locale.preferredLanguages),
+                                        iconSymbol: symbol, kind: .plugin)
+        config.plugin = plugin.rawValue
+        config.pluginAction = action.id
+        store.add(config)
+        return config
+    }
+
+    /// The ring actions (groups included) that run this action of this plugin.
+    static func ringActions(running action: String, of plugin: PluginID, in list: [PopBarActionConfig]) -> [PopBarActionConfig] {
+        list.flatMap { item -> [PopBarActionConfig] in
+            let own = item.kind == .plugin && item.plugin == plugin.rawValue && item.pluginAction == action ? [item] : []
+            return own + ringActions(running: action, of: plugin, in: item.children)
+        }
+    }
+
     /// The ids of the ring actions that run one of the plugin's actions, groups included.
     static func actionIDs(using plugin: PluginID, in list: [PopBarActionConfig]) -> [String] {
         list.flatMap { action -> [String] in
@@ -407,23 +430,39 @@ enum PermissionWording {
         return lines.isEmpty ? [L("plugins.perm.none")] : lines
     }
 
-    static func lines(for a: PermissionAdditions) -> [String] {
-        var lines: [String] = []
-        if a.networkAny { lines.append(L("plugins.perm.networkAny")) }
+    static func lines(for a: PermissionAdditions) -> [String] { items(for: a).map(\.text) }
+
+    /// Each permission with the SF Symbol the settings page shows beside it.
+    static func items(for a: PermissionAdditions) -> [(symbol: String, text: String)] {
+        var items: [(symbol: String, text: String)] = []
+        if a.networkAny { items.append(("globe", L("plugins.perm.networkAny"))) }
         if !a.networkPatterns.isEmpty {
-            lines.append(String(format: L("plugins.perm.network"), a.networkPatterns.map(\.description).joined(separator: ", ")))
+            items.append(("network", String(format: L("plugins.perm.network"),
+                                             a.networkPatterns.map(\.description).joined(separator: ", "))))
         }
-        if a.ai { lines.append(L("plugins.perm.ai")) }
-        if a.clipboardWrite { lines.append(L("plugins.perm.clipboard")) }
+        if a.ai { items.append(("sparkles", L("plugins.perm.ai"))) }
+        if a.clipboardWrite { items.append(("doc.on.clipboard", L("plugins.perm.clipboard"))) }
         if !a.openURLSchemes.isEmpty {
-            lines.append(String(format: L("plugins.perm.openURL"), a.openURLSchemes.joined(separator: ", ")))
+            items.append(("link", String(format: L("plugins.perm.openURL"), a.openURLSchemes.joined(separator: ", "))))
         }
         if !a.context.isEmpty {
             let order: [ContextField] = [.richText, .links, .app, .browser, .paths, .screenshot]
             let words = order.filter(a.context.contains).map { L("plugins.perm.context.\($0.rawValue)") }
-            lines.append(String(format: L("plugins.perm.context"), words.joined(separator: L("plugins.perm.separator"))))
+            items.append(("eye", String(format: L("plugins.perm.context"), words.joined(separator: L("plugins.perm.separator")))))
         }
-        return lines
+        return items
+    }
+
+    static func items(for p: Permissions) -> [(symbol: String, text: String)] {
+        var additions = PermissionAdditions()
+        additions.networkAny = p.network.allowsAnyPublicHost
+        additions.networkPatterns = p.network.patterns.filter { $0 != .anyPublicHost }
+        additions.ai = p.ai
+        additions.clipboardWrite = p.clipboard == .write
+        additions.openURLSchemes = p.openURLSchemes
+        additions.context = p.context
+        let items = Self.items(for: additions)
+        return items.isEmpty ? [("checkmark.shield", L("plugins.perm.none"))] : items
     }
 }
 

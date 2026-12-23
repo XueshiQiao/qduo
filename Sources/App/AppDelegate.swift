@@ -87,6 +87,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let state = AppState(updateController: updateController)
         appState = state
+        #if DEBUG
+        // scripts/plugin-selftest.sh: no popup, no windows, quits when done.
+        if let i = CommandLine.arguments.firstIndex(of: "--plugin-selftest"), i + 2 < CommandLine.arguments.count {
+            PluginSelfTest.run(state: state, examples: CommandLine.arguments[i + 1], report: CommandLine.arguments[i + 2])
+            return
+        }
+        #endif
         // Start the popup BEFORE any window exists: its whole job is to work while
         // you are in some other app. On a first launch the system's Accessibility
         // dialog waits: the guide explains the permission, then asks for it.

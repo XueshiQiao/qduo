@@ -99,8 +99,11 @@ final class ManifestReaderTests: XCTestCase {
         doc["main"] = nil
         doc["command"] = ["./main.py", "--serve"]
         doc["requires"] = ["python3", "claude"]
-        doc["actions"] = [["id": "ask", "title": "Ask", "longRunning": true, "icon": "symbol:terminal"]]
+        doc["actions"] = [["id": "ask", "title": "Ask", "longRunning": true, "icon": "symbol:terminal"],
+                          ["id": "copy", "title": "Copy", "buttonOnly": true]]
         let m = try XCTUnwrap(read(doc).manifest)
+        XCTAssertFalse(m.actions[0].buttonOnly)
+        XCTAssertTrue(m.actions[1].buttonOnly)
         XCTAssertEqual(m.runtime, .process(command: ["./main.py", "--serve"], requires: ["python3", "claude"]))
         XCTAssertTrue(m.runtime.isProcess)
         XCTAssertTrue(m.actions[0].longRunning)

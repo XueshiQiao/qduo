@@ -135,6 +135,8 @@ and Downloads: macOS asks the user before QDuo may read those.
   (`"symbol:<SF Symbol>"` or a PNG in the folder, ≤ 512 KB, ≤ 1024 px),
   `when` (below), `timeoutSeconds` (1–300, default 60), `longRunning: true`
   (keeps running after the panel closes; up to 7200 s; the menu bar lists it).
+  `buttonOnly: true` marks an action that only a `qduo.ui.addButton` button
+  runs (a "Copy summary" button): QDuo does not offer it for the ring.
 - `services.translators`: `id`, `title`, `languages` (system codes: `zh`,
   `zh-TW`, `en-GB`…).
 - A plugin needs at least one action or translator.

@@ -28,6 +28,6 @@
                                                              "org.mozilla.firefox", "com.microsoft.edgemac", "com.brave.Browser"] } ] },
       "timeoutSeconds": 120 },
     { "id": "copySummary", "title": { "en": "Copy summary", "zh-Hans": "复制总结" }, "icon": "symbol:doc.on.doc",
-      "when": { "length": { "max": 0 } } }
+      "buttonOnly": true }
   ]
 }

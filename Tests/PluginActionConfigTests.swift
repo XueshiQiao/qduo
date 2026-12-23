@@ -265,3 +265,72 @@ final class PluginConfigChangeTests: XCTestCase {
         XCTAssertFalse(other.hasSensitive)
     }
 }
+
+/// An action's `when` in words (the tests' `L` returns the key itself).
+final class WhenWordingTests: XCTestCase {
+    private func words(_ json: String) throws -> String? {
+        WhenWording.sentence(try JSONDecoder().decode(JSONValue.self, from: Data(json.utf8)))
+    }
+
+    func testNoConditionMeansAlways() {
+        XCTAssertNil(WhenWording.sentence(nil))
+    }
+
+    func testTheWebSummaryCondition() throws {
+        let text = try XCTUnwrap(words(#"{ "any": [ { "js": "isWebAddress" }, { "app": ["com.apple.Safari", "com.google.Chrome"] } ] }"#))
+        XCTAssertEqual(text, "when.sentence".replacingOccurrences(of: "%@", with: ""))   // L returns the key: no %@ in it
+        XCTAssertEqual(WhenWording.describe(try JSONDecoder().decode(JSONValue.self, from: Data(
+            #"{ "any": [ { "js": "isWebAddress" }, { "app": ["com.apple.Safari", "com.google.Chrome"] } ] }"#.utf8))),
+            "when.js" + "when.anyOf" + "when.app")
+    }
+
+    func testEveryLeafHasWords() throws {
+        func d(_ json: String) throws -> String { WhenWording.describe(try JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))) }
+        XCTAssertEqual(try d(#"{ "length": { "min": 1, "max": 20000 } }"#), "when.chars.between")
+        XCTAssertEqual(try d(#"{ "length": { "min": 3 } }"#), "when.chars.min")
+        XCTAssertEqual(try d(#"{ "lines": { "max": 1 } }"#), "when.lines.max")
+        XCTAssertEqual(try d(#"{ "length": {} }"#), "when.unknown")
+        XCTAssertEqual(try d(#"{ "is": "url" }"#), "when.is")
+        XCTAssertEqual(try d(#"{ "has": ["email", "phone"] }"#), "when.has")
+        XCTAssertEqual(try d(#"{ "lang": ["en", "ja"] }"#), "when.lang")
+        XCTAssertEqual(try d(#"{ "script": { "of": ["han"], "only": true } }"#), "when.script.only")
+        XCTAssertEqual(try d(#"{ "script": "latin" }"#), "when.script.has")
+        XCTAssertEqual(try d(#"{ "regex": { "pattern": "^a$" } }"#), "when.regex")
+        XCTAssertEqual(try d(#"{ "link": false }"#), "when.link.no")
+        XCTAssertEqual(try d(#"{ "link": true }"#), "when.link.yes")
+        XCTAssertEqual(try d(#"{ "not": { "is": "url" } }"#), "when.not")
+        XCTAssertEqual(try d(#"{ "is": "url", "lines": { "max": 1 } }"#), "when.is" + "when.and" + "when.lines.max")
+        XCTAssertEqual(try d(#"[ { "is": "url" }, { "link": true } ]"#), "when.is" + "when.and" + "when.link.yes")
+        XCTAssertEqual(try d(#"{ "frobnicate": 1 }"#), "when.unknown")
+        XCTAssertEqual(try d(#""text""#), "when.unknown")
+        XCTAssertEqual(try d(#"{}"#), "when.always")
+    }
+
+    func testAppNamesNeedNoLookup() {
+        XCTAssertEqual(WhenWording.appName("company.thebrowser.Browser"), "Arc")
+        XCTAssertEqual(WhenWording.appName("com.apple.TextEdit"), "TextEdit")
+    }
+}
+
+final class ButtonOnlyActionTests: XCTestCase {
+    func testButtonOnlyActionsNeverReachTheRing() throws {
+        let manifestJSON = #"""
+        { "id": "com.example.p", "name": "P", "version": "1.0.0", "apiVersion": 1, "runtime": "js", "main": "main.js",
+          "actions": [ { "id": "go", "title": "Go" }, { "id": "copy", "title": "Copy", "buttonOnly": true } ] }
+        """#
+        let manifest = try XCTUnwrap(ManifestReader(qduoVersion: SemanticVersion("99.0.0")!, ownURLSchemes: [])
+            .read(Data(manifestJSON.utf8)).manifest)
+        let json = """
+        [ { "id": "a", "title": "Go", "iconSymbol": "x", "kind": "plugin", "plugin": "com.example.p", "action": "go" },
+          { "id": "b", "title": "Copy", "iconSymbol": "x", "kind": "plugin", "plugin": "com.example.p", "action": "copy" },
+          { "id": "g", "title": "G", "iconSymbol": "x", "kind": "group", "children": [
+              { "id": "c", "title": "Copy", "iconSymbol": "x", "kind": "plugin", "plugin": "com.example.p", "action": "copy" } ] },
+          { "id": "d", "title": "Copy", "iconSymbol": "x", "kind": "copy" } ]
+        """
+        let actions = try JSONDecoder().decode([PopBarActionConfig].self, from: Data(json.utf8))
+        let kept = WhenFilter.removingButtonOnly(actions, manifests: ["com.example.p": manifest])
+        XCTAssertEqual(kept.map(\.id), ["a", "d"])   // the group lost its only child, so it goes too
+        // Without the manifest (plugin not loaded) nothing is dropped here.
+        XCTAssertEqual(WhenFilter.removingButtonOnly(actions, manifests: [:]).map(\.id), ["a", "b", "g", "d"])
+    }
+}

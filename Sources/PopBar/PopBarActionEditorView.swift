@@ -475,7 +475,7 @@ struct ActionEditorView: View {
                 get: { draft.plugin ?? "" },
                 set: { id in
                     draft.plugin = id
-                    let actions = plugins.plugins.first { $0.id.rawValue == id }?.manifest?.actions ?? []
+                    let actions = (plugins.plugins.first { $0.id.rawValue == id }?.manifest?.actions ?? []).filter { !$0.buttonOnly }
                     if !actions.contains(where: { $0.id == draft.pluginAction }) { draft.pluginAction = actions.first?.id }
                 })) {
                 if draft.plugin == nil || chosen == nil {
@@ -492,7 +492,7 @@ struct ActionEditorView: View {
                     if !manifest.actions.contains(where: { $0.id == draft.pluginAction }) {
                         Text(draft.pluginAction ?? "").tag(draft.pluginAction ?? "")
                     }
-                    ForEach(manifest.actions, id: \.id) { action in
+                    ForEach(manifest.actions.filter { !$0.buttonOnly || $0.id == draft.pluginAction }, id: \.id) { action in
                         Text(action.title.resolved(preferredLanguages: Locale.preferredLanguages)).tag(action.id)
                     }
                 }
