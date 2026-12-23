@@ -45,6 +45,7 @@ enum AgentPrompt {
             4. 不要向我要 API Key，也不要读写钥匙串；需要 Key 时请提醒我到 \(Brand.name) 设置里的「AI 模型」页面自己填写。
             5. 只改我要求的部分，其他动作和设置保持原样。改完告诉我改了什么、备份在哪里、怎么撤销。
             6. 如果下面「我的需求」写了内容，就照着做；如果是空的，先读一遍我现在的配置，简单介绍一下我有哪些动作，再问我想改什么。
+            7. 如果我要的功能现有的动作类型做不到（比如要调用某个网上的服务、本机的命令行工具或别的 Agent），可以给我写一个 \(Brand.name) 插件：先读 references/plugins.md，用 \(cli) plugin new 生成，用 \(cli) plugin validate 和 \(cli) plugin run 测通，再用 \(cli) plugin dev <文件夹>（还在改的时候）或 \(cli) plugin install <文件夹>（写好了）交给 \(Brand.name)。这两条同样会弹窗等我确认，运行前先告诉我；插件打开后它的动作会自动出现在圆环上。插件要用的 Key 不要问我要，提醒我在 \(Brand.name) 设置里的「插件」页面填写。
 
             我的需求：\(filled ?? "")
             """
@@ -64,6 +65,7 @@ enum AgentPrompt {
             4. Never ask me for an API key and never touch the Keychain; if a key is needed, tell me to enter it myself on the AI Models page of \(Brand.name)'s settings.
             5. Change only what I ask for and keep every other action and setting as it is. Afterwards tell me what changed, where the backup is and how to undo it.
             6. If "My request" below is filled in, do it; if it is empty, read my current config, briefly describe the actions I have, and ask what I want to change.
+            7. If what I want cannot be done with the existing action kinds (for example it needs a web service, a command-line tool on this Mac or another agent), you may write me a \(Brand.name) plugin: read references/plugins.md first, create it with \(cli) plugin new, test it with \(cli) plugin validate and \(cli) plugin run, then hand it to \(Brand.name) with \(cli) plugin dev <folder> (while still working on it) or \(cli) plugin install <folder> (when done). Both also show me a window and wait for my answer, so tell me before you run them; once the plugin is on, its actions appear on the ring by themselves. Never ask me for a key the plugin needs: tell me to enter it on the Plugins page of \(Brand.name)'s settings.
 
             My request: \(filled ?? "")
             """

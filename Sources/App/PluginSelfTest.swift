@@ -64,6 +64,23 @@ enum PluginSelfTest {
         await withCheckedContinuation { continuation in PluginRuntime.shared.list { continuation.resume(returning: $0) } }
     }
 
+    /// Runs `<this app> cli …` as a separate process, the way an AI agent does
+    /// (it inherits the isolated mode, so it talks to this copy only).
+    private static func cli(_ arguments: [String]) async -> (code: Int32, output: String) {
+        await Task.detached { () -> (Int32, String) in
+            let process = Process()
+            process.executableURL = Bundle.main.executableURL
+            process.arguments = ["cli"] + arguments
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = pipe
+            guard (try? process.run()) != nil else { return (-1, "could not start") }
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+        }.value
+    }
+
     private static func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9)) }
 
     /// Waits until the runtime's model shows what `ok` wants (a reload is
@@ -96,6 +113,10 @@ enum PluginSelfTest {
         }
         let runtime = PluginRuntime.shared
         runtime.start(llm: state.llm, actions: state.actions)
+        // The same listener the app starts, so `cli plugin …` reaches this copy.
+        let ipc = AgentIPCServer(appState: state)
+        ipc.start()
+        defer { _ = ipc }
         await wait(3)
         let leftovers = await infos()
         guard leftovers.isEmpty else {
@@ -127,8 +148,9 @@ enum PluginSelfTest {
         r = await reply { runtime.install(path: packed, reply: $0) }
         check(r.isDone, "install deepl from a .qduoplugin file", "\(r)")
 
-        r = await reply { runtime.startDevelopment(folder: examples + "/claude-handoff", reply: $0) }
-        check(r.isDone, "claude-handoff in development mode", "\(r)")
+        // The way an agent does it: the command line, the running app, the window.
+        let dev = await cli(["plugin", "dev", examples + "/claude-handoff"])
+        check(dev.code == 0, "an agent's `cli plugin dev` reaches QDuo and is confirmed", "exit \(dev.code): " + dev.output.prefix(160))
         check(windows.count == 3, "a confirmation window for each of the three", windows.joined(separator: " | "))
 
         let allReady = await until { ["com.example.web-summary", "com.example.deepl", "com.example.claude-handoff"]
@@ -252,14 +274,22 @@ enum PluginSelfTest {
         await wait(1)
         check(FileManager.default.fileExists(atPath: report + "/settings-plugins.png"), "Settings › Plugins drawn to settings-plugins.png")
 
+        // 5b. What an agent sees
+        let list = await cli(["plugin", "list", "--json"])
+        check(list.code == 0 && ["com.example.web-summary", "com.example.deepl", "com.example.claude-handoff"].allSatisfy(list.output.contains),
+              "`cli plugin list --json` shows the three", "exit \(list.code)")
+        let logs = await cli(["plugin", "logs", "com.example.claude-handoff"])
+        check(logs.code == 0, "`cli plugin logs` reads the plugin's log", "exit \(logs.code): " + logs.output.prefix(120))
+
         // 6. Removing
         r = await reply { runtime.stopDevelopment(id: "com.example.claude-handoff", reply: $0) }
         check(r.isDone, "stop developing claude-handoff", "\(r)")
         check(FileManager.default.fileExists(atPath: examples + "/claude-handoff/main.py"), "its folder is left alone")
-        for id in ["com.example.web-summary", "com.example.deepl"] {
-            r = await reply { runtime.uninstall(id: id, reply: $0) }
-            check(r.isDone, "uninstall \(id)", "\(r)")
-        }
+        r = await reply { runtime.uninstall(id: "com.example.web-summary", reply: $0) }
+        check(r.isDone, "uninstall com.example.web-summary", "\(r)")
+        let removed = await cli(["plugin", "uninstall", "com.example.deepl"])
+        check(removed.code == 0, "an agent's `cli plugin uninstall` reaches QDuo and is confirmed",
+              "exit \(removed.code): " + removed.output.prefix(160))
         check(!FileManager.default.fileExists(atPath: copy), "QDuo's copy of web-summary is gone")
         let left = store.actions.filter { $0.kind == .plugin && ["summarize", "translate"].contains($0.pluginAction ?? "") }
         check(left.isEmpty, "uninstalling removed their ring actions (as chosen in the window)")

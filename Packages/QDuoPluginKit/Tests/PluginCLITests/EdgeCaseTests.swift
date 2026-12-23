@@ -509,6 +509,7 @@ final class CLIEdgeCaseTests: XCTestCase {
         XCTAssertTrue(output.contains("a.b 1.0.0 installed ready"))
         app.listing = .failure(.unreachable)
         XCTAssertEqual(exec(["list"]), .environment)
+        XCTAssertEqual(exec(["logs", "not-an-id"]), .usage, "no log path for it")
         app.logs = ["a.b": "/logs/a.log"]
         fs.addFile("/logs/a.log", "first\n")
         loop.schedule(after: 1) { [unowned self] in self.fs.addFile("/logs/a.log", "first\nsecond\n") }

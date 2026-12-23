@@ -82,7 +82,7 @@ public enum PluginCLI {
                               err: { err($0.hasSuffix("\n") ? $0 : $0 + "\n") })
         if parsed.command.needsRunningApp {
             if environment.sandboxed {
-                err("plugin: this command changes QDuo, which an agent's sandbox does not allow; run it outside the sandbox\n")
+                err("plugin: this command talks to the running QDuo, which an agent's sandbox does not allow; nothing was done. Run the same command again outside the sandbox (in Codex: request escalated permissions)\n")
                 return .environment
             }
             if !environment.app.isAppRunning {
@@ -251,12 +251,19 @@ struct Session {
     }
 
     /// The log file; with `follow`, new lines as they arrive (for up to an hour).
+    /// A plugin that has not logged anything yet has no file: that is said,
+    /// and is not an error (`--follow` then waits for its first lines).
     private func logs(_ id: String, follow: Bool) -> ExitCode {
-        guard let path = env.app.logPath(id: id), let data = try? env.fileSystem.contents(of: path) else {
-            err("plugin logs: no log for \(id)")
-            return .environment
+        guard let path = env.app.logPath(id: id) else {
+            err("plugin logs: \(id) is not a plugin id")
+            return .usage
         }
-        out(String(decoding: data, as: UTF8.self))
+        let data = (try? env.fileSystem.contents(of: path)) ?? Data()
+        if data.isEmpty {
+            out("(\(id) has not written to its log yet)")
+        } else {
+            out(String(decoding: data, as: UTF8.self))
+        }
         guard follow else { return .success }
         var shown = data.count
         let loop = env.run.loop

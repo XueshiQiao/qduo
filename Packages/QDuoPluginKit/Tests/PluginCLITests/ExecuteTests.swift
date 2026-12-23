@@ -208,7 +208,9 @@ final class ExecuteTests: XCTestCase {
         fs.addFile("/logs/com.example.p.log", "line 1\nline 2\n")
         XCTAssertEqual(exec(["logs", "com.example.p"]), .success)
         XCTAssertTrue(out.joined().contains("line 2"))
-        XCTAssertEqual(exec(["logs", "com.example.none"]), .environment)
+        // Nothing logged yet: said, not an error.
+        XCTAssertEqual(exec(["logs", "com.example.none"]), .success)
+        XCTAssertTrue(out.last?.contains("has not written to its log yet") ?? false)
     }
 
     // MARK: pack
