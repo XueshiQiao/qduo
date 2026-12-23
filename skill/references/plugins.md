@@ -36,7 +36,8 @@ itself; its install window warns the user that it runs with their rights.
 | `cli plugin pack <folder> [--output <file>]` | Makes a `.qduoplugin` file to share. |
 
 Options of `plugin run`: `--context '<json>'` (links, app, browser… as QDuo
-would send them), `--data '<json>'` (a button's data), `--choose <index>` and
+would send them; `"locale": "zh-Hans"` or `"en"` to try a language — by
+default it is the user's QDuo language, as in the app), `--data '<json>'` (a button's data), `--choose <index>` and
 `--input <text>` (answers to `ui.choose` / `ui.input`, in order, repeatable),
 `--ai-reply <text>` (what the model answers; repeatable) or `--ai-live` (the
 user's real model, see below), `--fake-secret <id>=<value>`, `--timeout <s>`.

@@ -68,7 +68,7 @@ extension AgentCLIEnvironment {
             realSecret: { id, key in env.sandboxed ? nil : KeychainStore(service: PluginPaths.secretService(id)).get(key) },
             liveAI: env.sandboxed ? nil : CLILiveAI(loop: loop),
             hostExecutable: PluginPaths.pluginHost, sandboxed: env.sandboxed, qduoVersion: Brand.version,
-            locale: PluginLanguage.code, ownURLSchemes: ["qduo", "qduo-debug", Brand.urlScheme],
+            locale: language(env), ownURLSchemes: ["qduo", "qduo-debug", Brand.urlScheme],
             toolPath: loginPath())
         let channel = IPCPluginChannel(ipc: env.ipc, configPath: AgentIPC.canonicalPath(env.location.configURL),
                                        canReach: env.canReachApp, wait: env.confirmWait)
@@ -77,6 +77,19 @@ extension AgentCLIEnvironment {
                               readStandardInput: {
                                   String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
                               })
+    }
+
+    /// The language the app would send a plugin: the language setting in the
+    /// config (`general.language`), else the one the app shows. The command
+    /// line runs before the app's language override is applied, so it reads
+    /// the setting itself.
+    private static func language(_ env: AgentCLIEnvironment) -> String {
+        if let data = try? Data(contentsOf: env.location.configURL),
+           let document = try? JSONDecoder().decode(JSONValue.self, from: data),
+           let code = document[path: "general.language"]?.stringValue, !code.isEmpty {
+            return code
+        }
+        return Bundle.main.preferredLocalizations.first ?? "en"
     }
 
     /// The PATH a process plugin gets in the app: the login shell's. Asked once,

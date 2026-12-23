@@ -172,7 +172,8 @@ public struct RunOptions: Equatable, Sendable {
     public var folder: String
     public var mode: Mode
     public var text: String
-    /// Merged over a default context (trigger `cli`, locale of the CLI).
+    /// Merged over a default context (trigger `cli`, QDuo's language);
+    /// `locale` in it tries another language.
     public var context: JSONValue?
     /// `--data '{…}'`: passed as the third argument, as a button would.
     public var data: JSONValue?

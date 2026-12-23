@@ -199,12 +199,13 @@ final class CLIEdgeCaseTests: XCTestCase {
     func testContextIsMergedAndFiltered() throws {
         plugin(["permissions": ["context": ["richText", "links", "app", "browser", "paths", "screenshot"]]],
                code: "module.exports = { actions: { go: (i) => { const c = Object.assign({}, i); delete c.signal; return JSON.stringify(c) } } }")
-        let context = #"{"html":"<b>x</b>","rtf":"r","links":{"inText":["https://a"],"associated":"https://b"},"app":{"bundleID":"a.b","name":"B","windowTitle":"W"},"browser":{"url":"https://c","title":"T"},"paths":["/p"],"screenshot":"AA==","modifiers":["option"],"trigger":"hotkey"}"#
+        let context = #"{"html":"<b>x</b>","rtf":"r","links":{"inText":["https://a"],"associated":"https://b"},"app":{"bundleID":"a.b","name":"B","windowTitle":"W"},"browser":{"url":"https://c","title":"T"},"paths":["/p"],"screenshot":"AA==","modifiers":["option"],"trigger":"hotkey","locale":"zh-Hans"}"#
         XCTAssertEqual(exec(["run", "/work/p", "go", "--text", "x", "--context", context, "--json"]), .success)
         let outcomeLine = try XCTUnwrap(out.last)
         let text = try XCTUnwrap(JSONValue.parse(Data(outcomeLine.utf8)).objectValue?["result"]?.objectValue?["text"]?.stringValue)
         let input = try JSONValue.parse(Data(text.utf8)).objectValue!
         XCTAssertEqual(input["trigger"], "hotkey")
+        XCTAssertEqual(input["locale"], "zh-Hans")
         XCTAssertEqual(input["modifiers"], ["option"])
         XCTAssertEqual(input["app"], ["bundleID": "a.b", "name": "B", "windowTitle": "W"])
         XCTAssertEqual(input["links"], ["inText": ["https://a"], "associated": "https://b"])

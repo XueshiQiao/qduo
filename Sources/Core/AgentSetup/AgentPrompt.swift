@@ -100,6 +100,13 @@ enum AgentPrompt {
         Example(id: "apps", symbol: "keyboard",
                 zh: "把弹出快捷键设成双击 Option；在终端（我装了哪个就用哪个）和 Excel 里选中文字时不要自动弹出。",
                 en: "Set the popup hotkey to a double tap of Option, and stop the popup from appearing automatically when I select text in my terminal app (whichever I have installed) and in Excel."),
+        // Plugins: what the existing kinds cannot do, an agent writes as code.
+        Example(id: "pluginGitHub", symbol: "puzzlepiece.extension",
+                zh: "写一个 \(Brand.name) 插件：选中 GitHub 仓库地址或 owner/repo（比如 apple/swift）时，圆环上出现「仓库速览」，点了在面板里显示仓库简介、星数、主要语言和最近一次更新时间。用 GitHub 的公开接口，不需要 Key。先用 cli plugin run 测通，再用开发模式交给 \(Brand.name)，我来确认。",
+                en: "Write a \(Brand.name) plugin: when I select a GitHub repository address or owner/repo (such as apple/swift), a \"Repo at a glance\" action appears on the ring and shows the repository's description, stars, main language and last update in the panel. Use GitHub's public API, no key. Test it with cli plugin run first, then hand it to \(Brand.name) in development mode for me to confirm."),
+        Example(id: "pluginDictionary", symbol: "character.book.closed",
+                zh: "写一个 \(Brand.name) 插件：选中一个英文单词时，圆环上出现「查词」，点了在面板里显示音标、词性和几条中文释义，再加一个「朗读」按钮。词典用免费的 dictionaryapi.dev，不需要 Key；中文释义用我在 \(Brand.name) 里设好的 AI 模型翻译。先用 cli plugin run 测通，再用开发模式交给 \(Brand.name)，我来确认。",
+                en: "Write a \(Brand.name) plugin: when I select one English word, a \"Look up\" action appears on the ring and shows the pronunciation, part of speech and a few short definitions in the panel, with a \"Read aloud\" button. Use the free dictionaryapi.dev, no key. Test it with cli plugin run first, then hand it to \(Brand.name) in development mode for me to confirm."),
         Example(id: "rollback", symbol: "clock.arrow.circlepath",
                 zh: "列出最近几次的配置备份，告诉我每次大概改了什么；然后帮我退回到上一个版本。",
                 en: "List my recent config backups and roughly what changed in each, then roll back to the previous version."),

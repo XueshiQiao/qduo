@@ -409,6 +409,7 @@ public final class RunHarness {
         if let screenshot = o["screenshot"]?.stringValue { c.screenshot = screenshot }
         if let modifiers = o["modifiers"]?.arrayValue { c.modifiers = modifiers.compactMap(\.stringValue) }
         if let trigger = o["trigger"]?.stringValue.flatMap(PluginContext.Trigger.init) { c.trigger = trigger }
+        if let locale = o["locale"]?.stringValue { c.locale = locale }
         return c
     }
 
