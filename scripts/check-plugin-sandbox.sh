@@ -43,8 +43,13 @@ var pid: pid_t = 0
 let argv: [UnsafeMutablePointer<CChar>?] = [strdup(path), nil]
 guard posix_spawn(&pid, path, &actions, &attr, argv, environ) == 0 else { print("spawn-failed"); exit(1) }
 close(fds[0])
-usleep(400_000)
-let sandboxed = check(pid, nil, 0, nil) != 0
+// The first start after a build is slow (macOS makes the sandbox container):
+// ask every 0.1 s, for up to 3 s.
+var sandboxed = false
+for _ in 0..<30 {
+    usleep(100_000)
+    if check(pid, nil, 0, nil) != 0 { sandboxed = true; break }
+}
 close(fds[1])
 var status: Int32 = 0
 waitpid(pid, &status, 0)
