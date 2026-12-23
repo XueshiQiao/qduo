@@ -54,7 +54,8 @@ struct PluginsPage: View {
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = [UTType(filenameExtension: "qduoplugin"), .zip].compactMap { $0 }
+        // `.folder` too: without it a folder can only be opened, never chosen.
+        panel.allowedContentTypes = [.folder, UTType(filenameExtension: "qduoplugin"), .zip].compactMap { $0 }
         panel.message = L("plugins.page.chooseMessage")
         panel.prompt = L("plugins.page.add.install.prompt")
         panel.begin { response in
