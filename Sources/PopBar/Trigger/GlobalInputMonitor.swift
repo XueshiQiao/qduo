@@ -154,11 +154,14 @@ final class GlobalInputMonitor {
     /// Start the lookup of who owns the window under this mouse-down. The window
     /// number travels in the event itself; mapping it to a pid asks the window
     /// server, so that runs on a background queue.
+    ///
+    /// Only the window that can HANDLE the press counts, never merely the topmost
+    /// one: a click-through overlay of another app (a recording frame, a cursor
+    /// highlighter) is on top of everything yet takes no clicks, and counting it
+    /// would turn every real selection under it into "another app's window".
+    /// No such window → unknown → the gesture is read as before.
     private func noteWindowOwner(of event: NSEvent) {
-        let windowID: Int64 = event.cgEvent.map { c in
-            let handling = c.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent)
-            return handling != 0 ? handling : c.getIntegerValueField(.mouseEventWindowUnderMousePointer)
-        } ?? 0
+        let windowID = event.cgEvent?.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent) ?? 0
         ownerLock.lock()
         let press = gestureOwner.press &+ 1
         gestureOwner = (press, nil)

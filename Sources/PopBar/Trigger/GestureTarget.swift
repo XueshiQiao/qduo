@@ -1,3 +1,4 @@
+import ApplicationServices
 import CoreGraphics
 import Foundation
 
@@ -14,11 +15,12 @@ import Foundation
 /// clipboard back). The system screenshot UI never reaches the global monitor,
 /// which is why the same drag in other screenshot tools went unnoticed.
 ///
-/// Accepted on purpose (decided 2026-12-17): panels that never become frontmost —
-/// Spotlight, Alfred, the Dock — are other apps' windows too, so a selection
-/// made inside them no longer opens the popup. Reading them over AX only (no ⌘C)
-/// when the keyboard focus is in the dragged window's app was considered and
-/// turned down to keep this one simple rule.
+/// So a drag on another app's window never presses ⌘C (see `decide`). The
+/// selection is still read the other ways when the keyboard focus has left the
+/// frontmost app — typing in Spotlight, Alfred or Raycast, panels that never
+/// become frontmost — and not at all while the focus stays in the frontmost app
+/// (a screenshot overlay that does not take it), where it would only find
+/// whatever is still selected there from before.
 enum GestureTarget {
     /// The pid of the window `windowID` belongs to, or nil if the window server no
     /// longer knows it. A window-server round trip: call it off the main thread.
@@ -38,5 +40,33 @@ enum GestureTarget {
     static func landedOnAnotherApp(windowOwner: pid_t?, frontmost: pid_t?, ourselves: pid_t) -> Bool {
         guard let windowOwner, let frontmost else { return false }
         return windowOwner != frontmost && windowOwner != ourselves
+    }
+
+    /// What a selection gesture may do, given whose window it landed on and
+    /// where the keyboard focus is.
+    enum Decision: Equatable {
+        /// An ordinary selection in the frontmost app (or nothing is known).
+        case read
+        /// On another app's window with the focus there too (Spotlight): read
+        /// it, but never press ⌘C.
+        case readWithoutCopy
+        /// On another app's window with the focus still in the frontmost app (a
+        /// screenshot overlay): there is nothing of this drag's to read.
+        case ignore
+    }
+
+    static func decide(windowOwner: pid_t?, frontmost: pid_t?, ourselves: pid_t, focusOwner: pid_t?) -> Decision {
+        guard landedOnAnotherApp(windowOwner: windowOwner, frontmost: frontmost, ourselves: ourselves) else {
+            return .read
+        }
+        return focusOwner == frontmost ? .ignore : .readWithoutCopy
+    }
+
+    /// The pid of the app the focused element belongs to (local, no IPC).
+    static func focusOwner(_ element: AXUIElement?) -> pid_t? {
+        guard let element else { return nil }
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(element, &pid) == .success, pid > 0 else { return nil }
+        return pid
     }
 }
