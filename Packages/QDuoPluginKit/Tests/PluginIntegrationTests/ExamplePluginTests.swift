@@ -128,9 +128,14 @@ final class ExamplePluginTests: XCTestCase {
 
     func testEveryExampleValidates() throws {
         try requireHost()
+        // claude-handoff requires `python3` and `claude`. Whether they are installed depends
+        // on the machine (CI's has no `claude`), so every required tool is stood in for here.
+        var run = environment()
+        run.toolPath = "/stand-in/bin"
+        run.isExecutable = { $0.hasPrefix("/stand-in/bin/") }
         for name in ["deepl", "web-summary", "claude-handoff"] {
             var out: [String] = []
-            let env = CLIEnvironment(app: NoApp(), run: environment(), fileSystem: fs,
+            let env = CLIEnvironment(app: NoApp(), run: run, fileSystem: fs,
                                      reader: ManifestReader(qduoVersion: SemanticVersion("26.12.40")!, ownURLSchemes: ["qduo"]),
                                      sandboxed: false, currentDirectory: "/", readStandardInput: { "" })
             let code = PluginCLI.execute(["validate", examples + "/" + name], environment: env, out: { out.append($0) }, err: { out.append($0) })

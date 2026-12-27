@@ -449,9 +449,12 @@ final class ConditionRuntimeEdgeCaseTests: XCTestCase {
     /// Top-level code that fits the load limit but not the per-call limit: every
     /// function then times out, and the next request gets a fresh try.
     func testHeavyTopLevelCode() throws {
+        // The time limit counts CPU time, so the top level spins a counted loop (about
+        // 70 ms of CPU: well over the 10 ms evaluation limit, well under the 1 s load
+        // limit). A loop timed by Date.now() can end early in CPU terms on a busy machine.
         let rt = ConditionHostRuntime(transport: transport, limiter: try realLimiterOrSkip())
         rt.receive(.request(id: .number(1), method: Method.conditionsLoad, params: ConditionMessages.loadParams(plugin: a, source: """
-        const t = Date.now(); while (Date.now() - t < 50) {}
+        let n = 0; for (let i = 0; i < 1e7; i++) n += i
         module.exports = { f: s => true, g: s => true }
         """)))
         XCTAssertNotNil(transport.result(for: .number(1)))
