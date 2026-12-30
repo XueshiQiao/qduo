@@ -385,6 +385,7 @@ struct PopBarContentView: View {
                             // new paragraph on screen (ResultParagraphs).
                             Markdown(ResultParagraphs.splittingLines(text))
                                 .markdownTheme(.result(baseSize: model.resultFontSize))
+                                .markdownCodeSyntaxHighlighter(ResultCodeHighlighter())
                                 // Any other single line break (in a list item,
                                 // say) is a line break on screen. Markdown's own
                                 // rule joins such lines with a space, which turned

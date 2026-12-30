@@ -32,6 +32,11 @@ struct ResultPalette {
     var tableHeadFill: Color
     var tableStripe: Color
     var line: Color
+    var codeKeyword: Color
+    var codeString: Color
+    var codeNumber: Color
+    var codeType: Color
+    var codeComment: Color
 
     /// The app icon's blue and cyan, with a warm tone for terms in code.
     static let brand = ResultPalette(
@@ -49,7 +54,39 @@ struct ResultPalette {
         tableHead: .result(light: 0x1D4ED8, dark: 0xBFDBFE),
         tableHeadFill: .result(light: 0x2563EB, dark: 0x60A5FA, opacity: 0.13),
         tableStripe: .result(light: 0x2563EB, dark: 0x60A5FA, opacity: 0.045),
-        line: .result(light: 0x1E3A8A, dark: 0xBFDBFE, opacity: 0.18))
+        line: .result(light: 0x1E3A8A, dark: 0xBFDBFE, opacity: 0.18),
+        codeKeyword: .result(light: 0x7C3AED, dark: 0xC4B5FD),
+        codeString: .result(light: 0x15803D, dark: 0x86EFAC),
+        codeNumber: .result(light: 0xC2410C, dark: 0xFDBA74),
+        codeType: .result(light: 0x0E7490, dark: 0x67E8F9),
+        codeComment: .result(light: 0x64748B, dark: 0x94A3B8))
+}
+
+/// Colours the code blocks of a result (see `CodeTokens`).
+struct ResultCodeHighlighter: CodeSyntaxHighlighter {
+    var palette: ResultPalette = .brand
+
+    func highlightCode(_ code: String, language: String?) -> Text {
+        // One attributed text: thousands of `Text`s added together overflow the stack.
+        var out = AttributedString()
+        for token in CodeTokens.split(code, language: language) {
+            var run = AttributedString(token.text)
+            run.foregroundColor = color(token.kind)
+            out += run
+        }
+        return Text(out)
+    }
+
+    private func color(_ kind: CodeTokens.Kind) -> Color? {
+        switch kind {
+        case .plain: return nil
+        case .comment: return palette.codeComment
+        case .string: return palette.codeString
+        case .number: return palette.codeNumber
+        case .keyword: return palette.codeKeyword
+        case .type: return palette.codeType
+        }
+    }
 }
 
 extension Color {
