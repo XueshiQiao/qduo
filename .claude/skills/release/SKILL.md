@@ -64,10 +64,18 @@ Sparkle EdDSA signature → `appcast.xml` + `latest.json` → GitHub Release →
 ## Phase 4 — Watch CI
 
 ```bash
-RUN=$(gh run list --repo XueshiQiao/qduo --workflow build.yml --limit 5 \
-  --json databaseId,headBranch --jq '.[] | select(.headBranch=="v<version>") | .databaseId' | head -1)
-gh run watch "$RUN" --repo XueshiQiao/qduo --exit-status
+scripts/wait-release-build.sh <version>      # in the background; it can take hours
 ```
+
+It waits for the build, and when GitHub had no Mac to give it ("The job was not acquired by
+Runner of type hosted": 15 minutes in the queue, no step run) it starts the same run again at
+once, by itself. Do not ask the user first and do not wait for githubstatus.com to turn green:
+GitHub has been short of Macs since December 2026 and says so only in its forum
+(https://github.com/community/community/discussions/211885; more Macs planned for January and
+February 2027). A build that failed in a step is not started again; read its log.
+
+Only exit code 0 means the build succeeded. Before telling the user it is out, check that
+`gh release view v<version>` lists the DMG.
 
 A failed run publishes nothing. The Sign App step fails on purpose if the provisioning
 profile is missing, belongs to another app, has expired, or does not authorise the
