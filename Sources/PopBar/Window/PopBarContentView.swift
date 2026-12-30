@@ -154,8 +154,28 @@ final class PopBarPanelModel: ObservableObject {
     /// result does.
     @Published var reading: SpeechPlayback?
 
+    /// The height the result's text is given (see `SteadyHeight`).
+    @Published private(set) var steadyHeight = SteadyHeight()
+
     /// Push a streaming delta into the live result text (no phase change → no re-fit).
-    func updateStreamingText(_ text: String) { streamingText = text }
+    func updateStreamingText(_ text: String) {
+        steadyHeight.grow()
+        streamingText = text
+    }
+
+    /// The text is complete, or a new result begins: it may be its own height again.
+    func settleHeight() {
+        guard steadyHeight.held > 0 else { steadyHeight.settle(); return }
+        let before = steadyHeight.height
+        steadyHeight.settle()
+        if steadyHeight.height != before { onMeasuredContentHeight?(steadyHeight.height) }
+    }
+
+    /// SwiftUI measured the result's text.
+    func contentMeasured(_ height: CGFloat) {
+        steadyHeight.measured(height)
+        onMeasuredContentHeight?(steadyHeight.height)
+    }
 }
 
 /// The capsule's content: a row of action buttons that transitions to a loading
@@ -331,16 +351,11 @@ struct PopBarContentView: View {
             }
             ScrollViewReader { proxy in
                 ScrollView {
-                    // Measure the WHOLE scroll content — the rendered Markdown AND the
-                    // bottom scroll anchor — as one stack. Measuring only the Markdown
-                    // (as before) left the 1pt anchor out of the reported height, so the
-                    // scroll frame we sized to it came out 1pt shorter than the actual
-                    // content. That constant 1px overflow forced a scrollbar on EVERY
-                    // result, however short — verified at the AppKit layer (documentView
-                    // 1pt taller than the clip view). Measuring the stack as a whole makes
-                    // the reported height == the real content, so frame == content.
+                    // Everything that scrolls is measured as one stack: the frame is
+                    // sized to that height, and anything left out of it would make the
+                    // content taller than its frame and force a scrollbar on every
+                    // result, however short.
                     VStack(alignment: .leading, spacing: 0) {
-                        Color.clear.frame(height: 0).id(Self.topAnchor)
                         if let image = model.pluginImage {
                             Image(nsImage: image)
                                 .resizable()
@@ -394,10 +409,6 @@ struct PopBarContentView: View {
                                 })
                                 .textSelection(.enabled)
                         }
-                        // Anchor used to keep the view pinned to the bottom as text grows.
-                        // Kept INSIDE the measured stack so its 1pt counts toward the
-                        // reported height (otherwise the frame is 1pt too short).
-                        Color.clear.frame(height: 1).id(Self.bottomAnchor)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // Report this full content height so the panel can size the frame to
@@ -410,29 +421,31 @@ struct PopBarContentView: View {
                         }
                     )
                     .background(UserScrollWatcher { model.userScrolledResult = true })
+                    .frame(minHeight: model.steadyHeight.held, alignment: .top)
+                    .id(Self.page)
                 }
                 .frame(width: resultWidth, height: resultHeight)
                 // Report the measured natural height to the panel (it clamps against
                 // the popup's screen + re-fits the window). This is what makes a
                 // one-shot/error result grow too, not just streaming deltas.
-                .onPreferenceChange(ResultContentHeightKey.self) { model.onMeasuredContentHeight?($0) }
+                .onPreferenceChange(ResultContentHeightKey.self) { model.contentMeasured($0) }
                 // Follow the answer at its bottom as it grows — until the user
-                // scrolls: then the page stays where they put it.
+                // scrolls: then the page stays where they put it. Not animated: text
+                // arrives faster than an animation runs, and each new one started
+                // from an old position, so the page jumped back before every step
+                // (up to 110 pt, 2026-12-30).
                 .onChange(of: text) { _ in
                     guard !model.userScrolledResult else { return }
-                    withAnimation(.linear(duration: 0.1)) { proxy.scrollTo(Self.bottomAnchor, anchor: .bottom) }
+                    proxy.scrollTo(Self.page, anchor: .bottom)
                 }
                 // A comparison is read from the top, unlike a streaming answer
                 // followed at its bottom — so is the result it switches to.
-                // Animated like the scroll to the bottom above, so when a quick
-                // comparison lands while that one is still moving, this one takes
-                // over instead of being overtaken by it.
                 .onChange(of: model.comparison) { _ in
                     guard !model.userScrolledResult else { return }
-                    withAnimation(.linear(duration: 0.1)) { proxy.scrollTo(Self.topAnchor, anchor: .top) }
+                    proxy.scrollTo(Self.page, anchor: .top)
                 }
                 // The user's own switch between the two views, so it always applies.
-                .onChange(of: model.compareView) { _ in proxy.scrollTo(Self.topAnchor, anchor: .top) }
+                .onChange(of: model.compareView) { _ in proxy.scrollTo(Self.page, anchor: .top) }
             }
             if !model.pluginButtons.isEmpty {
                 PluginButtonsRow(buttons: model.pluginButtons).frame(width: resultWidth)
@@ -450,8 +463,8 @@ struct PopBarContentView: View {
         return model.resultContentHeight ?? resultFixedHeight
     }
 
-    private static let bottomAnchor = "popbar.result.bottom"
-    private static let topAnchor = "popbar.result.top"
+    /// All of the scrolled content, to scroll to its top or its bottom.
+    private static let page = "popbar.result.page"
 }
 
 // MARK: - Comparison

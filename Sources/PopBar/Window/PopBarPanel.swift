@@ -334,6 +334,7 @@ final class PopBarPanel {
     func applyPhase(_ phase: PopBarPanelModel.Phase) {
         submenu.close()
         if case .result(let text) = phase { model.streamingText = text }
+        model.settleHeight()
         // Leaving the result phase releases the locked top so the next result
         // (or the actions capsule) re-anchors fresh (issue #12).
         if case .result = phase {} else { resultTopY = nil }
@@ -509,8 +510,7 @@ final class PopBarPanel {
             resultTopY = oldFrame.maxY
         }
         repositioning = true
-        panel.setContentSize(size)
-        let newSize = panel.frame.size
+        let newSize = panel.frameRect(forContentRect: CGRect(origin: .zero, size: size)).size
         let origin: CGPoint
         if userMoved {
             origin = preservedOrigin(oldFrame: oldFrame, newSize: newSize)
@@ -523,7 +523,9 @@ final class PopBarPanel {
         } else {
             origin = clampedOrigin(for: newSize)
         }
-        panel.setFrameOrigin(origin)
+        // Size and place in one step: done as two, a popup near the bottom of the
+        // screen passed through a wrong place on every line it grew by.
+        panel.setFrame(CGRect(origin: origin, size: newSize), display: false)
         repositioning = false
 
         panel.invalidateShadow()   // recompute the native shadow for the new rounded size
