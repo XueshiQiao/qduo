@@ -50,9 +50,19 @@ final class SelectionIgnoreRulesTests: XCTestCase {
         let raw = try JSONDecoder().decode(JSONValue.self, from: Data(SelectionIgnoreRules.builtInJSON.utf8))
         XCTAssertEqual(SelectionIgnoreRules.builtIn.count, raw.arrayValue?.count)
         let on = SelectionIgnoreRules.enabled(in: ["ignoreAddressBars": true])
-        XCTAssertEqual(on.map(\.name), ["Chromium address bar", "Safari address bar"])
+        XCTAssertEqual(on.map(\.name), ["Chromium address bar", "Safari address bar", "Apple Maps map"])
         XCTAssertTrue(on[0].element[0].matcher.matches("OmniboxViewViews"))
         XCTAssertTrue(on[1].element[0].matcher.matches("WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD"))
-        XCTAssertTrue(SelectionIgnoreRules.enabled(in: ["ignoreAddressBars": false]).isEmpty)
+        // Maps follows no switch: it stays on when the address bars are let through.
+        XCTAssertEqual(SelectionIgnoreRules.enabled(in: ["ignoreAddressBars": false]).map(\.name), ["Apple Maps map"])
+    }
+
+    func testTheMapsRuleIsLimitedToMapsAndSparesItsSearchBox() throws {
+        let rule = try XCTUnwrap(SelectionIgnoreRules.builtIn.first { $0.name == "Apple Maps map" })
+        // Without the app limit it would silence every app whose focus is a group.
+        XCTAssertEqual(rule.apps, ["com.apple.Maps"])
+        XCTAssertEqual(rule.element.map(\.attribute), ["AXRole"])
+        XCTAssertTrue(rule.element[0].matcher.matches("AXGroup"))
+        XCTAssertFalse(rule.element[0].matcher.matches("AXTextField"))
     }
 }

@@ -50,12 +50,19 @@ enum SelectionIgnoreRules {
     /// and do not depend on the UI language: a Japanese Chrome describes its
     /// address bar as 「アドレス検索バー」, but its class stays `OmniboxViewViews`,
     /// which Edge, Brave, Arc and other Chromium browsers share (unverified).
+    ///
+    /// Apple Maps (2026-12-30): dragging or double-clicking the map selects no
+    /// text, but Maps keeps its Copy command enabled for the place on show, so
+    /// the ⌘C fallback brought back that place's link. The focus is then a plain
+    /// AXGroup; the search box is an AXTextField and is not affected.
     static let builtInJSON = """
     [
       { "name": "Chromium address bar", "setting": "ignoreAddressBars",
         "element": { "AXDOMClassList": "OmniboxViewViews" } },
       { "name": "Safari address bar", "setting": "ignoreAddressBars",
-        "element": { "AXIdentifier": "WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD" } }
+        "element": { "AXIdentifier": "WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD" } },
+      { "name": "Apple Maps map", "apps": ["com.apple.Maps"],
+        "element": { "AXRole": "AXGroup" } }
     ]
     """
 

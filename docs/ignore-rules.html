@@ -123,6 +123,12 @@
   "element": { "AXIdentifier": "WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD" } }</code></pre>
 <p class="muted">实测：Chrome、Safari 都生效（2026-09-29）。Edge、Brave、Arc 用的是和 Chrome 同一套代码，按道理同一个类名也能认出，未实测。</p>
 
+<h3>现有规则：苹果地图的地图画面</h3>
+<pre><code>{ "name": "Apple Maps map", "apps": ["com.apple.Maps"],
+  "element": { "AXRole": "AXGroup" } }</code></pre>
+<p class="muted">在地图上拖动、双击时并没有选中文字，但只要正显示着一个地点，地图的「拷贝」菜单就是可用的，QDuo 于是按了 ⌘C，拿到的是这个地点的链接（2026-12-30）。这时焦点是 <code>AXGroup</code>；搜索框是 <code>AXTextField</code>，不受影响。这条没有开关，始终生效。</p>
+<p class="muted">没有采用「鼠标指针不是 I 形就不弹出」这种通用判断：很多 App 里选文字时指针就是普通箭头，会误伤。PopClip 用的是这种判断，为此要维护一份几十个 App 的放行名单。</p>
+
 <h3>写法示例（没有启用）</h3>
 <pre><code>// 所有窗口工具栏里的输入框（地址栏、Finder/邮件顶部的搜索框…）
 { "name": "Toolbar text fields",
