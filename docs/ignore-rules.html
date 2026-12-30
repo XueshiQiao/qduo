@@ -129,6 +129,18 @@
 <p class="muted">在地图上拖动、双击时并没有选中文字，但只要正显示着一个地点，地图的「拷贝」菜单就是可用的，QDuo 于是按了 ⌘C，拿到的是这个地点的链接（2026-12-30）。这时焦点是 <code>AXGroup</code>；搜索框是 <code>AXTextField</code>，不受影响。这条没有开关，始终生效。</p>
 <p class="muted">没有采用「鼠标指针不是 I 形就不弹出」这种通用判断：很多 App 里选文字时指针就是普通箭头，会误伤。PopClip 用的是这种判断，为此要维护一份几十个 App 的放行名单。</p>
 
+<h3>以后又有 App 误弹时怎么选（2026-12-30 定）</h3>
+<pre><code>如果 看焦点元素就能分清（用「检查元素」看）：
+    照地图那条加一条规则，用 apps 限定在这个 App 里
+否则：
+    给忽略规则加一个可选的「鼠标指针不是 I 形」条件，只用在这个 App 的规则上，不对所有 App 生效</code></pre>
+<p>指针条件的好处是分得更细：同一个 App 里，能选中的文字上指针通常是 I 形，画布上不是。现在没有用它，是因为读取别的 App 的指针只有 <code>NSCursor.currentSystem</code> 这一个公开接口，而它快要失效了：</p>
+<ul>
+<li>macOS 27.3 的 SDK 把它标成了不推荐使用，头文件里写着 “This property will always be <code>nil</code> in a future version of macOS.”，没有说是哪个版本。2026-12-30 在 macOS 27 上实测还能用，读一次约 1.4 毫秒。</li>
+<li><b>没有找到能替代它的公开接口</b>（查过 SDK 头文件，也上网搜过）。<code>NSCursor.current</code> 只管自己这个 App 的指针；苹果建议改用的 ScreenCaptureKit 只能决定截到的画面里画不画指针，不会告诉你指针是什么形状，而且要「录屏」权限。</li>
+<li>所以用到指针条件时，要先想好读到 <code>nil</code> 时怎么办，并且在每次 macOS 大版本更新后重新测。</li>
+</ul>
+
 <h3>写法示例（没有启用）</h3>
 <pre><code>// 所有窗口工具栏里的输入框（地址栏、Finder/邮件顶部的搜索框…）
 { "name": "Toolbar text fields",
