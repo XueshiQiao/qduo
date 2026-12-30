@@ -197,6 +197,7 @@ final class PopBarSession {
         panel.model.resultIsFinalOutput = false
         panel.model.notice = nil
         panel.model.comparison = nil
+        panel.model.userScrolledResult = false   // a new result is followed again
         stopReading()
         stopPluginCall()
         historyTicket = nil

@@ -41,6 +41,10 @@ final class PopBarPanelModel: ObservableObject {
     /// a full window re-fit on every token). The result frame is fixed, so the
     /// window stays put; only this string changes as deltas arrive.
     @Published var streamingText = ""
+    /// Whether the user has scrolled the showing result, however little. From then
+    /// on the panel no longer scrolls that result by itself, not even once the user
+    /// is back at its bottom. Cleared when a new run starts.
+    var userScrolledResult = false
 
     /// Buttons to show (set by the controller from the user's ActionStore).
     var actions: [PopBarActionConfig] = []
@@ -365,7 +369,7 @@ struct PopBarContentView: View {
                             // A single line break between two lines of prose is a
                             // new paragraph on screen (ResultParagraphs).
                             Markdown(ResultParagraphs.splittingLines(text))
-                                .markdownTheme(Theme.popBar(baseSize: model.resultFontSize))
+                                .markdownTheme(.result(baseSize: model.resultFontSize))
                                 // Any other single line break (in a list item,
                                 // say) is a line break on screen. Markdown's own
                                 // rule joins such lines with a space, which turned
@@ -405,13 +409,17 @@ struct PopBarContentView: View {
                                                    value: geo.size.height)
                         }
                     )
+                    .background(UserScrollWatcher { model.userScrolledResult = true })
                 }
                 .frame(width: resultWidth, height: resultHeight)
                 // Report the measured natural height to the panel (it clamps against
                 // the popup's screen + re-fits the window). This is what makes a
                 // one-shot/error result grow too, not just streaming deltas.
                 .onPreferenceChange(ResultContentHeightKey.self) { model.onMeasuredContentHeight?($0) }
+                // Follow the answer at its bottom as it grows — until the user
+                // scrolls: then the page stays where they put it.
                 .onChange(of: text) { _ in
+                    guard !model.userScrolledResult else { return }
                     withAnimation(.linear(duration: 0.1)) { proxy.scrollTo(Self.bottomAnchor, anchor: .bottom) }
                 }
                 // A comparison is read from the top, unlike a streaming answer
@@ -420,8 +428,10 @@ struct PopBarContentView: View {
                 // comparison lands while that one is still moving, this one takes
                 // over instead of being overtaken by it.
                 .onChange(of: model.comparison) { _ in
+                    guard !model.userScrolledResult else { return }
                     withAnimation(.linear(duration: 0.1)) { proxy.scrollTo(Self.topAnchor, anchor: .top) }
                 }
+                // The user's own switch between the two views, so it always applies.
                 .onChange(of: model.compareView) { _ in proxy.scrollTo(Self.topAnchor, anchor: .top) }
             }
             if !model.pluginButtons.isEmpty {
@@ -532,102 +542,6 @@ struct ResultContentHeightKey: PreferenceKey {
 /// merely displaying the result into an arbitrary network request).
 private struct NoRemoteImageProvider: ImageProvider {
     func makeImage(url: URL?) -> some View { EmptyView() }
-}
-
-// MARK: - Markdown theme
-
-private extension Theme {
-    /// A compact Markdown theme tuned for the PopBar result panel: tight vertical
-    /// margins and modest heading sizes so the popup stays dense and readable in
-    /// both light & dark. Colors use system semantic styles so they adapt to
-    /// appearance automatically. The body uses `baseSize` (a user setting — issue
-    /// #14) and headings/code scale off it as relative `.em(...)` multiples, so the
-    /// whole result scales together when the user changes the font size.
-    static func popBar(baseSize: CGFloat) -> Theme {
-        Theme()
-        .text {
-            FontSize(baseSize)
-            ForegroundColor(Color.primary.opacity(ResultTextStyle.inkOpacity))
-        }
-        .code {
-            FontFamilyVariant(.monospaced)
-            FontSize(.em(0.88))
-            BackgroundColor(Color.primary.opacity(0.07))
-        }
-        .strong {
-            FontWeight(.semibold)
-        }
-        .emphasis {
-            FontStyle(.italic)
-        }
-        .link {
-            // Like a link on the page the text came from: the text's own ink,
-            // underlined (links kept from the selection — LinkedText).
-            UnderlineStyle(.single)
-        }
-        .paragraph { configuration in
-            configuration.label
-                .relativeLineSpacing(.em(ResultTextStyle.lineSpacingEm))
-                .markdownMargin(top: .zero, bottom: .em(ResultTextStyle.paragraphSpacingEm))
-        }
-        .heading1 { configuration in
-            configuration.label
-                .markdownMargin(top: 6, bottom: 4)
-                .markdownTextStyle {
-                    FontWeight(.bold)
-                    FontSize(.em(1.4))
-                }
-        }
-        .heading2 { configuration in
-            configuration.label
-                .markdownMargin(top: 6, bottom: 4)
-                .markdownTextStyle {
-                    FontWeight(.bold)
-                    FontSize(.em(1.25))
-                }
-        }
-        .heading3 { configuration in
-            configuration.label
-                .markdownMargin(top: 5, bottom: 3)
-                .markdownTextStyle {
-                    FontWeight(.semibold)
-                    FontSize(.em(1.1))
-                }
-        }
-        .listItem { configuration in
-            configuration.label
-                // Between list items: more than between the lines of one item,
-                // less than between paragraphs. At 0.12 em items sat closer
-                // together than lines did, and a list read as one block
-                // (2026-12-06).
-                .markdownMargin(top: .em(ResultTextStyle.listItemSpacingEm))
-        }
-        .blockquote { configuration in
-            HStack(spacing: 0) {
-                Rectangle()
-                    .fill(Color.secondary.opacity(0.4))
-                    .frame(width: 3)
-                configuration.label
-                    .padding(.leading, 8)
-                    .markdownTextStyle {
-                        ForegroundColor(.secondary)
-                    }
-            }
-        }
-        .codeBlock { configuration in
-            ScrollView(.horizontal, showsIndicators: false) {
-                configuration.label
-                    .markdownTextStyle {
-                        FontFamilyVariant(.monospaced)
-                        FontSize(.em(0.85))
-                    }
-                    .padding(8)
-            }
-            .background(Color.primary.opacity(0.06))
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .markdownMargin(top: 4, bottom: 6)
-        }
-    }
 }
 
 /// A single capsule action button: icon over a tiny caption. The WHOLE tile

@@ -296,6 +296,7 @@ final class PopBarPanel {
         model.phase = .actions
         model.streamingText = ""
         model.notice = nil
+        model.userScrolledResult = false
         resultTopY = nil   // a fresh popup re-anchors; the result top re-locks on its first result fit
         setPinned(false)   // a fresh popup always starts unpinned
         updateWheelChrome()   // ring hit-test + no window shadow, both scoped to the wheel
