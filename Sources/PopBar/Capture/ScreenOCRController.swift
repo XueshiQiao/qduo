@@ -180,7 +180,7 @@ final class ScreenOCRController {
                 return
             }
 
-            // The first recognition after an install or update can take 10+ seconds
+            // If Vision has to be asked, its first recognition after an install can take 10+ s
             // (see `TextRecognizer.warmUp`), so say so instead of showing nothing.
             let progress = RegionProgressHint(L("popbar.ocr.recognizing"), atGlobalCocoa: popupAnchor, delay: 0.4)
             self.progressHint = progress

@@ -1,12 +1,12 @@
 import Foundation
 import CoreGraphics
-import Vision
 import CoreText
 
-/// Vision-backed OCR. Runs the recognition off the main thread and hands back the
-/// text in natural reading order.
+/// Reads the text in an image, off the main thread: Live Text first (`LiveTextReader`,
+/// what Preview uses; it can read vertical text), then Vision (`VisionTextReader`) when
+/// Live Text fails, takes too long or finds nothing. `RecognitionChain` makes that choice.
 ///
-/// This uses the old `VNRecognizeTextRequest`, not the new `RecognizeTextRequest`
+/// Vision here means the old `VNRecognizeTextRequest`, not the new `RecognizeTextRequest`
 /// (macOS 15+). The new one does not shorten the first-use compile described at
 /// `warmUp()`: on a fresh process it took 23.7–23.9 s with auto-detect (3 runs) and
 /// 12.3 s with a language list (1 run), the same as the old one. QDuo still supports
@@ -16,18 +16,38 @@ enum TextRecognizer {
 
     private static let log = FileLog("PopBar.OCR")
 
-    /// One queue for the warm-up and every real recognition, so a capture made while
-    /// the warm-up is still running waits for it instead of starting a second
-    /// compilation next to it.
+    /// One queue for Vision's warm-up and every Vision recognition, so one that is needed
+    /// while the warm-up is still running waits for it instead of starting a second
+    /// compilation next to it. Live Text does not use this queue and never waits for it.
     private static let queue = DispatchQueue(label: "me.xueshi.qduo.ocr", qos: .userInitiated)
 
-    /// How close two observations' vertical positions must be to count as the same
-    /// line (normalized coordinates, so this is a fraction of image height).
-    private static let sameLineTolerance: CGFloat = 0.02
+    /// How long Live Text may take before Vision is asked instead. It normally answers
+    /// in 0.05–0.5 s.
+    private static let liveTextTimeout: TimeInterval = 10
 
-    /// Runs Vision OCR OFF the main thread. Calls `completion` on the MAIN thread with
-    /// the recognized text joined in reading order ("\n" between lines), or "" if nothing.
+    /// Calls `completion` on the MAIN thread with the recognized text ("\n" between
+    /// lines), or "" if there is none.
     static func recognize(_ image: CGImage, completion: @escaping (String) -> Void) {
+        let start = Date()
+        RecognitionChain.recognize(
+            timeout: liveTextTimeout,
+            liveText: { try await LiveTextReader.read(image) },
+            vision: { recognizeWithVision(image, completion: $0) },
+            note: { outcome in
+                let elapsedMs = Int(Date().timeIntervalSince(start) * 1000)
+                let size = "\(image.width)x\(image.height) px"
+                switch outcome {
+                case .text(let text): log.info("Live Text \(size) -> \(text.count) chars in \(elapsedMs)ms")
+                case .empty: log.info("Live Text \(size) found no text in \(elapsedMs)ms — asking Vision")
+                case .failed(let reason): log.warn("Live Text \(size) failed after \(elapsedMs)ms: \(reason) — asking Vision")
+                case .timedOut: log.warn("Live Text \(size) gave no answer in \(elapsedMs)ms — asking Vision")
+                }
+            },
+            completion: completion)
+    }
+
+    /// The Vision half of `recognize`. Calls `completion` on `queue`.
+    private static func recognizeWithVision(_ image: CGImage, completion: @escaping (String) -> Void) {
         let width = image.width
         let height = image.height
         let queued = Date()
@@ -79,7 +99,7 @@ enum TextRecognizer {
             }
             #endif
 
-            DispatchQueue.main.async { completion(text) }
+            completion(text)
         }
     }
 
@@ -104,18 +124,13 @@ enum TextRecognizer {
     private static func recognizeOnce(_ image: CGImage) -> Pass {
         let start = Date()
         func ms() -> Int { Int(Date().timeIntervalSince(start) * 1000) }
-        let req = VNRecognizeTextRequest()
-        req.recognitionLevel = .accurate
-        req.usesLanguageCorrection = true
-        req.automaticallyDetectsLanguage = true
         do {
-            try VNImageRequestHandler(cgImage: image, options: [:]).perform([req])
+            let text = try VisionTextReader.read(image)
+            return Pass(text: text, ms: ms(), error: nil)
         } catch {
             log.warn("OCR request failed: \(error)")
             return Pass(text: "", ms: ms(), error: String(describing: error))
         }
-        let text = orderedText(from: req.results ?? []).trimmingCharacters(in: .whitespacesAndNewlines)
-        return Pass(text: text, ms: ms(), error: nil)
     }
 
     /// Recognize the built-in probe image right here, synchronously, without the queue.
@@ -170,9 +185,11 @@ enum TextRecognizer {
     /// first recognition took 23–27 s and every later one, real screenshots included,
     /// took 75–150 ms. Why it splits in two for real screenshots is not known. So run
     /// that one generated image in the background as soon as Screenshot Text is on,
-    /// with the same settings as `recognize`, to pay the whole cost before the user's
-    /// first capture. A capture made while it is still running waits for it, which is
-    /// why the caller shows a "recognizing…" hint.
+    /// with the same settings as `recognizeWithVision`, to pay the whole cost before
+    /// Vision is first needed. A capture that needs Vision while this is still running
+    /// waits for it, which is why the caller shows a "recognizing…" hint. Live Text has no
+    /// such cost (0.27 s in a program that had never run); it is only asked once here so
+    /// the log shows whether it works on this Mac.
     /// Not yet seen cold inside the app itself: the Xcode-signed Debug build was always
     /// already warm when this ran (90–105 ms).
     /// Main thread only; does nothing after the first call.
@@ -189,6 +206,16 @@ enum TextRecognizer {
         #endif
         guard !warmedUp else { return }
         warmedUp = true
+        Task.detached(priority: .utility) {
+            let start = Date()
+            guard let image = warmUpImage() else { return }
+            do {
+                let text = try await LiveTextReader.read(image)
+                log.info("Live Text warm-up: \(text.count) chars in \(Int(Date().timeIntervalSince(start) * 1000))ms")
+            } catch {
+                log.warn("Live Text warm-up failed: \(error)")
+            }
+        }
         queue.async {
             let start = Date()
             guard let image = warmUpImage() else { return }
@@ -219,46 +246,5 @@ enum TextRecognizer {
             CTLineDraw(line, ctx)
         }
         return ctx.makeImage()
-    }
-
-    // MARK: - Reading order
-
-    /// Sort observations top→bottom, then left→right within a line, and join their
-    /// best candidate strings with newlines.
-    ///
-    /// Vision's `boundingBox` is normalized with y measured from the BOTTOM (0 at
-    /// bottom, 1 at top), so "top first" means DESCENDING `maxY`.
-    private static func orderedText(from observations: [VNRecognizedTextObservation]) -> String {
-        let topDown = observations.sorted { $0.boundingBox.maxY > $1.boundingBox.maxY }
-
-        // Group runs that sit on roughly the same visual line.
-        var lines: [[VNRecognizedTextObservation]] = []
-        var line: [VNRecognizedTextObservation] = []
-        var lineTop: CGFloat = 0
-
-        func flush() {
-            guard !line.isEmpty else { return }
-            // Left→right within the line.
-            lines.append(line.sorted { $0.boundingBox.minX < $1.boundingBox.minX })
-            line.removeAll(keepingCapacity: true)
-        }
-
-        for obs in topDown {
-            if line.isEmpty {
-                lineTop = obs.boundingBox.maxY
-            } else if abs(obs.boundingBox.maxY - lineTop) > sameLineTolerance {
-                flush()
-                lineTop = obs.boundingBox.maxY
-            }
-            line.append(obs)
-        }
-        flush()
-
-        // Join fragments WITHIN a line with a space; separate lines with newlines — so
-        // multiple observations on one visual line don't each become their own line.
-        return lines
-            .map { row in row.compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ") }
-            .filter { !$0.isEmpty }
-            .joined(separator: "\n")
     }
 }
