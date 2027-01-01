@@ -49,6 +49,15 @@ final class PopBarPanelModel: ObservableObject {
     /// Buttons to show (set by the controller from the user's ActionStore).
     var actions: [PopBarActionConfig] = []
 
+    /// The recommendations are out when the popup appears (ring styles).
+    var opensSuggestions = false
+    /// The recommended action the capsule's button names, when one is clear.
+    var headlineID: String?
+    /// The pointer is on the "Recommended" button or what it holds.
+    var isPointingAtSuggestions = false
+    /// The pointer came to the buttons: the popup may be used after all.
+    var onEngage: (() -> Void)?
+
     /// Live bridge from the wheel to the panel's AppKit hit-test, so the clickable
     /// region grows while a submenu ring is unfolded. Owned here because both the
     /// SwiftUI wheel (writer) and the hosting view (reader) can reach the model.
@@ -210,6 +219,9 @@ struct PopBarContentView: View {
                                  appearSpeed: model.wheelAppearSpeed,
                                  appearToken: model.appearToken,
                                  drawsDonutInline: model.drawsDonutInline,
+                                 opensSuggestions: model.opensSuggestions,
+                                 onEngage: { model.onEngage?() },
+                                 onPointAtSuggestions: { model.isPointingAtSuggestions = $0 },
                                  hitRegion: model.wheelHitRegion,
                                  onExitRing: { model.onExitRing?() }) { action in
                     model.onAction?(action)
@@ -274,6 +286,7 @@ struct PopBarContentView: View {
             ForEach(Array(row.enumerated()), id: \.element.id) { index, action in
                 if index > 0 { separator }
                 CapsuleActionButton(action: action, model: model,
+                                    headline: action.isSuggestGroup ? action.children.first { $0.id == model.headlineID } : nil,
                                     iconSize: model.capsuleIconSize, labelSize: model.capsuleLabelSize)
             }
         }
@@ -566,6 +579,9 @@ private struct NoRemoteImageProvider: ImageProvider {
 private struct CapsuleActionButton: View {
     let action: PopBarActionConfig
     let model: PopBarPanelModel
+    /// "Recommended" with one clear favourite: the button carries its name and
+    /// a click runs it. Pointing at it still shows them all.
+    let headline: PopBarActionConfig?
     let iconSize: Double
     let labelSize: Double
     /// Watched so the ink follows a dark/light switch (see `SystemDarkMode`).
@@ -576,6 +592,9 @@ private struct CapsuleActionButton: View {
     @State private var frame: CGRect = .zero
 
     private var isGroup: Bool { action.hasChildren }
+    /// "Recommended" with something in it is lit, and pale with nothing.
+    private var isLit: Bool { action.isSuggestGroup && action.hasChildren }
+    private var isIdle: Bool { action.isSuggestGroup && !action.hasChildren }
 
     /// The tile grows with its contents. At the default sizes (15 / 9) it is the
     /// 52 × 40 tile the bar always had.
@@ -587,7 +606,9 @@ private struct CapsuleActionButton: View {
         Button {
             // A group that only unfolds answers a click by opening its dropdown;
             // one that is an action too runs it (issue #16).
-            if action.kind != .group {
+            if let headline {
+                model.onAction?(headline)
+            } else if action.kind != .group {
                 model.onAction?(action)
             } else if isGroup {
                 model.onGroupHover?(action, frame)
@@ -603,8 +624,8 @@ private struct CapsuleActionButton: View {
                 ActionIconView(action, size: iconSize)
                     .frame(height: iconSlot)
                 HStack(spacing: 2) {
-                    Text(action.title)
-                        .font(.system(size: labelSize, weight: hovering ? .semibold : .medium))
+                    Text(headline?.title ?? action.title)
+                        .font(.system(size: labelSize, weight: hovering || isLit ? .semibold : .medium))
                         .lineLimit(1)
                     // Marks a group: it opens a dropdown rather than running.
                     if isGroup {
@@ -614,7 +635,8 @@ private struct CapsuleActionButton: View {
                     }
                 }
             }
-            .foregroundStyle(LiquidInk.glyph(hot: hovering, dark: darkMode.isDark))
+            .foregroundStyle(LiquidInk.glyph(hot: (hovering && !isIdle) || isLit, dark: darkMode.isDark))
+            .opacity(isIdle ? 0.35 : 1)
             .frame(width: tileWidth, height: tileHeight)
             .contentShape(Rectangle())
         }
@@ -630,8 +652,14 @@ private struct CapsuleActionButton: View {
                     if hovering, isGroup, newFrame != .zero { model.onGroupHover?(action, newFrame) }
                 }
         })
+        // Recommendations that arrive while the pointer waits on the button.
+        .onChange(of: action.hasChildren) { has in
+            if has, hovering, action.isSuggestGroup { model.onGroupHover?(action, frame) }
+        }
         .onHover { inside in
             hovering = inside
+            if inside { model.onEngage?() }
+            if action.isSuggestGroup, isGroup { model.isPointingAtSuggestions = inside }
             if isGroup {
                 if inside { model.onGroupHover?(action, frame) } else { model.onGroupHoverEnd?(action.id) }
             } else if inside {
@@ -640,7 +668,7 @@ private struct CapsuleActionButton: View {
         }
         // A group's name is on the button already, and a tooltip would sit on
         // top of its dropdown.
-        .help(isGroup ? "" : action.title)
+        .help(isGroup ? "" : isIdle ? L("suggest.group.empty") : action.title)
     }
 }
 

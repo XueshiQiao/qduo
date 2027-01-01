@@ -12,12 +12,13 @@ enum WhenWording {
         return String(format: L("when.sentence"), describe(when))
     }
 
-    static func describe(_ value: JSONValue) -> String {
+    /// `isBrief`: a long regular expression is only mentioned.
+    static func describe(_ value: JSONValue, isBrief: Bool = false) -> String {
         switch value {
         case .array(let items):
-            return join(items.map(describe), L("when.and"))
+            return join(items.map { describe($0, isBrief: isBrief) }, L("when.and"))
         case .object(let o):
-            let parts = o.keys.sorted().map { key in leaf(key, o[key]!) }
+            let parts = o.keys.sorted().map { key in leaf(key, o[key]!, isBrief) }
             return join(parts, L("when.and"))
         default:
             return L("when.unknown")
@@ -36,15 +37,15 @@ enum WhenWording {
         }
     }
 
-    private static func leaf(_ key: String, _ value: JSONValue) -> String {
+    private static func leaf(_ key: String, _ value: JSONValue, _ isBrief: Bool) -> String {
         switch key {
         case "all":
-            return describe(value)
+            return describe(value, isBrief: isBrief)
         case "any":
             guard case .array(let items) = value else { return L("when.unknown") }
-            return join(items.map(describe), L("when.anyOf"))
+            return join(items.map { describe($0, isBrief: isBrief) }, L("when.anyOf"))
         case "not":
-            return String(format: L("when.not"), describe(value))
+            return String(format: L("when.not"), describe(value, isBrief: isBrief))
         case "lang":
             let names = list(value).map { LocalizationOverride.locale.localizedString(forIdentifier: $0) ?? $0 }
             return String(format: L("when.lang"), names.joined(separator: L("when.or")))
@@ -62,6 +63,7 @@ enum WhenWording {
         case "regex":
             let pattern: String
             if case .object(let o) = value { pattern = o["pattern"]?.stringValue ?? "?" } else { pattern = value.stringValue ?? "?" }
+            if isBrief, pattern.count > 20 { return L("when.regex.brief") }
             return String(format: L("when.regex"), pattern)
         case "length", "lines":
             guard case .object(let o) = value else { return L("when.unknown") }

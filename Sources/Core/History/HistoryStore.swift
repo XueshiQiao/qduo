@@ -198,6 +198,48 @@ final class HistoryStore {
                       Int64(date.timeIntervalSince1970 * 1000))
     }
 
+    /// A run, as far as habits are concerned.
+    struct PastUse {
+        let id: Int64
+        let actionID: String
+        let input: String
+        let app: String?
+        let date: Date
+        let wasSuggested: Bool
+    }
+
+    /// The newest runs, at most `limit`.
+    func recentUses(limit: Int) async -> [PastUse] {
+        await onQueue { [self] in
+            guard open(), let stmt = prepare("""
+            SELECT id, action_id, substr(input, 1, 2000), app_bundle_id, created_at, outcome_json FROM history
+            WHERE action_id IS NOT NULL ORDER BY created_at DESC LIMIT ?
+            """) else { return [] }
+            defer { sqlite3_finalize(stmt) }
+            bind([.int(Int64(limit))], to: stmt)
+            var out: [PastUse] = []
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                guard let actionID = Self.text(stmt, 1) else { continue }
+                out.append(PastUse(id: sqlite3_column_int64(stmt, 0), actionID: actionID, input: Self.text(stmt, 2) ?? "",
+                                   app: Self.text(stmt, 3), date: Date(timeIntervalSince1970: Double(sqlite3_column_int64(stmt, 4)) / 1000),
+                                   wasSuggested: Self.text(stmt, 5)?.contains("\"from\":\"suggest\"") ?? false))
+            }
+            return out
+        }
+    }
+
+    /// The first day popups were counted.
+    func firstPopupDay() async -> Date? {
+        await onQueue { [self] in
+            guard open(), let stmt = prepare("SELECT MIN(day) FROM popup_count") else { return nil }
+            defer { sqlite3_finalize(stmt) }
+            guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
+            let day = Int(sqlite3_column_int64(stmt, 0))
+            guard day > 0 else { return nil }
+            return Calendar(identifier: .gregorian).date(from: DateComponents(year: day / 10_000, month: day / 100 % 100, day: day % 100))
+        }
+    }
+
     private func counted(_ sql: String, _ from: Int64) async -> [String: Int] {
         await onQueue { [self] in
             guard open(), let stmt = prepare(sql) else { return [:] }

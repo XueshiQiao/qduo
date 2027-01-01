@@ -101,6 +101,7 @@ enum HistoryRecorder {
             return nil
         }
 
+        if action.isSuggested { extras["from"] = "suggest" }
         let actionJSON = (try? JSONEncoder().encode(action)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         let storedInput = HistoryRecord.truncated(input)
         if let text = output {

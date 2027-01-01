@@ -92,9 +92,10 @@ final class PopBarWindowManager {
         let session = transient
         WhenGate.shared.resolve(actions, text: text, appBundleID: origin?.appBundleID,
                                 linkHint: url != nil || !(linked?.urls.isEmpty ?? true),
-                                isEditable: source?.isEditable) { [weak session] shown in
+                                isEditable: source?.isEditable,
+                                request: SuggestEngine.shared.request(for: actions)) { [weak session] shown, worked in
             guard let session, session.isShowingActions else { return }
-            session.refreshActions(shown)
+            session.refreshActions(shown, worked: worked)
         }
     }
 
@@ -107,23 +108,24 @@ final class PopBarWindowManager {
     func showTransient(text: String, url: URL?, source: SelectionSource? = nil, element: AXUIElement? = nil,
                        anchor: CGPoint, actions: [PopBarActionConfig], origin: HistoryOrigin? = nil,
                        linked: LinkedText? = nil, applyConditions: Bool = true) {
-        let present: ([PopBarActionConfig]) -> Void = { [weak self] shown in
+        let present: ([PopBarActionConfig], SuggestWorked?) -> Void = { [weak self] shown, worked in
             guard let self else { return }
             // The stacking nudge is worked out from the capsule's geometry (bottom-center a
             // little above the anchor). The wheel is centred ON its anchor instead, and
             // should stay on the pointer, so it is never nudged.
             let placed = PopBarPreferences.style.isWheel ? anchor : self.offsetAwayFromPinned(anchor)
             self.transient.show(text: text, url: url, source: source, element: element, anchor: placed, actions: shown,
-                                origin: origin, linked: linked)
+                                origin: origin, linked: linked, worked: worked)
             PopupCounter.count(text: text, origin: origin)
         }
         guard applyConditions else {
             WhenGate.shared.invalidate()
-            return present(actions)
+            return present(actions, nil)
         }
         WhenGate.shared.resolve(actions, text: text, appBundleID: origin?.appBundleID,
                                 linkHint: url != nil || !(linked?.urls.isEmpty ?? true),
-                                isEditable: source?.isEditable, show: present)
+                                isEditable: source?.isEditable,
+                                request: SuggestEngine.shared.request(for: actions), show: present)
     }
 
     /// Show the transient window for text that came with a request to run one

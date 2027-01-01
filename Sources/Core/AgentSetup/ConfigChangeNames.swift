@@ -105,6 +105,10 @@ enum ConfigChangeNames {
             "ocr.autoCopy": Name(section: "page.ocr", label: "popbar.ocr.autocopy.label", value: .toggle),
             "ocr.hotKey": Name(section: "page.ocr", label: "popbar.ocr.hotkey.label", value: .hotKey),
 
+            "suggest.enabled": Name(section: "suggest.page.header", label: "suggest.page.enabled", value: .toggle),
+            "suggest.position": Name(section: "suggest.page.header", label: "suggest.page.position", value: .choice(prefix: "suggest.page.position")),
+            "suggest.offerOthers": Name(section: "suggest.page.header", label: "suggest.page.offerOthers", value: .toggle),
+            "suggest.jev": Name(section: "suggest.page.header", label: "suggest.jev.title", value: .toggle),
             "suggest.autoWrite": Name(section: "suggest.page.header", label: "suggest.page.autoWrite", value: .toggle),
             "history.enabled": Name(section: "page.history", label: "history.settings.enable", value: .toggle),
             "history.retentionDays": Name(section: "page.history", label: "history.settings.retention", value: .days),

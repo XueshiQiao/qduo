@@ -45,14 +45,15 @@ enum SuggestSelfTest {
             Trial(action: D.openURL("查快递", "shippingbox", "https://www.kuaidi100.com/?nu={text}"),
                   fitting: ["SF1234567890123", "75312345678901"], unfitting: ["你好", "See you tomorrow", "3.14"]),
             Trial(action: color, fitting: ["#FF8800", "#1a2b3c"], unfitting: ["hello", "# 标题", "1234"]),
-            Trial(action: D.openURL("豆瓣电影", "film", "https://search.example.com/movie?q={text}"), fitting: [], unfitting: ["(12+3)*4", "今天下午三点开会，别迟到"]),
+            Trial(action: D.openURL("豆瓣电影", "film", "https://search.example.com/movie?q={text}"), fitting: [], unfitting: ["(12+3)*4", "今天下午三点开会，别迟到", "收货地址", "李雷", "我的订单"]),
             Trial(action: D.ai("改得更礼貌", "hand.wave", "把用户的话改得更礼貌，保持原来的语言和意思，只输出改好的文字。"), fitting: [], unfitting: ["(12+3)*4"]),
         ]
     }
 
     static func run(state: AppState, report: String) {
         Task { @MainActor in
-            let passed = await steps(state: state, report: report)
+            let isButton = ProcessInfo.processInfo.environment["QDUO_SUGGEST_PART"] == "button"
+            let passed = isButton ? await button(state: state, report: report) : await steps(state: state, report: report)
             print(passed ? "ALL PASSED" : "FAILED")
             exit(passed ? 0 : 1)
         }
@@ -128,6 +129,73 @@ enum SuggestSelfTest {
         }
     }
 
+    // MARK: - The button on the ring and the bar
+
+    /// Made-up selections, and the kind of action that should come up for each;
+    /// nil = nothing. What comes up is printed by name.
+    private static let selections: [(String, Bool)] = [
+        ("serendipity", true), ("お疲れ様です。明日の会議は三時からです。", true), ("(12+3)*4", true), (#"{"a":1,"b":[2,3]}"#, true),
+        ("The battery drains faster after the latest update, and nobody knows why.", true), ("https://example.com/a?utm_source=x&id=3", true),
+        ("霸王别姬", true), ("好的，我看一下", false), ("今天下午三点开会，别迟到", false),
+    ]
+
+    /// With the actions in the config and a copy of the history: what each
+    /// selection brings up, how long it took, Jev's answers, and pictures of
+    /// every style. A key for Jev comes in on standard input.
+    private static func button(state: AppState, report: String) async -> Bool {
+        if let key = readLine(strippingNewline: true), !key.isEmpty { SuggestEngine.shared.useForSelfTest(key: key) }
+        await SuggestEngine.shared.loadForSelfTest()
+        print("note habits from \(SuggestEngine.shared.habits.uses.count) runs")
+        var passed = true
+        var shown: [String: ([PopBarActionConfig], SuggestWorked)] = [:]
+        for (text, wantsAny) in selections {
+            let started = ProcessInfo.processInfo.systemUptime
+            guard var (actions, worked) = await resolved(state.actions.actions, text) else { print("FAIL nothing came back"); return false }
+            let taken = (ProcessInfo.processInfo.systemUptime - started) * 1000
+            var jev = ""
+            let asked = ProcessInfo.processInfo.systemUptime
+            if let answers = await SuggestEngine.shared.askJev(about: text, for: worked) {
+                jev = ", jev \(Int((ProcessInfo.processInfo.systemUptime - asked) * 1000)) ms " + answers.values.map { String(format: "%.2f", $0) }.joined(separator: "/")
+                worked = worked.answered(answers)
+                if let index = actions.firstIndex(where: \.isSuggestGroup) { actions[index] = SuggestRing.group(worked.suggestion) }
+            }
+            shown[text] = (actions, worked)
+            let names = worked.suggestion.actions.map { $0.title + ($0.id == worked.suggestion.bestID ? "*" : "") }.joined(separator: " / ")
+            print("note \(text.prefix(24)) [\(worked.context.textClass)] → \(names.isEmpty ? "nothing" : names)\(worked.suggestion.isClear ? " (opens)" : ""), \(String(format: "%.1f", taken)) ms\(jev)")
+            if actions.filter(\.isSuggestGroup).count != 1 { print("FAIL no button"); passed = false }
+            if names.isEmpty == wantsAny { print("     unexpected"); if !wantsAny { passed = false } }
+        }
+        for style in PopBarStyle.allCases {
+            for (name, text) in [("word", "serendipity"), ("nothing", "好的，我看一下")] {
+                guard let (actions, worked) = shown[text] else { continue }
+                let model = PopBarPanelModel()
+                model.loadAppearance()
+                model.style = style
+                model.drawsDonutInline = true
+                model.actions = actions
+                model.opensSuggestions = worked.suggestion.isClear
+                model.headlineID = worked.suggestion.isClear ? worked.suggestion.bestID : nil
+                render(AnyView(PopBarContentView(model: model).padding(20)), to: report + "/button-\(style.rawValue)-\(name).png")
+            }
+        }
+        render(AnyView(ActionsPage(actions: state.actions, llm: state.llm).frame(width: 700, height: 1500)), to: report + "/actions-page.png")
+        render(AnyView(Form { SuggestPageSection(actions: state.actions, llm: state.llm) }.formStyle(.grouped).frame(width: 700, height: 620)),
+               to: report + "/settings-section.png")
+        render(AnyView(SuggestOverviewView(actions: state.actions, llm: state.llm, onClose: {}, text: "")), to: report + "/overview-list.png")
+        render(AnyView(SuggestOverviewView(actions: state.actions, llm: state.llm, onClose: {}, text: "serendipity")), to: report + "/overview-answer.png")
+        try? await Task.sleep(nanoseconds: 2_500_000_000)
+        return passed
+    }
+
+    private static func resolved(_ actions: [PopBarActionConfig], _ text: String) async -> ([PopBarActionConfig], SuggestWorked)? {
+        await withCheckedContinuation { continuation in
+            WhenGate.shared.resolve(actions, text: text, appBundleID: nil, linkHint: false, isEditable: nil,
+                                    request: SuggestEngine.shared.request(for: actions)) { shown, worked in
+                continuation.resume(returning: worked.map { (shown, $0) })
+            }
+        }
+    }
+
     // MARK: - Pictures
 
     private static func drawPages(state: AppState, report: String) {
@@ -148,6 +216,9 @@ enum SuggestSelfTest {
             }.formStyle(.grouped).frame(width: 470, height: 820)), to: report + "/editor-\(name).png")
         }
         render(AnyView(ActionEditorView(action: word, llm: state.llm, onSave: { _ in }, onCancel: {})), to: report + "/editor-whole.png")
+        for (name, text) in [("list", ""), ("answer", "serendipity")] {
+            render(AnyView(SuggestOverviewView(actions: state.actions, llm: state.llm, onClose: {}, text: text)), to: report + "/overview-\(name).png")
+        }
         render(AnyView(ActionsPage(actions: state.actions, llm: state.llm).frame(width: 700, height: 900)), to: report + "/actions-page.png")
     }
 

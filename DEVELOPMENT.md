@@ -98,6 +98,15 @@ in `Packages/QDuoPluginKit/Sources/Conditions/TextShape.swift`.
   `exam` is not to be opened while working on a rule; its test prints a score
   and no question. Once looked at, rename it to another `open` and have a new
   exam written by somebody else.
+- **The Recommended button** (`SuggestRing`) is put in after every `when`, in
+  `WhenGate`. `SuggestRanker` orders by habit (read from the history, no text
+  kept) and decides whether it opens by itself. A condition most texts meet
+  needs a habit as well.
+- **Jev** (`JevClient`) is asked only what has a sentence and no rule, when the
+  pointer comes to the buttons, never for what `SuggestPrivacy` keeps back. Off
+  by default; the key is in the Keychain.
+- `scripts/suggest-selftest.py <QDuo-Debug.app> --button` tries the button with
+  your real actions and a copy of your history, and draws it in every style.
 - `scripts/suggest-selftest.py <QDuo-Debug.app>` has your real default model write
   conditions for made-up actions and draws the editor to pictures, isolated from
   your config. Run it after changing the writer's instructions: the unit tests

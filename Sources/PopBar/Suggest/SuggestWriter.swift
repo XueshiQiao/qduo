@@ -6,7 +6,9 @@ import Conditions
 ///
 ///     ask the model for a sentence, a rule and example texts
 ///     the rule must parse, and must answer its own examples correctly
-///         it does     → done
+///         it does     → which of the everyday texts it takes too does the
+///                       sentence not fit? None: done. Some: tell the model, and
+///                       ask again
 ///         it does not → tell the model what was wrong and ask again, twice at most
 ///         still wrong → one example the other way is the example's fault: keep
 ///                       the rule without it
@@ -59,7 +61,18 @@ struct SuggestWriter {
                 suggest.source = (own == nil ? ActionSuggest.Source.ai : .user).rawValue
                 suggest.madeFrom = action.suggestFingerprint
                 let check = await Self.check(suggest)
-                if check.problems.isEmpty { return .written(suggest) }
+                if check.problems.isEmpty {
+                    // A rule can pass its own examples and take half of what people
+                    // select: the examples come from the same mind.
+                    guard !check.takenToo.isEmpty else { return .written(suggest) }
+                    let wrong = try await misfits(suggest.text, among: check.takenToo)
+                    if wrong.isEmpty { return .written(suggest) }
+                    draft = suggest
+                    // One among many is as likely the second opinion's mistake.
+                    if wrong.count == 1, check.takenToo.count >= 4 { nearly = suggest }
+                    complaint = Self.doubt(wrong, reply: reply)
+                    continue
+                }
                 draft = suggest
                 if check.wrongExamples.count == 1, check.problems.count == 1 {
                     // Good but for one example, which the last round may not mend.
@@ -181,6 +194,42 @@ struct SuggestWriter {
         """
     }
 
+    private static func doubt(_ wrong: [String], reply: String) -> String {
+        // Not all of them: a rule that merely lists what it was shown is caught
+        // by the ones it was not.
+        let shown = wrong.prefix(max(1, (wrong.count + 1) / 2))
+        return """
+        Your previous reply was:
+        \(reply.prefix(3000))
+
+        Its rule passes your examples, but it also says yes to texts your sentence does not fit, among them:
+        \(shown.map(listed).joined(separator: "\n"))
+        Correct the rule so that it refuses all texts like these, and add them to "no". Do not list words to exclude. If only \
+        understanding tells them apart (a film title from other short text, a sentence with a mistake from one without), set "rule" to null.
+        """
+    }
+
+    private static func listed(_ text: String) -> String { "- " + text.replacingOccurrences(of: "\n", with: "⏎") }
+
+    // MARK: - A second opinion
+
+    /// The texts the sentence does not fit. Asked without the rule, in a
+    /// question of its own: a model shown its own rule defends it.
+    private func misfits(_ sentence: String, among texts: [String]) async throws -> [String] {
+        let system = """
+        You check whether selected texts fit a description. Judge by the meaning of each text, strictly: when in doubt it does not fit. \
+        Reply with one JSON object and nothing else: {"no": [numbers of the texts that do not fit]}
+        """
+        let user = "Description of the selected text: \(sentence)\n\nTexts:\n"
+            + texts.enumerated().map { "\($0 + 1). " + $1.replacingOccurrences(of: "\n", with: "⏎") }.joined(separator: "\n")
+        let reply = try await ask(system, user)
+        guard let from = reply.firstIndex(of: "{"), let to = reply.lastIndex(of: "}"), from < to,
+              let value = try? JSONDecoder().decode(JSONValue.self, from: Data(reply[from...to].utf8)),
+              let numbers = value.objectValue?["no"]?.arrayValue else { return [] }
+        let wrong = Set(numbers.compactMap { item -> Int? in if case .number(let number) = item { return Int(number) }; return nil })
+        return texts.enumerated().filter { wrong.contains($0.offset + 1) }.map(\.element)
+    }
+
     // MARK: - What comes back
 
     enum Reply: Equatable {
@@ -237,12 +286,23 @@ struct SuggestWriter {
     /// nothing about what the action is for.
     static let everyday = ["今天下午三点开会，别迟到", "好的，我看一下", "设置", "Could you send me the slides before Friday?", "Settings"]
 
+    /// What else people select in a day, to show a model what its rule takes.
+    static let ordinary = everyday + [
+        "张晓明", "个人中心", "量子纠缠", "我们今年一共招了 35 个人，比去年多 8 个。", "第一件事：订机票\n第二件事：回客户",
+        "serendipity", "Elizabeth Thompson", "The battery drains faster after the update.", "お疲れ様です", "会議は明日の三時です",
+        "(12+3)*4", "https://example.com/a", "SELECT id FROM users", "2026-12-31", "¥2,399.00",
+        "联系客服", "人工智能", "周报模板", "北京市朝阳区", "这个方案我觉得可以，先按这个做吧。", "machine learning", "Privacy Policy",
+    ]
+
     struct Check: Equatable {
         /// For the model to put right; empty when nothing is wrong, or when there
         /// is no rule.
         var problems: [String] = []
         /// The examples the rule answers the other way.
         var wrongExamples: [String] = []
+        /// Everyday texts the rule says yes to. Not wrong by itself: an action
+        /// that translates from English should take English.
+        var takenToo: [String] = []
     }
 
     static func check(_ suggest: ActionSuggest) async -> Check {
@@ -271,7 +331,8 @@ struct SuggestWriter {
             let refused = suggest.fitting.filter { answer($0) != .yes }, taken = suggest.unfitting.filter { answer($0) != .no }
             return Check(problems: refused.map { "the rule says no to this \"yes\" example: \($0.prefix(200))" }
                             + taken.map { "the rule says yes to this \"no\" example: \($0.prefix(200))" },
-                         wrongExamples: refused + taken)
+                         wrongExamples: refused + taken,
+                         takenToo: ordinary.filter { answer($0) == .yes })
         }.value
     }
 

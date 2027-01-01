@@ -208,6 +208,10 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
     /// It has sub-actions right now, so the popup unfolds it.
     var hasChildren: Bool { !children.isEmpty }
 
+    /// This is a copy shown among the recommendations. Only in memory: never
+    /// read from the config or written to it.
+    var isSuggested = false
+
     /// Marks an action of any other kind as a group while it has no children
     /// yet (or no longer): without it, a group that was given something to do on
     /// click and then emptied would stop being a place to drop actions into.

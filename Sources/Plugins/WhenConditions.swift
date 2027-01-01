@@ -24,10 +24,19 @@ final class WhenGate {
     /// call or `invalidate` came first. Without any condition it runs at once.
     func resolve(_ actions: [PopBarActionConfig], text: String, appBundleID: String?, linkHint: Bool,
                  isEditable: Bool? = nil, show: @escaping ([PopBarActionConfig]) -> Void) {
+        resolve(actions, text: text, appBundleID: appBundleID, linkHint: linkHint, isEditable: isEditable,
+                request: nil) { shown, _ in show(shown) }
+    }
+
+    /// The same, with the "Recommended" button put in and what it holds worked
+    /// out. That comes after every `when`, with time of its own, so it can never
+    /// cost an action its place. Nil when nothing is to be recommended.
+    func resolve(_ actions: [PopBarActionConfig], text: String, appBundleID: String?, linkHint: Bool, isEditable: Bool?,
+                 request: SuggestEngine.Request?, show: @escaping ([PopBarActionConfig], SuggestWorked?) -> Void) {
         invalidate()
         let manifests = PluginRuntime.shared.model.manifestsByID
         let actions = PluginRing.shown(actions, manifests: manifests, switchedOff: PluginSettings.switchedOff())
-        guard WhenFilter.needsEvaluation(actions, manifests: manifests) else { return show(actions) }
+        guard request != nil || WhenFilter.needsEvaluation(actions, manifests: manifests) else { return show(actions, nil) }
         let mine = generation
         let deadline = ProcessInfo.processInfo.systemUptime + Self.budget
         let regex = self.regex
@@ -42,9 +51,14 @@ final class WhenGate {
                                               return BlockingConditionRunner(client: client, plugin: id, clientQueue: runtime.queue,
                                                                              timeLimit: Self.budget)
                                           }, deadline: deadline)
+            let worked = request.map {
+                SuggestEngine.work($0, shown: shown, manifests: manifests, facts: facts, evaluator: evaluator,
+                                   deadline: ProcessInfo.processInfo.systemUptime + Self.budget)
+            }
             DispatchQueue.main.async {
                 guard let self, self.generation == mine else { return }
-                show(shown)
+                guard let worked, let request else { return show(shown, nil) }
+                show(SuggestRing.placing(worked.suggestion, in: shown, isLast: request.isLast, manifests: manifests), worked)
             }
         }
     }

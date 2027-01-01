@@ -183,6 +183,14 @@ enum ConfigSchema {
           "type": "object",
           "description": "Recommending actions that suit the selection. Each action's own condition is its suggest field.",
           "properties": {
+            "enabled": { "type": "boolean",
+              "description": "Show the Recommended button, which holds up to three actions that suit the selection, on the ring and the capsule. Worked out on this Mac. Default true." },
+            "position": { "type": "string", "enum": ["first", "last"],
+              "description": "Where that button is among the others. Default first." },
+            "offerOthers": { "type": "boolean",
+              "description": "Also recommend QDuo's own actions that are not in the list, such as formatting JSON. Default true." },
+            "jev": { "type": "boolean",
+              "description": "Ask TypeSafe's Jev about conditions a rule cannot tell (a film title). Sends the first 500 characters of the selection when the pointer comes to the buttons, never what looks like a password, key or card number. Needs a key, which is kept in the Keychain. Default false." },
             "autoWrite": { "type": "boolean",
               "description": "When an action is added or changed, have the default model write its suggest from what the action does. The action's name and prompt are sent, never a selection. Default true." }
           },

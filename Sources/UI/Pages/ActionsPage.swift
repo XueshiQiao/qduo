@@ -19,6 +19,8 @@ struct ActionsPage: View {
     @State private var runCounts: [String: Int] = [:]
     @State private var previewFallback = PopBarPreferences.previewFallbackToSearch
     @State private var previewEngine = PopBarPreferences.previewSearchEngine
+    @ObservedObject private var suggestions = SuggestService.shared
+    @ObservedObject private var engine = SuggestEngine.shared
     @ObservedObject private var aiTip = AISetupTipStore.shared
     /// Goes to the AI Setup page (the toolbar button and the tip at the top).
     private let openAISetup: () -> Void
@@ -177,12 +179,36 @@ struct ActionsPage: View {
                 } else if action.isAI {
                     Text(modelLabel(action)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
+                recognition(action)
             }
             Spacer()
             actionTags(action)
             Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
         }
         .contentShape(Rectangle())
+    }
+
+    /// What selection the action is recognised as fitting, for the actions that
+    /// have a rule. A row without this line is not recommended by its text.
+    @ViewBuilder
+    private func recognition(_ action: PopBarActionConfig) -> some View {
+        if let state = suggestions.states[action.id], state == .queued || state == .writing {
+            HStack(spacing: 4) {
+                ProgressView().controlSize(.mini)
+                Text(L(state == .queued ? "suggest.overview.queued" : "suggest.row.writing"))
+            }
+            .font(.caption).foregroundStyle(.secondary)
+        } else if action.kind != .group,
+                  case .fits(let suggest) = BuiltinSuggest.setting(for: action, manifests: plugins.manifestsByID,
+                                                                   languages: PluginLanguage.preferred) {
+            let words = suggest.text.isEmpty ? suggest.rule.map { WhenWording.describe($0, isBrief: true) } ?? "" : suggest.text
+            // Without a rule only Jev can tell, and only when it is switched on.
+            let name = suggest.rule != nil ? "suggest.row" : engine.canAskJev ? "suggest.row.jev" : "suggest.row.noRule"
+            (Text(Image(systemName: "sparkles")) + Text(" " + String(format: L(name), words)))
+                .font(.caption).foregroundStyle(suggest.rule != nil || engine.canAskJev ? Color.purple : .secondary)
+                .lineLimit(1)
+                .help(words)
+        }
     }
 
     private func modelLabel(_ action: PopBarActionConfig) -> String {

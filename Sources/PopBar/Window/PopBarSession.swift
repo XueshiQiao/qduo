@@ -102,9 +102,53 @@ final class PopBarSession {
 
     /// The actions for a selection that grew under an open popup. The same ones
     /// most of the time, and then nothing is redrawn.
-    func refreshActions(_ actions: [PopBarActionConfig]) {
+    func refreshActions(_ actions: [PopBarActionConfig], worked: SuggestWorked?) {
+        setWorked(worked)
         guard panel.model.actions != actions else { return }
         panel.refreshActions(actions)
+    }
+
+    // MARK: - Recommendations
+
+    /// What this popup's recommendations came from.
+    private var worked: SuggestWorked?
+    private var jevTask: Task<Void, Never>?
+
+    private func setWorked(_ new: SuggestWorked?) {
+        worked = new
+        jevTask?.cancel()
+        jevTask = nil
+        panel.model.isPointingAtSuggestions = false
+        panel.model.opensSuggestions = new?.suggestion.isClear ?? false
+        panel.model.headlineID = new?.suggestion.isClear == true ? new?.suggestion.bestID : nil
+        // Only when the pointer comes to the buttons: most popups are never
+        // used, and their text is nobody's business.
+        panel.model.onEngage = { [weak self] in self?.askJev() }
+        if let new, SuggestEngine.shared.canAskJev, !new.questions.isEmpty {
+            Task { await JevClient.shared.warmUp() }
+        }
+    }
+
+    /// Once per popup. The answer lights the button, unless it is too late, the
+    /// recommendations are already open, or the pointer is on them.
+    private func askJev() {
+        panel.model.onEngage = nil
+        guard let asked = worked, jevTask == nil else { return }
+        let text = self.text
+        let generation = panelGeneration
+        let started = ProcessInfo.processInfo.systemUptime
+        jevTask = Task { @MainActor [weak self] in
+            guard let answers = await SuggestEngine.shared.askJev(about: text, for: asked), !Task.isCancelled, let self,
+                  generation == self.panelGeneration, self.isShowingActions, self.text == text else { return }
+            let answered = asked.answered(answers)
+            guard answered.suggestion != asked.suggestion,
+                  ProcessInfo.processInfo.systemUptime - started <= SuggestEngine.patience else { return }
+            let model = self.panel.model
+            guard asked.suggestion.actions.isEmpty || !(model.opensSuggestions || model.isPointingAtSuggestions) else { return }
+            self.worked = answered
+            model.headlineID = answered.suggestion.isClear ? answered.suggestion.bestID : nil
+            self.panel.replaceSuggestions(SuggestRing.group(answered.suggestion))
+        }
     }
 
     /// Show (or recycle) this window's capsule in its `.actions` phase, anchored at
@@ -112,7 +156,8 @@ final class PopBarSession {
     /// in-flight action in THIS window so its stale tokens can't bleed into the new
     /// popup.
     func show(text: String, url: URL?, source: SelectionSource?, element: AXUIElement? = nil, anchor: CGPoint,
-              actions: [PopBarActionConfig], origin: HistoryOrigin? = nil, linked: LinkedText? = nil) {
+              actions: [PopBarActionConfig], origin: HistoryOrigin? = nil, linked: LinkedText? = nil,
+              worked: SuggestWorked? = nil) {
         self.text = text
         self.linked = linked
         self.origin = origin
@@ -129,6 +174,7 @@ final class PopBarSession {
         actionTask?.cancel()
         actionTask = nil
         panel.model.actions = actions
+        setWorked(worked)
         panel.model.comparison = nil
         panel.model.compareView = PopBarPreferences.compareView
         panel.show(at: anchor)
@@ -187,6 +233,10 @@ final class PopBarSession {
     /// never cancelled by a selection or action in another window.
     func runAction(_ action: PopBarActionConfig, pluginData: PluginModel.JSONValue? = nil,
                    pluginTrigger: PluginContext.Trigger? = nil) {
+        if let worked {
+            let place = worked.suggestion.actions.firstIndex { $0.id == action.id }.map { "\($0 + 1)" } ?? "none"
+            Self.log.info("picked from \(action.isSuggested ? "recommended" : "the list"); recommended \(worked.suggestion.actions.count), this one: \(place), opened by itself: \(worked.suggestion.isClear), text \(worked.context.textClass)")
+        }
         let text = self.text
         let url = self.url
         // The app the text was selected in. Nil for OCR, a URL run, a sample

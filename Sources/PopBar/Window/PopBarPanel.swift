@@ -315,11 +315,21 @@ final class PopBarPanel {
     /// grew): the same place and no entrance, only the size follows.
     func refreshActions(_ actions: [PopBarActionConfig]) {
         submenu.close()
+        // Not published: said by hand, or the popup would keep its old buttons.
+        model.objectWillChange.send()
         model.actions = actions
         DispatchQueue.main.async { [weak self] in
             guard let self, self.panel.isVisible, self.isShowingActions else { return }
             self.fitAndPlace()
         }
+    }
+
+    /// Recommendations that came a moment later. Nothing moves: the button is
+    /// there already, and only lights up.
+    func replaceSuggestions(_ group: PopBarActionConfig) {
+        guard isShowingActions, let index = model.actions.firstIndex(where: \.isSuggestGroup) else { return }
+        model.objectWillChange.send()
+        model.actions[index] = group
     }
 
     #if DEBUG

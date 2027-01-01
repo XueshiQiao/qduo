@@ -19,17 +19,18 @@ final class SuggestService: ObservableObject {
     /// provider nor takes minutes.
     private static let atOnce = 3
 
-    struct Progress: Equatable {
-        var total = 0, written = 0, general = 0, failed = 0
-        /// Why the last one failed.
-        var problem: String?
-        var done: Int { written + general + failed }
-        var isRunning: Bool { done < total }
-    }
+    /// Where the writing of one action's condition stands.
+    enum RowState: Equatable { case queued, writing, done, failed(String) }
 
-    /// The run over existing actions the user started; nil before the first.
-    @Published private(set) var progress: Progress?
-    private var run: Task<Void, Never>?
+    /// By action id, from the last time something was started. Shown in the
+    /// overview.
+    @Published private(set) var states: [String: RowState] = [:]
+    private var queue: [PopBarActionConfig] = []
+    private var running: [String: Task<Void, Never>] = [:]
+
+    var isWriting: Bool { !running.isEmpty || !queue.isEmpty }
+    var totalCount: Int { states.count }
+    var doneCount: Int { states.values.filter { $0 != .queued && $0 != .writing }.count }
 
     private static let autoWritePath = "suggest.autoWrite"
     /// Write conditions by itself when an action is added or changed. Default on.
@@ -42,7 +43,7 @@ final class SuggestService: ObservableObject {
 
     /// Nothing says yet when to recommend it, and a model could tell from what
     /// it does.
-    private func needsWriting(_ action: PopBarActionConfig) -> Bool {
+    func needsWriting(_ action: PopBarActionConfig) -> Bool {
         guard !action.isUnsupported,
               [.ai, .openURL, .shortcut, .script, .systemTranslate, .plugin].contains(action.kind) else { return false }
         let stored = action.suggest?.objectValue.map(ActionSuggest.init)
@@ -70,57 +71,51 @@ final class SuggestService: ObservableObject {
 
     /// Called after an action was added or changed.
     func actionSaved(_ action: PopBarActionConfig, store: ActionStore, llm: LLMService) {
-        guard writesOnSave(action, llm: llm), let config = llm.defaultConfig() else { return }
-        let writer = Self.writer(llm: llm, config: config)
-        Task { @MainActor in
-            do {
-                let outcome = try await writer.write(for: action)
-                Self.store(outcome, for: action, in: store)
-            } catch {
-                // Recommending still works from habits; the editor says more.
-                Self.log.info("no condition written for a new action: \(Self.words(for: error))")
-            }
-        }
+        guard writesOnSave(action, llm: llm) else { return }
+        write([action], store: store, llm: llm)
     }
 
-    /// Writes one for every action that has none. Started by the user.
-    func writeAll(store: ActionStore, llm: LLMService) {
-        guard progress?.isRunning != true, let config = llm.defaultConfig() else { return }
-        let waiting = waiting(in: store.actions)
-        guard !waiting.isEmpty else { return }
-        progress = Progress(total: waiting.count)
-        let writer = Self.writer(llm: llm, config: config)
-        run = Task { @MainActor in
-            await withTaskGroup(of: (PopBarActionConfig, Result<SuggestWriter.Outcome, Error>).self) { group in
-                var next = waiting.makeIterator()
-                func startOne() {
-                    guard !Task.isCancelled, let action = next.next() else { return }
-                    group.addTask {
-                        do { return (action, .success(try await writer.write(for: action))) } catch { return (action, .failure(error)) }
-                    }
+    /// Writes one for each of these, whatever they have now. Ones already
+    /// waiting or being written are left alone.
+    func write(_ actions: [PopBarActionConfig], store: ActionStore, llm: LLMService) {
+        guard llm.defaultConfig() != nil else { return }
+        // What an earlier run ended with says nothing about this one.
+        if !isWriting { states = [:] }
+        for action in actions where running[action.id] == nil && !queue.contains(where: { $0.id == action.id }) {
+            states[action.id] = .queued
+            queue.append(action)
+        }
+        startNext(store: store, llm: llm)
+    }
+
+    private func startNext(store: ActionStore, llm: LLMService) {
+        while running.count < Self.atOnce, !queue.isEmpty {
+            let action = queue.removeFirst()
+            guard let config = llm.defaultConfig() else { states[action.id] = .failed(L("suggest.page.needsModel")); continue }
+            let writer = Self.writer(llm: llm, config: config)
+            states[action.id] = .writing
+            running[action.id] = Task { @MainActor in
+                do {
+                    let outcome = try await writer.write(for: action)
+                    guard !Task.isCancelled else { return }
+                    Self.store(outcome, for: action, in: store)
+                    self.states[action.id] = .done
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    self.states[action.id] = .failed(Self.words(for: error))
+                    Self.log.info("no condition written: \(Self.words(for: error))")
                 }
-                for _ in 0..<Self.atOnce { startOne() }
-                for await (action, result) in group {
-                    guard !Task.isCancelled else { continue }
-                    switch result {
-                    case .success(let outcome):
-                        Self.store(outcome, for: action, in: store)
-                        if outcome == .general { self.progress?.general += 1 } else { self.progress?.written += 1 }
-                    case .failure(let error):
-                        self.progress?.failed += 1
-                        self.progress?.problem = Self.words(for: error)
-                    }
-                    startOne()
-                }
+                self.running[action.id] = nil
+                self.startNext(store: store, llm: llm)
             }
-            self.run = nil
         }
     }
 
     func stop() {
-        run?.cancel()
-        run = nil
-        if var stopped = progress { stopped.total = stopped.done; progress = stopped }
+        for (id, task) in running { task.cancel(); states[id] = nil }
+        for action in queue { states[action.id] = nil }
+        running = [:]
+        queue = []
     }
 
     /// Stored only if the action is still there and does what it did when it was

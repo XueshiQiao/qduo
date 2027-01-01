@@ -252,6 +252,38 @@ final class SuggestTests: XCTestCase {
         XCTAssertFalse(issues(#""soon""#).isEmpty)
     }
 
+    // MARK: The overview
+
+    func testTheOverviewSortsByWhoWroteIt() async {
+        var group = PopBarActionConfig(id: "group", title: "工具", iconSymbol: "x", kind: .group)
+        func own(_ id: String, _ suggest: JSONValue?) -> PopBarActionConfig {
+            var action = PopBarActionConfig(id: id, title: id, iconSymbol: "x", kind: .ai, prompt: "p")
+            action.suggest = suggest
+            return action
+        }
+        group.children = [
+            own("ai", ActionSuggest(text: "英文", rule: .object(["lang": "en"]), source: .ai, madeFrom: "old").json),
+            own("user", ActionSuggest(text: "日文", rule: .object(["lang": "ja"]), source: .user).json),
+            own("words", ActionSuggest(text: "电影名", source: .ai).json),
+            own("general", ActionSuggest(source: .ai, madeFrom: "x").json), own("missing", nil), own("never", .bool(false)),
+        ]
+        let rows = SuggestOverview.rows([DefaultActions.transform("json", "x", .jsonPretty), group], manifests: [:], languages: ["zh-Hans"],
+                                        isMissing: { $0.id == "missing" })
+        XCTAssertEqual(rows.map(\.section), [.builtin, .ai, .user, .noRule, .general, .missing, .never])
+        XCTAssertEqual(rows.map(\.groupTitle), [""] + Array(repeating: "工具", count: 6))
+        XCTAssertTrue(rows[1].isStale)
+        let english = await SuggestOverview.recommended(for: "The meeting has been moved to Friday.", in: rows)
+        let none = await SuggestOverview.recommended(for: "今天下午开会", in: rows)
+        XCTAssertEqual(english, ["ai"])
+        XCTAssertEqual(none, [])
+    }
+
+    func testALongPatternIsOnlyMentionedInAList() {
+        let rule: JSONValue = .array([.object(["regex": "^[A-Za-z][A-Za-z'-]*( [a-z]+)?$"]), .object(["regex": "^a"])])
+        XCTAssertTrue(WhenWording.describe(rule).contains("[A-Za-z']") || WhenWording.describe(rule) != WhenWording.describe(rule, isBrief: true))
+        XCTAssertTrue(WhenWording.describe(rule, isBrief: true).contains("when.regex.brief"))
+    }
+
     // MARK: Written by a model
 
     /// A model that gives these replies, one after another.
@@ -275,25 +307,28 @@ final class SuggestTests: XCTestCase {
     """
 
     func testAGoodReplyIsKept() async throws {
-        let model = Model(good)
+        let model = Model(good, #"{"no": []}"#)
         let outcome = try await SuggestWriter(ask: model.ask, sentenceLanguage: "简体中文").write(for: word)
         guard case .written(let suggest) = outcome else { return XCTFail() }
         XCTAssertEqual(suggest.text, "选中的是一个英文单词")
         XCTAssertEqual(suggest.source, "ai")
         XCTAssertEqual(suggest.madeFrom, word.suggestFingerprint)
         XCTAssertEqual(verdict(.fits(suggest), "ubiquitous"), .fits)
-        XCTAssertEqual(model.asked.count, 1)
+        // A second opinion on "serendipity" and "Settings", without the rule.
+        XCTAssertEqual(model.asked.count, 2)
+        XCTAssertTrue(model.asked[1].user.contains(". Settings"))
+        XCTAssertFalse(model.asked[1].user.contains("regex"))
         XCTAssertTrue(model.asked[0].system.contains("简体中文"))
         XCTAssertTrue(model.asked[0].user.contains("Explain the English word"))
     }
 
     func testAWrongRuleIsSentBackOnce() async throws {
         let wrong = #"{"text": "英文单词", "rule": {"regex": "^[0-9]+$"}, "yes": ["serendipity"], "no": ["今天"]}"#
-        let model = Model(wrong, good)
+        let model = Model(wrong, good, #"{"no": []}"#)
         let outcome = try await SuggestWriter(ask: model.ask, sentenceLanguage: "简体中文").write(for: word)
         guard case .written(let suggest) = outcome else { return XCTFail() }
         XCTAssertNotNil(suggest.rule)
-        XCTAssertEqual(model.asked.count, 2)
+        XCTAssertEqual(model.asked.count, 3)
         XCTAssertTrue(model.asked[1].user.contains("says no to this \"yes\" example: serendipity"))
     }
 
@@ -353,8 +388,41 @@ final class SuggestTests: XCTestCase {
         } catch { XCTAssertEqual(error as? SuggestWriter.Failure, .unusableReply) }
     }
 
+    /// Shown what its rule takes, the model gives the rule up: a film title is
+    /// told by meaning.
+    func testARuleTooWideIsGivenUp() async throws {
+        let wide = #"{"text": "电影名", "rule": {"lang": "zh", "length": {"max": 20}}, "yes": ["霸王别姬"], "no": ["See you"]}"#
+        let none = #"{"text": "电影名", "rule": null, "yes": ["霸王别姬"], "no": ["个人中心"]}"#
+        let model = Model(wide, #"{"no": [1, 2, 3, 4, 5, 6, 7, 8, 9]}"#, none)
+        let outcome = try await SuggestWriter(ask: model.ask, sentenceLanguage: "简体中文").write(for: word)
+        guard case .written(let suggest) = outcome else { return XCTFail() }
+        XCTAssertNil(suggest.rule)
+        XCTAssertTrue(model.asked[2].user.contains("- 好的，我看一下"))
+    }
+
+    /// It lists the words it was shown, and the texts it was not shown catch it.
+    func testARuleThatStaysTooWideIsDropped() async throws {
+        let wide = #"{"text": "电影名", "rule": {"lang": "zh", "length": {"max": 20}}, "yes": ["霸王别姬"], "no": ["See you"]}"#
+        let no = #"{"no": [2, 3, 4]}"#
+        let model = Model(wide, no, wide, no, wide, no)
+        let outcome = try await SuggestWriter(ask: model.ask, sentenceLanguage: "简体中文").write(for: word)
+        guard case .written(let suggest) = outcome else { return XCTFail() }
+        XCTAssertNil(suggest.rule)
+        XCTAssertEqual(suggest.text, "电影名")
+        XCTAssertTrue(model.replies.isEmpty)
+    }
+
+    func testARuleThatTakesNothingElseIsNotAskedAboutAgain() async throws {
+        let narrow = ##"{"text": "颜色", "rule": {"regex": "^#[0-9A-Fa-f]{6}$"}, "yes": ["#FF8800"], "no": ["hello"]}"##
+        let model = Model(narrow)
+        let outcome = try await SuggestWriter(ask: model.ask, sentenceLanguage: "简体中文").write(for: word)
+        guard case .written(let suggest) = outcome else { return XCTFail() }
+        XCTAssertNotNil(suggest.rule)
+        XCTAssertEqual(model.asked.count, 1)
+    }
+
     func testTheUsersSentenceStaysAsWritten() async throws {
-        let model = Model(good)
+        let model = Model(good, #"{"no": []}"#)
         let outcome = try await SuggestWriter(ask: model.ask, sentenceLanguage: "简体中文").write(for: word, sentence: " 选中英文单词的时候 ")
         guard case .written(let suggest) = outcome else { return XCTFail() }
         XCTAssertEqual(suggest.text, "选中英文单词的时候")

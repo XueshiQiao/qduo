@@ -299,6 +299,11 @@ targets:
       - path: Sources/PopBar/Suggest/RuleDraft.swift
       - path: Sources/PopBar/Suggest/TextClass.swift
       - path: Sources/PopBar/Suggest/TidyHint.swift
+      - path: Sources/PopBar/Suggest/SuggestOverview.swift
+      - path: Sources/PopBar/Suggest/SuggestRanker.swift
+      - path: Sources/PopBar/Suggest/SuggestRing.swift
+      - path: Sources/PopBar/Suggest/SuggestPrivacy.swift
+      - path: Sources/PopBar/Suggest/JevClient.swift
       - path: Sources/Plugins/PluginContextFacts.swift
       - path: Sources/Plugins/PluginRing.swift
       - path: Sources/Core/AgentSetup/ConfigFiles.swift

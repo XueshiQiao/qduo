@@ -1066,14 +1066,12 @@
 "suggest.try.yes" = "会推荐";
 "suggest.try.no" = "不会推荐";
 "suggest.page.header" = "智能推荐";
-"suggest.page.footer" = "每个动作都可以写明适合什么样的内容。这是在为圆环上的推荐做准备，圆环现在还没有变化。发给模型的只有动作的名称和提示词，不包括你选中的文字。";
+"suggest.page.footer" = "每个动作都可以写明适合什么样的内容。让 AI 写的时候，发给模型的只有动作的名称和提示词，不包括你选中的文字。";
 "suggest.page.autoWrite" = "添加或修改动作时，让 AI 写好适用条件";
 "suggest.page.waiting" = "有 %d 个动作还没有适用条件";
 "suggest.page.writeAll" = "让 AI 补上";
 "suggest.page.stop" = "停止";
 "suggest.page.progress" = "正在写，第 %d 个，共 %d 个";
-"suggest.page.done" = "写好了 %d 个，另外 %d 个对什么文字都适用。";
-"suggest.page.failed" = "%d 个没写成：%@";
 "suggest.page.needsModel" = "先在「AI 模型」页配好一个模型。";
 "rule.match" = "满足";
 "rule.match.all" = "全部条件";
@@ -1128,3 +1126,66 @@
 "tidy.swap" = "换过来";
 "tidy.move" = "放到第一圈";
 "tidy.no" = "不用";
+
+/* Recommendation conditions (issue #41) */
+"suggest.page.overview" = "每个动作什么时候推荐";
+"suggest.page.show" = "查看…";
+"suggest.overview.title" = "每个动作什么时候推荐";
+"suggest.overview.try" = "粘一段文字进来，看会推荐哪些动作";
+"suggest.overview.close" = "好";
+"suggest.overview.missing" = "还没有条件的 %d 个";
+"suggest.overview.missing.footer" = "暂时不会推荐。";
+"suggest.overview.ai" = "AI 写的 %d 个";
+"suggest.overview.user" = "你写的 %d 个";
+"suggest.overview.builtin" = "自带的 %d 个";
+"suggest.overview.noRule" = "要懂意思才能判断的 %d 个";
+"suggest.overview.general" = "对什么文字都适用的 %d 个";
+"suggest.overview.never" = "从不推荐的 %d 个";
+"suggest.overview.write" = "让 AI 写";
+"suggest.overview.rewrite" = "重写";
+"suggest.overview.edit" = "修改";
+"suggest.overview.writeMissing" = "让 AI 补上这 %d 个";
+"suggest.overview.rewriteAll" = "AI 写的全部重写";
+"suggest.overview.rewriteAll.help" = "你自己写的不会动。";
+"suggest.overview.queued" = "排队中";
+"suggest.overview.writing" = "正在写…";
+"suggest.overview.done" = "刚刚写好";
+"suggest.overview.answer" = "会推荐这 %d 个";
+"suggest.overview.answer.none" = "不会推荐任何动作";
+"suggest.overview.answer.none.detail" = "没有哪个动作的条件适合这段文字。普通的文字本来就该这样。";
+"suggest.overview.answer.many" = "圆环上最多出现 3 个，挑你用得最多的。";
+"when.regex.brief" = "文字符合特定的格式";
+
+/* Recommendation conditions (issue #41) */
+"suggest.page.done" = "写好了 %d 个，另外 %d 个对什么文字都适用。";
+"suggest.page.failed" = "%d 个没写成：%@";
+"suggest.row" = "自动识别：%@";
+"suggest.row.writing" = "AI 正在写适用条件…";
+
+/* Recommendation conditions (issue #41) */
+"suggest.overview.note" = "粘进来的文字只在本机判断，不会发给 Jev。";
+"suggest.overview.noRule.footer" = "只有一句话，没有规则，因为规则判断不了。打开 Jev 以后才会推荐。";
+"suggest.overview.general.footer" = "光看文字判断不出你要不要用，只看你平时用得多不多。如果其中哪个其实只适合某一类文字，点「修改」自己写一句。";
+"suggest.group.title" = "推荐";
+"suggest.group.empty" = "这段文字没有可推荐的动作";
+"suggest.page.enabled" = "弹出时显示「推荐」";
+"suggest.page.enabled.detail" = "多一个「推荐」按钮，里面最多放 3 个适合这段文字的动作，全在本机判断。";
+"suggest.page.position" = "位置";
+"suggest.page.position.first" = "最前面";
+"suggest.page.position.last" = "最后面";
+"suggest.page.offerOthers" = "也推荐我还没添加的自带动作";
+"suggest.jev.title" = "规则判断不了的，问 Jev";
+"suggest.jev.detail" = "比如是不是电影名。鼠标移到按钮上时，把选中文字的前 500 个字发给 TypeSafe。像密码、密钥、证件号和卡号的文字不发。";
+"suggest.jev.key" = "Jev 的 API Key";
+"suggest.jev.keySaved" = "已经存了 Key，填新的会替换";
+"suggest.jev.save" = "保存";
+"suggest.jev.check" = "测试";
+"suggest.jev.checking" = "正在问…";
+"suggest.jev.works" = "能用，%d 毫秒返回。";
+"suggest.jev.badKey" = "Jev 不认这个 Key。";
+"suggest.jev.status" = "Jev 返回了错误 %d。";
+"suggest.jev.unreadable" = "看不懂 Jev 返回的内容。";
+
+/* Recommendation conditions (issue #41) */
+"suggest.row.jev" = "由 Jev 识别：%@";
+"suggest.row.noRule" = "要打开 Jev 才能识别：%@";

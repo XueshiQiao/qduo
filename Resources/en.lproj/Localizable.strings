@@ -1067,14 +1067,12 @@
 "suggest.try.yes" = "Would be recommended";
 "suggest.try.no" = "Would not be recommended";
 "suggest.page.header" = "Recommendations";
-"suggest.page.footer" = "Each action can say what kind of selection it suits. This prepares for recommending actions on the ring; the ring itself does not change yet. Only an action's name and instructions are sent to your model, never what you select.";
+"suggest.page.footer" = "Each action can say what sort of text it is for. To write that, the model is sent only the action's name and prompt, never your selected text.";
 "suggest.page.autoWrite" = "Write conditions with AI when I add or change an action";
 "suggest.page.waiting" = "%d actions have no condition";
 "suggest.page.writeAll" = "Write with AI";
 "suggest.page.stop" = "Stop";
 "suggest.page.progress" = "Writing… %d of %d";
-"suggest.page.done" = "Written for %d; %d suit any text.";
-"suggest.page.failed" = "%d failed: %@";
 "suggest.page.needsModel" = "Set up a model on the AI Models page first.";
 "rule.match" = "Match";
 "rule.match.all" = "All of these";
@@ -1129,3 +1127,66 @@
 "tidy.swap" = "Swap Them";
 "tidy.move" = "Move to First Ring";
 "tidy.no" = "No";
+
+/* Recommendation conditions (issue #41) */
+"suggest.page.overview" = "When each action is recommended";
+"suggest.page.show" = "Show All…";
+"suggest.overview.title" = "When Each Action Is Recommended";
+"suggest.overview.try" = "Paste some text to see which actions would be recommended";
+"suggest.overview.close" = "Done";
+"suggest.overview.missing" = "No condition yet: %d";
+"suggest.overview.missing.footer" = "Not recommended for now.";
+"suggest.overview.ai" = "Written by AI: %d";
+"suggest.overview.user" = "Written by you: %d";
+"suggest.overview.builtin" = "Built in: %d";
+"suggest.overview.noRule" = "Told only by meaning: %d";
+"suggest.overview.general" = "For any text: %d";
+"suggest.overview.never" = "Never recommended: %d";
+"suggest.overview.write" = "Write";
+"suggest.overview.rewrite" = "Rewrite";
+"suggest.overview.edit" = "Edit";
+"suggest.overview.writeMissing" = "Write the Missing %d";
+"suggest.overview.rewriteAll" = "Rewrite All by AI";
+"suggest.overview.rewriteAll.help" = "The ones you wrote yourself are not touched.";
+"suggest.overview.queued" = "Waiting";
+"suggest.overview.writing" = "Writing…";
+"suggest.overview.done" = "Written just now";
+"suggest.overview.answer" = "Would recommend %d";
+"suggest.overview.answer.none" = "Nothing would be recommended";
+"suggest.overview.answer.none.detail" = "No action has a condition that suits this text. For ordinary text that is as it should be.";
+"suggest.overview.answer.many" = "The ring will show three at most, the ones you use most.";
+"when.regex.brief" = "the text has a certain form";
+
+/* Recommendation conditions (issue #41) */
+"suggest.page.done" = "Written for %d; %d suit any text.";
+"suggest.page.failed" = "%d failed: %@";
+"suggest.row" = "Recognised: %@";
+"suggest.row.writing" = "AI is writing its condition…";
+
+/* Recommendation conditions (issue #41) */
+"suggest.overview.note" = "The text you paste here is judged on this Mac only.";
+"suggest.overview.noRule.footer" = "There is a sentence but no rule, because a rule cannot tell. Recommended only with Jev switched on.";
+"suggest.overview.general.footer" = "The text says nothing about whether you want these, so only how often you use them counts. If one is really for a certain kind of text, choose Edit and write it.";
+"suggest.group.title" = "For This";
+"suggest.group.empty" = "Nothing to recommend for this text";
+"suggest.page.enabled" = "Show recommendations in the popup";
+"suggest.page.enabled.detail" = "One button that holds up to three actions that suit the selected text. Worked out on this Mac.";
+"suggest.page.position" = "Position";
+"suggest.page.position.first" = "First";
+"suggest.page.position.last" = "Last";
+"suggest.page.offerOthers" = "Also recommend built-in actions I have not added";
+"suggest.jev.title" = "Ask Jev when a rule cannot tell";
+"suggest.jev.detail" = "For example, whether the text is a film title. When the pointer comes to the buttons, the first 500 characters of the selected text are sent to TypeSafe. What looks like a password, key or card number is never sent.";
+"suggest.jev.key" = "Jev API key";
+"suggest.jev.keySaved" = "A key is saved. Enter another to replace it";
+"suggest.jev.save" = "Save";
+"suggest.jev.check" = "Test";
+"suggest.jev.checking" = "Asking…";
+"suggest.jev.works" = "It works. Answered in %d ms.";
+"suggest.jev.badKey" = "Jev does not accept this key.";
+"suggest.jev.status" = "Jev answered with error %d.";
+"suggest.jev.unreadable" = "Jev's answer could not be read.";
+
+/* Recommendation conditions (issue #41) */
+"suggest.row.jev" = "Recognised by Jev: %@";
+"suggest.row.noRule" = "Needs Jev: %@";
