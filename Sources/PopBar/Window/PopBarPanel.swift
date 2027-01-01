@@ -335,22 +335,26 @@ final class PopBarPanel {
         if let index = model.actions.firstIndex(where: \.isSuggestGroup) {
             model.objectWillChange.send()
             model.actions[index] = group
+            // On the bar the button may carry another, longer name now.
+            if !model.style.isWheel { DispatchQueue.main.async { [weak self] in self?.growToTheRight(isNew: false) } }
             return
         }
         guard !model.style.isWheel, group.hasChildren else { return }
         model.objectWillChange.send()
         model.actions.append(group)
-        DispatchQueue.main.async { [weak self] in self?.growToTheRight() }
+        DispatchQueue.main.async { [weak self] in self?.growToTheRight(isNew: true) }
     }
 
     /// The window as wide as its buttons now are, its left edge where it was.
-    /// With no room on the screen the new button goes again.
-    private func growToTheRight() {
+    /// With no room on the screen a new button goes again; for a longer name the
+    /// bar moves to the left.
+    private func growToTheRight(isNew: Bool) {
         guard panel.isVisible, isShowingActions, let content = panel.contentView else { return }
         content.layoutSubtreeIfNeeded()
         let size = content.fittingSize
-        let origin = panel.frame.origin
-        if let screen = panel.screen, origin.x + size.width > screen.visibleFrame.maxX {
+        var origin = panel.frame.origin
+        if !isNew, let visible = panel.screen?.visibleFrame { origin.x = max(visible.minX, min(origin.x, visible.maxX - size.width)) }
+        if isNew, let screen = panel.screen, origin.x + size.width > screen.visibleFrame.maxX {
             model.objectWillChange.send()
             model.actions.removeAll(where: \.isSuggestGroup)
             return

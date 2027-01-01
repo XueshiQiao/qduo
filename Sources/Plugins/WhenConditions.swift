@@ -51,12 +51,14 @@ final class WhenGate {
                 guard let client = runtime.conditions, case .success(let id) = PluginID.parse(raw) else { return nil }
                 return BlockingConditionRunner(client: client, plugin: id, clientQueue: runtime.queue, timeLimit: Self.budget)
             }
-            let shown = WhenFilter.filter(actions, manifests: manifests, facts: facts, evaluator: evaluator, runner: runner, deadline: deadline)
+            let allowed = WhenFilter.filter(actions, manifests: manifests, facts: facts, evaluator: evaluator, runner: runner, deadline: deadline)
+            let file = SelectedFile(text)
+            let shown = file.dressing(allowed)
             let worked = request.map { request -> SuggestWorked in
                 // What is not in the list has a `when` all the same.
                 let offered = WhenFilter.filter(request.offered, manifests: manifests, facts: facts, evaluator: evaluator, runner: runner,
                                                 deadline: ProcessInfo.processInfo.systemUptime + Self.budget)
-                return SuggestEngine.work(request, shown: shown, offered: offered, manifests: manifests, facts: facts, evaluator: evaluator,
+                return SuggestEngine.work(request, shown: shown, offered: file.dressing(offered), manifests: manifests, file: file, facts: facts, evaluator: evaluator,
                                           deadline: ProcessInfo.processInfo.systemUptime + Self.budget)
             }
             DispatchQueue.main.async {

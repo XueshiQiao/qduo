@@ -23,6 +23,8 @@ enum PopBarPresentation {
     /// and selected inside its parent — two different `NSWorkspace` calls, so the
     /// flag is carried here rather than re-checked on disk at present time.
     case revealInFinder(URL, isDirectory: Bool)
+    /// A local file, in the app macOS opens it with.
+    case openFile(URL)
     /// Text an action PRODUCED (an AI answer, a transform, a shortcut's output),
     /// as opposed to a message about it. Where it goes — the panel, in place of
     /// the selection, after it, or the clipboard — is the action's `output`, so
@@ -89,6 +91,7 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         case webPreview     // local: open the selection's associated link in the mini-browser
         case quickLook      // local: Quick Look the selected path (folders open in Finder)
         case revealInFinder // local: show the selected path in Finder
+        case openFile       // local: open the selected path in the app macOS opens it with
         case openURL        // local: fill `url`'s {text} with the selection and open it
         case speak          // read the selection aloud with a reader (system voice or a cloud TTS)
         case transform      // local: a `TextTransform` named by `op`
@@ -211,6 +214,8 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
     /// This is a copy shown among the recommendations. Only in memory: never
     /// read from the config or written to it.
     var isSuggested = false
+    /// Why it is recommended, and who said so. Only in memory as well.
+    var suggestReason: String?
 
     /// Marks an action of any other kind as a group while it has no children
     /// yet (or no longer): without it, a group that was given something to do on
@@ -270,7 +275,7 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
     var isAI: Bool { kind == .ai && !isUnsupported }
     var isWebPreview: Bool { kind == .webPreview }
     /// Acts on a local file/folder named by the selection (`PathResolver`).
-    var isPathAction: Bool { kind == .quickLook || kind == .revealInFinder }
+    var isPathAction: Bool { kind == .quickLook || kind == .revealInFinder || kind == .openFile }
 
     // Forward-compatible decode: tolerate older/newer payloads missing fields.
     enum CodingKeys: String, CodingKey, CaseIterable {

@@ -181,9 +181,10 @@ final class SuggestEngine: ObservableObject {
     }
 
     static func work(_ request: Request, shown: [PopBarActionConfig], offered: [PopBarActionConfig],
-                     manifests: [String: PluginManifest], facts: AppSelectionFacts, evaluator: ConditionEvaluator, deadline: TimeInterval) -> SuggestWorked {
+                     manifests: [String: PluginManifest], file: SelectedFile, facts: AppSelectionFacts, evaluator: ConditionEvaluator,
+                     deadline: TimeInterval) -> SuggestWorked {
         let candidates = SuggestRing.candidates(in: shown, offered: offered, manifests: manifests, languages: request.languages,
-                                                isForResult: request.isForResult,
+                                                isForResult: request.isForResult, file: file,
                                                 facts: facts, evaluator: evaluator, deadline: deadline)
             .filter { $0.action.id != request.excludedID }
         let context = SuggestRanker.Context(textClass: TextClass.name(of: facts), app: facts.appBundleID, habits: request.habits)

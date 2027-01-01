@@ -1,0 +1,85 @@
+import XCTest
+import Conditions
+
+/// "Open with the default app": what a path in a text is, and what may be done with it.
+final class FileOpenerTests: XCTestCase {
+
+    private var folder: URL!
+
+    override func setUpWithError() throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("opener-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() { try? FileManager.default.removeItem(at: folder) }
+
+    private func make(_ name: String, _ body: String = "x") throws -> String {
+        let file = folder.appendingPathComponent(name)
+        try Data(body.utf8).write(to: file)
+        return file.path
+    }
+
+    func testAFileHasTheAppMacOSOpensItWith() throws {
+        let path = try make("notes.txt")
+        guard case .file(let opener?) = SelectedFile(path) else { return XCTFail("no app for a text file") }
+        XCTAssertEqual(opener.appPath, NSWorkspace.shared.urlForApplication(toOpen: URL(fileURLWithPath: path))?.path)
+        XCTAssertEqual(opener.title, String(format: L("openFile.with"), opener.appName))
+        XCTAssertFalse(opener.appName.hasSuffix(".app"))
+        XCTAssertNotNil(AppIconStore.picture(named: AppIconStore.prefix + opener.appPath), "its icon is there when the popup asks")
+    }
+
+    func testALineNumberAfterThePathIsNotPartOfIt() throws {
+        let path = try make("main.txt")
+        for ending in [":12", ":12:5", ":12:5:"] { XCTAssertEqual(SelectedFile(path + ending), SelectedFile(path), ending) }
+    }
+
+    func testWhatWouldRunIsNotOpened() throws {
+        XCTAssertEqual(SelectedFile(try make("job.command", "#!/bin/sh\n")), .file(nil))
+    }
+
+    func testTheRest() throws {
+        XCTAssertEqual(SelectedFile(folder.path), .folder)
+        XCTAssertEqual(SelectedFile(folder.path + "/nothing.txt"), .missing)
+        XCTAssertEqual(SelectedFile("好的，我看一下"), .unknown)
+        guard case .file(let calculator?) = SelectedFile("/System/Applications/Calculator.app") else { return XCTFail("an app is not a folder") }
+        XCTAssertTrue(calculator.isItself)
+    }
+
+    func testOnlyOnesOwnNameAndPictureAreKept() throws {
+        let file = SelectedFile(try make("notes.txt"))
+        guard case .file(let opener?) = file else { return XCTFail("no app") }
+        var named = PopBarActionConfig(title: "看看", iconSymbol: "x", kind: .openFile)
+        named.iconImage = "mine.png"
+        var group = PopBarActionConfig(title: "工具", iconSymbol: "x", kind: .group)
+        group.children = [PopBarActionConfig(title: L("catalog.openFile"), iconSymbol: "x", kind: .openFile), named]
+        let dressed = file.dressing([group])[0].children
+        XCTAssertEqual(dressed.map(\.title), [opener.title, "看看"])
+        XCTAssertEqual(dressed.map(\.iconImage), [AppIconStore.prefix + opener.appPath, "mine.png"])
+    }
+
+    func testWhatIsRecommendedForAPath() throws {
+        let clock = { ProcessInfo.processInfo.systemUptime }
+        let evaluator = ConditionEvaluator(now: clock, regex: TimedRegexMatcher(now: clock, onFirstTimeout: { _ in }))
+        let all = [PopBarActionConfig.Kind.openFile, .quickLook, .revealInFinder].map { PopBarActionConfig(title: $0.rawValue, iconSymbol: "x", kind: $0) }
+        func kinds(_ text: String) -> [PopBarActionConfig.Kind] {
+            SuggestRing.candidates(in: [], offered: all, manifests: [:], languages: ["zh-Hans"], file: SelectedFile(text),
+                                   facts: AppSelectionFacts(text: text, appBundleID: nil, linkHint: false), evaluator: evaluator,
+                                   deadline: clock() + 1).filter { $0.verdict == .fits }.map(\.action.kind)
+        }
+        XCTAssertEqual(kinds(try make("a.txt")), [.openFile, .quickLook, .revealInFinder])
+        XCTAssertEqual(kinds(folder.path), [.quickLook, .revealInFinder])
+        XCTAssertEqual(kinds(try make("b.command")), [.quickLook, .revealInFinder])
+        XCTAssertEqual(kinds("/api/v1/users"), [])
+    }
+
+    func testOneOfANameAndWhySaysSo() {
+        let model = DefaultActions.ai("提取网址", "x", "p")
+        var plugin = PopBarActionConfig(title: "提取网址", iconSymbol: "x", kind: .plugin)
+        plugin.pluginAction = "url"
+        let found = SuggestRanker.suggestion(from: [SuggestCandidate(action: model, verdict: .fits, isSpecific: true, reason: "a"),
+                                                    SuggestCandidate(action: plugin, verdict: .fits, isSpecific: true, reason: "b")],
+                                             in: .init(textClass: "url"))
+        XCTAssertEqual(found.actions.map(\.kind), [.plugin])
+        XCTAssertEqual(found.actions.first?.suggestReason, "b")
+    }
+}

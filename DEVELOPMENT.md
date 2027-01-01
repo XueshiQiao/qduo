@@ -109,6 +109,15 @@ in `Packages/QDuoPluginKit/Sources/Conditions/TextShape.swift`.
   person decides rather than the text (translate, explain, look up) is left out
   once an action of their own suits it. Switched off one by one in the overview
   (`suggest.muted`).
+- **A path is looked up on disk once per popup** (`SelectedFile`): no path action
+  is recommended for what is not there, and "Open File" (`openFile`) takes the
+  name and icon of the app that opens the file, in memory only. What a terminal
+  would run is shown in Finder instead. It is built in because a plugin may
+  never open a `file:` address (`URLOpenPolicy`).
+- Every recommendation carries its reason and who judged it (`suggestReason`:
+  a rule, Jev, or habit), shown at the bottom of the bar's dropdown.
+- Of two actions with the same name only one is recommended, the one that needs
+  no model first.
 - Plugins that come with QDuo are not put on the ring (`PluginRing.comesWithQDuo`).
 - **Going on from a result** (#42, `NextSteps`, `PopBarSession`): a result the
   panel shows is judged like a selection, by a gate of its own. Each step is

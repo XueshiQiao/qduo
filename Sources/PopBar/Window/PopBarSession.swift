@@ -709,6 +709,14 @@ final class PopBarSession {
             // Dismiss first, as for Finder: the other app comes forward.
             if !isPinned { onDismissOutcome?() }
             NSWorkspace.shared.open(url)
+        case .openFile(let url):
+            // Dismiss first, as for Finder.
+            if !isPinned { onDismissOutcome?() }
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = true
+            NSWorkspace.shared.open(url, configuration: config) { _, error in
+                if let error { Self.log.error("open file: \((error as NSError).domain) \((error as NSError).code)") }
+            }
         case .speak(let text):
             // The reading window takes the result panel's place; closing it
             // (or anything else replacing it) stops the read.
@@ -759,7 +767,7 @@ final class PopBarSession {
             revealInFinder(url, isDirectory: isDirectory)
         }
         switch presentation {
-        case .openExternal, .webPreview, .quickLook, .revealInFinder: _ = stayOnResult()
+        case .openExternal, .openFile, .webPreview, .quickLook, .revealInFinder: _ = stayOnResult()
         default: break
         }
     }

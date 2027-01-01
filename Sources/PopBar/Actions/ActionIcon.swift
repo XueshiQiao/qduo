@@ -54,7 +54,19 @@ struct ActionIconView: View {
     }
 
     @ViewBuilder private var icon: some View {
-        if let picture = ActionIconStore.picture(named: image) {
+        if image?.hasPrefix(AppIconStore.prefix) == true {
+            // An app is known by its colours: drawn as it is, not as a template.
+            if let picture = AppIconStore.picture(named: image) {
+                Image(nsImage: picture)
+                    .renderingMode(.original)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: size * 1.35, height: size * 1.35)
+            } else {
+                Image(systemName: symbol).font(.system(size: size, weight: weight))
+            }
+        } else if let picture = ActionIconStore.picture(named: image) {
             Image(nsImage: picture)
                 .renderingMode(.template)
                 .resizable()

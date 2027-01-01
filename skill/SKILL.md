@@ -191,7 +191,7 @@ When the user asks what is possible, answer from this list.
 | `script` | Runs a shell command; the text is on stdin and in `$QDUO_TEXT`, stdout is the result. 10 s limit. |
 | `keystroke` | Presses one key combination (`keys`) in the app the text was selected in. |
 | `copy` | Copies it. |
-| `quickLook`, `revealInFinder` | Act on a file path in the selection. |
+| `openFile`, `quickLook`, `revealInFinder` | Act on a file path in the selection: open it in its default app, preview it, show it in Finder. |
 | `pause`, `settings`, `inspect` | Pause the popup; open QDuo's settings; show the selection's accessibility element. |
 | `group` | Holds `children` (a second ring / dropdown). Any action with children is a group that also runs when clicked. |
 | `plugin` | Runs an action of an installed plugin (`plugin`, `action`). Plugins are code (JS, or any program) that can call web APIs, the user's AI models, local tools and other agents; write one with `cli plugin new` (`references/plugins.md`). |

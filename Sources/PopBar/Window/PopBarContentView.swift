@@ -643,7 +643,8 @@ private struct CapsuleActionButton: View {
                 // the caption down — the "高低不一" the bar showed. Pinning the
                 // icon's vertical band keeps every icon at the same position and
                 // every caption on the same baseline, independent of the glyph.
-                ActionIconView(action, size: iconSize)
+                // An app's own icon says more than the sparkles.
+                ActionIconView(headline?.iconImage?.hasPrefix(AppIconStore.prefix) == true ? headline ?? action : action, size: iconSize)
                     .frame(height: iconSlot)
                 HStack(spacing: 2) {
                     Text(headline?.title ?? action.title)
@@ -659,7 +660,12 @@ private struct CapsuleActionButton: View {
             }
             .foregroundStyle(LiquidInk.glyph(hot: (hovering && !isIdle) || isLit, dark: darkMode.isDark))
             .opacity(isIdle ? 0.35 : 1)
-            .frame(width: tileWidth, height: tileHeight)
+            .padding(.horizontal, isLit ? 6 : 0)
+            // "Recommended" may carry the name of any action, so it is as wide as
+            // that name. It is always bold, so pointing at it does not widen it.
+            .frame(minWidth: tileWidth, maxWidth: isLit ? max(tileWidth, 170) : tileWidth)
+            .fixedSize(horizontal: isLit, vertical: false)
+            .frame(height: tileHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

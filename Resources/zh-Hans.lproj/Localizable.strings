@@ -1212,3 +1212,15 @@
 "suggest.overview.add" = "添加";
 "suggest.overview.mute" = "不推荐";
 "suggest.overview.unmute" = "恢复推荐";
+
+/* Recommendation conditions (issue #41) */
+"popbar.editor.kind.openFile" = "打开文件（默认 App）";
+"catalog.openFile" = "打开文件";
+"openFile.with" = "用 %@ 打开";
+"openFile.launch" = "打开 %@";
+"suggest.why.rule" = "%@（本机规则判断）";
+"suggest.why.jev" = "%@（Jev 判断，把握 %d%%）";
+"suggest.why.habit" = "你经常对这类文字用它。";
+
+/* Recommendation conditions (issue #41) */
+"suggest.why.colon" = "：";

@@ -54,6 +54,10 @@ enum PathResolver {
             let unescaped = unescapeShellPath(base)
             if unescaped != base { out.append(standardize(unescaped)) }
         }
+        // `main.swift:12:5`, as compilers and grep write it.
+        if let number = base.range(of: #"(?::\d+){1,2}:?$"#, options: .regularExpression) {
+            out.append(String(base[..<number.lowerBound]))
+        }
         return out
     }
 

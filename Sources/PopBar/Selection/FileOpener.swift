@@ -1,0 +1,117 @@
+import AppKit
+
+/// What a selection names on this Mac, looked at once per popup, on the
+/// background queue that judges the conditions.
+///
+///     not a path, or one on a network volume → unknown: the disk is not asked,
+///         since a server that is gone can keep a caller waiting for a minute
+///     nothing is there                       → missing: no path action is recommended
+///     a plain folder                         → folder: opening it IS showing it in Finder
+///     a file, or a folder that is a document → file, with the app that opens it
+enum SelectedFile: Equatable {
+    case unknown, missing, folder
+    /// Nil: no app opens it, or opening it would run it.
+    case file(FileOpener?)
+
+    init(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("/") || trimmed.hasPrefix("~/"), trimmed.utf8.count <= 1100, !trimmed.contains("\n"),
+              !Self.isOnNetwork((trimmed as NSString).expandingTildeInPath) else { self = .unknown; return }
+        guard let target = PathResolver.resolve(trimmed) else { self = .missing; return }
+        self = FileOpener.isPlainFolder(target) ? .folder : .file(FileOpener(for: target.url))
+    }
+
+    /// Whether `action` has something to do here; says nothing about its condition.
+    func allows(_ action: PopBarActionConfig) -> Bool {
+        switch self {
+        case .unknown: return true
+        case .missing: return !action.isPathAction
+        case .folder: return action.kind != .openFile
+        case .file(let opener): return action.kind != .openFile || opener != nil
+        }
+    }
+
+    /// "Open File" says which app that is: its icon, and its name unless the
+    /// user gave the action a name or a picture of their own.
+    func dressing(_ actions: [PopBarActionConfig]) -> [PopBarActionConfig] {
+        guard case .file(let opener?) = self else { return actions }
+        return actions.map { action in
+            var dressed = action
+            dressed.children = dressing(action.children)
+            guard action.kind == .openFile else { return dressed }
+            if action.iconImage == nil { dressed.iconImage = AppIconStore.prefix + opener.appPath }
+            if action.title == L("catalog.openFile") { dressed.title = opener.title }
+            return dressed
+        }
+    }
+
+    /// Read from the list of mounts the kernel keeps, which never waits for a server.
+    private static func isOnNetwork(_ path: String) -> Bool {
+        let count = getfsstat(nil, 0, MNT_NOWAIT)
+        guard count > 0 else { return false }
+        var mounts = Array<statfs>(repeating: statfs(), count: Int(count))
+        let filled = getfsstat(&mounts, Int32(MemoryLayout<statfs>.stride * mounts.count), MNT_NOWAIT)
+        var best = (length: 0, isLocal: true)
+        for mount in mounts.prefix(Int(max(filled, 0))) {
+            let point = withUnsafeBytes(of: mount.f_mntonname) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+            guard path == point || path.hasPrefix(point == "/" ? "/" : point + "/"), point.count > best.length else { continue }
+            best = (point.count, mount.f_flags & UInt32(MNT_LOCAL) != 0)
+        }
+        return !best.isLocal
+    }
+}
+
+/// The app a double click in Finder would open a file with.
+struct FileOpener: Equatable {
+    let appPath: String
+    let appName: String
+    /// The file is an app itself.
+    var isItself = false
+
+    var title: String { String(format: L(isItself ? "openFile.launch" : "openFile.with"), appName) }
+
+    /// Nil when nothing opens the file, or what opens it would run it.
+    init?(for url: URL) {
+        isItself = url.pathExtension.lowercased() == "app"
+        guard let app = isItself ? url : NSWorkspace.shared.urlForApplication(toOpen: url), !Self.runsFiles(app) || isItself else { return nil }
+        appPath = app.path
+        let shown = FileManager.default.displayName(atPath: app.path)
+        appName = shown.hasSuffix(".app") ? String(shown.dropLast(4)) : shown
+        AppIconStore.load(app.path)
+    }
+
+    /// A document that is a folder on disk (an Xcode project, an app) is not one.
+    static func isPlainFolder(_ target: PathResolver.Target) -> Bool {
+        target.isDirectory && (try? target.url.resourceValues(forKeys: [.isPackageKey]))?.isPackage != true
+    }
+
+    /// A terminal "opens" a script by running it. One click on a path in some
+    /// text must not do that: such a file is shown in Finder instead.
+    private static func runsFiles(_ app: URL) -> Bool {
+        guard let id = Bundle(url: app)?.bundleIdentifier else { return false }
+        return ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.Warp-Stable", "net.kovidgoyal.kitty",
+                "org.alacritty", "com.github.wez.wezterm", "org.python.PythonLauncher", "com.apple.JavaLauncher"].contains(id)
+    }
+}
+
+/// Apps' own icons, in their own colours, for an action that stands for an app
+/// (`iconImage` = "app:" and the app's path; set in memory, for one popup).
+enum AppIconStore {
+    static let prefix = "app:"
+    private static let cache = NSCache<NSString, NSImage>()
+
+    /// Off the main thread: the icon is read from the disk, and drawn here once
+    /// so that the popup has only a small bitmap to show.
+    static func load(_ appPath: String) {
+        guard cache.object(forKey: appPath as NSString) == nil else { return }
+        var box = CGRect(x: 0, y: 0, width: 64, height: 64)
+        guard let drawn = NSWorkspace.shared.icon(forFile: appPath).cgImage(forProposedRect: &box, context: nil, hints: nil) else { return }
+        cache.setObject(NSImage(cgImage: drawn, size: NSSize(width: 32, height: 32)), forKey: appPath as NSString)
+    }
+
+    /// Only what is loaded already; the caller draws the symbol otherwise.
+    static func picture(named name: String?) -> NSImage? {
+        guard let name, name.hasPrefix(prefix) else { return nil }
+        return cache.object(forKey: String(name.dropFirst(prefix.count)) as NSString)
+    }
+}

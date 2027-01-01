@@ -44,7 +44,7 @@ enum BuiltinSuggest {
         switch action.kind {
         case .pause, .settings, .inspect: return .never
         case .group, .copy, .speak, .shortcut, .script, .keystroke, .plugin: return .general
-        case .quickLook, .revealInFinder: return fits("path", Rule.path)
+        case .quickLook, .revealInFinder, .openFile: return fits("path", Rule.path)
         case .webPreview: return fits("link", Rule.webAddress)
         case .openURL: return openURL(action.url ?? "")
         case .transform: return transform(action.op.flatMap(TextTransform.init(rawValue:)))

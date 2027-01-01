@@ -181,6 +181,7 @@ for the first time.
 ```json
 { "id": "…", "title": "Copy", "iconSymbol": "doc.on.doc", "kind": "copy" }
 { "id": "…", "title": "Web Preview", "iconSymbol": "safari", "kind": "webPreview" }
+{ "id": "…", "title": "Open File", "iconSymbol": "arrow.up.forward.app", "kind": "openFile" }
 { "id": "…", "title": "Quick Look", "iconSymbol": "eye", "kind": "quickLook" }
 { "id": "…", "title": "Show in Finder", "iconSymbol": "folder", "kind": "revealInFinder" }
 { "id": "…", "title": "Pause", "iconSymbol": "pause.circle", "kind": "pause" }

@@ -77,6 +77,7 @@ struct ActionEditorView: View {
                         Text(L("popbar.editor.kind.ai")).tag(PopBarActionConfig.Kind.ai)
                         Text(L("popbar.editor.kind.copy")).tag(PopBarActionConfig.Kind.copy)
                         Text(L("popbar.editor.kind.webpreview")).tag(PopBarActionConfig.Kind.webPreview)
+                        Text(L("popbar.editor.kind.openFile")).tag(PopBarActionConfig.Kind.openFile)
                         Text(L("popbar.editor.kind.quicklook")).tag(PopBarActionConfig.Kind.quickLook)
                         Text(L("popbar.editor.kind.reveal")).tag(PopBarActionConfig.Kind.revealInFinder)
                         Text(L("popbar.editor.kind.openURL")).tag(PopBarActionConfig.Kind.openURL)

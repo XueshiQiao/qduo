@@ -1213,3 +1213,15 @@
 "suggest.overview.add" = "Add";
 "suggest.overview.mute" = "Don't Recommend";
 "suggest.overview.unmute" = "Recommend";
+
+/* Recommendation conditions (issue #41) */
+"popbar.editor.kind.openFile" = "Open a file (default app)";
+"catalog.openFile" = "Open File";
+"openFile.with" = "Open with %@";
+"openFile.launch" = "Open %@";
+"suggest.why.rule" = "%@ (told by a rule on this Mac)";
+"suggest.why.jev" = "%@ (told by Jev, %d%% sure)";
+"suggest.why.habit" = "You often use it on this sort of text.";
+
+/* Recommendation conditions (issue #41) */
+"suggest.why.colon" = ": ";

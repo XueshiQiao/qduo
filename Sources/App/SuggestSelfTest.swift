@@ -137,6 +137,7 @@ enum SuggestSelfTest {
         ("serendipity", true), ("お疲れ様です。明日の会議は三時からです。", true), ("(12+3)*4", true), (#"{"a":1,"b":[2,3]}"#, true),
         ("The battery drains faster after the latest update, and nobody knows why.", true), ("https://example.com/a?utm_source=x&id=3", true),
         ("5L2g5aW977yMUUR1bw==", true), ("│  ~/.config/qduo/config.json     │", true), ("  首尾有空白的一句话  ", true), ("1767240000", true),
+        ("~/.config/qduo/config.json", true), ("~/.config/qduo/", true), ("/no/such/file.txt", false), ("let total = prices.reduce(0, +)\nprint(total)", true),
         ("霸王别姬", true), ("好的，我看一下", false), ("今天下午三点开会，别迟到", false),
     ]
 
@@ -173,7 +174,7 @@ enum SuggestSelfTest {
         }
         if await !walk(state: state, report: report) { passed = false }
         for style in PopBarStyle.allCases {
-            for (name, text) in [("word", "serendipity"), ("nothing", "好的，我看一下")] {
+            for (name, text) in [("word", "serendipity"), ("nothing", "好的，我看一下"), ("file", "~/.config/qduo/config.json"), ("code", "let total = prices.reduce(0, +)\nprint(total)")] {
                 guard let (actions, worked) = shown[text] else { continue }
                 let model = PopBarPanelModel()
                 model.loadAppearance()
@@ -183,6 +184,10 @@ enum SuggestSelfTest {
                 model.opensSuggestions = worked.suggestion.isClear
                 model.headlineID = worked.suggestion.isClear ? worked.suggestion.bestID : nil
                 render(AnyView(PopBarContentView(model: model).padding(20)), to: report + "/button-\(style.rawValue)-\(name).png")
+                if style == .capsule, !worked.suggestion.actions.isEmpty {
+                    render(AnyView(CapsuleSubmenuView(items: worked.suggestion.actions, model: CapsuleSubmenuModel()).padding(20)),
+                           to: report + "/dropdown-\(name).png")
+                }
             }
         }
         render(AnyView(ActionsPage(actions: state.actions, llm: state.llm).frame(width: 700, height: 1500)), to: report + "/actions-page.png")

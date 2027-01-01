@@ -81,6 +81,7 @@ enum ActionCatalog {
         let others = [
             DefaultActions.openURL(L("catalog.openLink"), "link", "{text}"),
             DefaultActions.openURL(L("catalog.mail"), "envelope", "mailto:{text}"),
+            PopBarActionConfig(title: L("catalog.openFile"), iconSymbol: "arrow.up.forward.app", kind: .openFile),
             PopBarActionConfig(title: L("catalog.quickLook"), iconSymbol: "eye", kind: .quickLook),
             PopBarActionConfig(title: L("catalog.finder"), iconSymbol: "folder", kind: .revealInFinder),
         ]

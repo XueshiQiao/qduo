@@ -40,7 +40,7 @@ enum SuggestRing {
     /// The rest of the first ring is in sight already — not under a result
     /// (`isForResult`), where it counts as well, except Copy: the panel has that.
     static func candidates(in shown: [PopBarActionConfig], offered: [PopBarActionConfig] = [], manifests: [String: PluginManifest],
-                           languages: [String], isForResult: Bool = false, facts: SelectionFacts,
+                           languages: [String], isForResult: Bool = false, file: SelectedFile = .unknown, facts: SelectionFacts,
                            evaluator: ConditionEvaluator, deadline: TimeInterval) -> [SuggestCandidate] {
         let own = isForResult
             ? NextSteps.usable(shown).flatMap { [$0] + $0.children }.filter { $0.kind != .group && $0.kind != .copy }
@@ -48,12 +48,14 @@ enum SuggestRing {
             : shown.flatMap { moves($0, manifests: manifests) ? [$0] : $0.children }
         func candidate(_ action: PopBarActionConfig, isOffered: Bool) -> SuggestCandidate {
             let setting = BuiltinSuggest.setting(for: action, manifests: manifests, languages: languages)
-            let verdict = SuggestJudge.verdict(setting, facts: facts, evaluator: evaluator, deadline: deadline)
-            var isSpecific = false
+            let verdict = file.allows(action)
+                ? SuggestJudge.verdict(setting, facts: facts, evaluator: evaluator, deadline: deadline) : .doesNotFit
+            var isSpecific = false, reason: String?
             if verdict == .fits, case .fits(let suggest) = setting, let rule = suggest.rule {
                 isSpecific = SuggestBreadth.isSpecific(rule, evaluator: evaluator)
+                reason = String(format: L("suggest.why.rule"), suggest.text)
             }
-            return SuggestCandidate(action: action, verdict: verdict, isSpecific: isSpecific, isOffered: isOffered)
+            return SuggestCandidate(action: action, verdict: verdict, isSpecific: isSpecific, isOffered: isOffered, reason: reason)
         }
         let owned = own.map { candidate($0, isOffered: false) }
         let hasChosen = owned.contains { $0.verdict == .fits && $0.isSpecific }
@@ -92,6 +94,7 @@ struct SuggestWorked {
             guard let likely = answers[candidate.action.id] else { continue }
             new.candidates[index].verdict = likely >= Self.sure ? .fits : .doesNotFit
             new.candidates[index].isSpecific = true
+            new.candidates[index].reason = String(format: L("suggest.why.jev"), questions[candidate.action.id] ?? "", Int((likely * 100).rounded()))
         }
         new.suggestion = SuggestRanker.suggestion(from: new.candidates, in: context)
         return new

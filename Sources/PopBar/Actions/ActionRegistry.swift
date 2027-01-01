@@ -39,6 +39,9 @@ enum ActionRegistry {
         case .revealInFinder:
             return pathPresentation(text: text, forceFinder: true)
 
+        case .openFile:
+            return openFilePresentation(text: text)
+
         case .openURL:
             return openURLPresentation(action, text: text)
 
@@ -329,6 +332,15 @@ enum ActionRegistry {
         }
         log.debug("path action → Quick Look")
         return .quickLook(target.url)
+    }
+
+    /// As a double click in Finder would, except that what would RUN is shown in
+    /// Finder instead (`FileOpener`), and so is a file no app opens.
+    private static func openFilePresentation(text: String) -> PopBarPresentation {
+        guard let target = PathResolver.resolve(text) else { return .error("⚠️ \(L("popbar.error.nopath"))") }
+        if FileOpener.isPlainFolder(target) { return .revealInFinder(target.url, isDirectory: true) }
+        guard FileOpener(for: target.url) != nil else { return .revealInFinder(target.url, isDirectory: false) }
+        return .openFile(target.url)
     }
 
     /// Streaming variant for AI actions: deltas (displayed text so far) arrive via

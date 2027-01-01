@@ -31,6 +31,8 @@ struct SuggestCandidate: Equatable {
     var isSpecific = false
     /// One of QDuo's own that is not in the user's list.
     var isOffered = false
+    /// What was recognised, and by what. Nil: only the user's habit speaks for it.
+    var reason: String?
 }
 
 /// What to recommend for one selection.
@@ -95,11 +97,21 @@ enum SuggestRanker {
                 return nil
             }
         }
+        // Two of one name are the same thing to who reads them: the one that
+        // needs no model stays, then the one that comes first.
+        func rank(_ index: Int) -> (Int, Int) { (candidates[index].action.kind == .ai ? 1 : 0, index) }
+        func name(_ index: Int) -> String { candidates[index].action.title.lowercased() }
+        let single = scored.filter { one in !scored.contains { name($0.index) == name(one.index) && rank($0.index) < rank(one.index) } }
         // Equal scores keep the order of the list.
-        let best = scored.sorted { $0.score == $1.score ? $0.index < $1.index : $0.score > $1.score }.prefix(limit)
+        let best = single.sorted { $0.score == $1.score ? $0.index < $1.index : $0.score > $1.score }.prefix(limit)
         guard let first = best.first else { return Suggestion() }
         let chosen = best.map(\.index).sorted().map { candidates[$0] }
-        return Suggestion(actions: chosen.map { var action = $0.action; action.isSuggested = true; return action },
+        return Suggestion(actions: chosen.map { candidate in
+                              var action = candidate.action
+                              action.isSuggested = true
+                              action.suggestReason = candidate.reason ?? L("suggest.why.habit")
+                              return action
+                          },
                           bestID: candidates[first.index].action.id,
                           isClear: isWelcome(chosen, in: context))
     }
