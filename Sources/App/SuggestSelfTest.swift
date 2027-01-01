@@ -136,6 +136,7 @@ enum SuggestSelfTest {
     private static let selections: [(String, Bool)] = [
         ("serendipity", true), ("お疲れ様です。明日の会議は三時からです。", true), ("(12+3)*4", true), (#"{"a":1,"b":[2,3]}"#, true),
         ("The battery drains faster after the latest update, and nobody knows why.", true), ("https://example.com/a?utm_source=x&id=3", true),
+        ("5L2g5aW977yMUUR1bw==", true), ("│  ~/.config/qduo/config.json     │", true), ("  首尾有空白的一句话  ", true), ("1767240000", true),
         ("霸王别姬", true), ("好的，我看一下", false), ("今天下午三点开会，别迟到", false),
     ]
 
@@ -144,7 +145,11 @@ enum SuggestSelfTest {
     /// every style. A key for Jev comes in on standard input.
     private static func button(state: AppState, report: String) async -> Bool {
         if let key = readLine(strippingNewline: true), !key.isEmpty { SuggestEngine.shared.useForSelfTest(key: key) }
-        await SuggestEngine.shared.loadForSelfTest()
+        await SuggestEngine.shared.loadForSelfTest(llm: state.llm)
+        // The plugins QDuo ships, in the self-test's own folder.
+        PluginRuntime.shared.start(llm: state.llm, actions: state.actions)
+        for _ in 0..<200 where PluginRuntime.shared.model.plugins.filter({ $0.state == .ready }).count < 3 { try? await Task.sleep(nanoseconds: 50_000_000) }
+        print("note plugins: \(PluginRuntime.shared.model.plugins.map { "\($0.id.rawValue) \($0.state)" }.joined(separator: ", "))")
         print("note habits from \(SuggestEngine.shared.habits.uses.count) runs")
         var passed = true
         var shown: [String: ([PopBarActionConfig], SuggestWorked)] = [:]
@@ -166,6 +171,7 @@ enum SuggestSelfTest {
             if actions.filter(\.isSuggestGroup).count != wanted { print("FAIL the button"); passed = false }
             if names.isEmpty == wantsAny { print("     unexpected"); if !wantsAny { passed = false } }
         }
+        if await !walk(state: state, report: report) { passed = false }
         for style in PopBarStyle.allCases {
             for (name, text) in [("word", "serendipity"), ("nothing", "好的，我看一下")] {
                 guard let (actions, worked) = shown[text] else { continue }
@@ -191,6 +197,38 @@ enum SuggestSelfTest {
         render(AnyView(SuggestOverviewView(actions: state.actions, llm: state.llm, onClose: {}, text: "")), to: report + "/overview-list.png")
         render(AnyView(SuggestOverviewView(actions: state.actions, llm: state.llm, onClose: {}, text: "serendipity")), to: report + "/overview-answer.png")
         try? await Task.sleep(nanoseconds: 2_500_000_000)
+        return passed
+    }
+
+    /// From result to result and back, in a session whose window never comes up.
+    private static func walk(state: AppState, report: String) async -> Bool {
+        var passed = true
+        func check(_ name: String, _ isRight: Bool, _ seen: String) { print((isRight ? "PASS " : "FAIL ") + name + (isRight ? "" : ": " + seen)); if !isRight { passed = false } }
+        let session = PopBarSession(llm: state.llm)
+        let model = session.panel.model
+        func settle(_ isDone: () -> Bool) async { for _ in 0..<100 where !isDone() { try? await Task.sleep(nanoseconds: 20_000_000) } }
+        let address = "https://example.com/a?id=3&utm_source=news"
+        session.refreshSelection(text: address, url: nil, source: nil, all: state.actions.actions)
+        session.runAction(DefaultActions.transform("去掉参数", "link", .cleanURL))
+        await settle { model.next != nil }
+        let first = model.streamingText
+        check("a result is an input too", model.next?.input == "https://example.com/a?id=3", model.next?.input ?? "nothing")
+        print("note after \(first): \(model.next?.suggested.map(\.title).joined(separator: " / ") ?? "")")
+        check("something suits it", model.next?.suggested.isEmpty == false, "nothing")
+        check("no way back yet", !model.canGoBack, "there is")
+        render(AnyView(PopBarContentView(model: model).padding(20)), to: report + "/next-row.png")
+        try? await Task.sleep(nanoseconds: 1_200_000_000)
+        model.next?.showsAll = true
+        model.next?.openGroupID = model.next?.all.first { $0.hasChildren && $0.id != ActionCatalog.moreID }?.id
+        render(AnyView(PopBarContentView(model: model).padding(20)), to: report + "/next-all.png")
+        try? await Task.sleep(nanoseconds: 1_200_000_000)
+        session.goOn(with: DefaultActions.transform("编码", "percent", .urlEncode))
+        await settle { model.next != nil && model.streamingText != first }
+        check("the next action gets the result", model.streamingText == "https:%2F%2Fexample.com%2Fa%3Fid%3D3", model.streamingText)
+        check("there is a way back", model.canGoBack, "there is none")
+        session.goBack()
+        check("back at the first result", model.streamingText == first && !model.canGoBack && model.next?.input == first, model.streamingText)
+        session.teardown()
         return passed
     }
 

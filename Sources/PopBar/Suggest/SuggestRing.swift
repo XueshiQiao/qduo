@@ -35,12 +35,17 @@ enum SuggestRing {
     }
 
     /// Everything that could be recommended: what is inside the groups, what
-    /// moves off the first ring, and QDuo's own that the user does not have.
-    /// The rest of the first ring is in sight already.
-    static func candidates(in shown: [PopBarActionConfig], all: [PopBarActionConfig], manifests: [String: PluginManifest],
-                           languages: [String], offersOthers: Bool, facts: SelectionFacts, evaluator: ConditionEvaluator,
-                           deadline: TimeInterval) -> [SuggestCandidate] {
-        let own = shown.flatMap { moves($0, manifests: manifests) ? [$0] : $0.children }
+    /// moves off the first ring, and what the user does not have (`offered`,
+    /// from `ActionCatalog`).
+    /// The rest of the first ring is in sight already — not under a result
+    /// (`isForResult`), where it counts as well, except Copy: the panel has that.
+    static func candidates(in shown: [PopBarActionConfig], offered: [PopBarActionConfig] = [], manifests: [String: PluginManifest],
+                           languages: [String], isForResult: Bool = false, facts: SelectionFacts,
+                           evaluator: ConditionEvaluator, deadline: TimeInterval) -> [SuggestCandidate] {
+        let own = isForResult
+            ? NextSteps.usable(shown).flatMap { [$0] + $0.children }.filter { $0.kind != .group && $0.kind != .copy }
+                .map { var alone = $0; alone.children = []; return alone }
+            : shown.flatMap { moves($0, manifests: manifests) ? [$0] : $0.children }
         func candidate(_ action: PopBarActionConfig, isOffered: Bool) -> SuggestCandidate {
             let setting = BuiltinSuggest.setting(for: action, manifests: manifests, languages: languages)
             let verdict = SuggestJudge.verdict(setting, facts: facts, evaluator: evaluator, deadline: deadline)
@@ -50,25 +55,9 @@ enum SuggestRing {
             }
             return SuggestCandidate(action: action, verdict: verdict, isSpecific: isSpecific, isOffered: isOffered)
         }
-        return own.map { candidate($0, isOffered: false) }
-            + (offersOthers ? offered(besides: all).map { candidate($0, isOffered: true) } : [])
-    }
-
-    // MARK: - Actions the user does not have
-
-    /// The ones that need no key and no setting up, and that a rule can tell.
-    private static let offeredOps: [(TextTransform, String)] = [
-        (.jsonPretty, "curlybraces"), (.urlDecode, "percent"), (.cleanURL, "link"),
-    ]
-
-    static func offered(besides all: [PopBarActionConfig]) -> [PopBarActionConfig] {
-        let ops = Set(all.flatMap { [$0] + $0.children }.compactMap(\.op))
-        return offeredOps.filter { !ops.contains($0.0.rawValue) }.map { op, icon in
-            var action = DefaultActions.transform(L("transform.\(op.rawValue)"), icon, op)
-            // The same every time, so that its uses add up.
-            action.id = "qduo.offer.\(op.rawValue)"
-            return action
-        }
+        let owned = own.map { candidate($0, isOffered: false) }
+        let hasChosen = owned.contains { $0.verdict == .fits && $0.isSpecific }
+        return owned + offered.filter { !(hasChosen && ActionCatalog.isPersonal($0)) }.map { candidate($0, isOffered: true) }
     }
 }
 
@@ -81,6 +70,12 @@ struct SuggestWorked {
     var suggestion: Suggestion
     var candidates: [SuggestCandidate]
     var context: SuggestRanker.Context
+
+    /// The recommended actions whose condition is about this sort of text.
+    var fittingIDs: [String] {
+        let shown = Set(suggestion.actions.map(\.id))
+        return candidates.filter { $0.verdict == .fits && $0.isSpecific && shown.contains($0.action.id) }.map(\.action.id)
+    }
 
     /// What only a model can tell, by action id.
     var questions: [String: String] {

@@ -82,17 +82,19 @@ enum BuiltinSuggest {
 
     private static func transform(_ op: TextTransform?) -> SuggestSetting {
         switch op {
-        case .jsonPretty, .jsonMinify: return fits("json", ["is": "json"])
+        case .jsonPretty: return fits("json", ["is": "json"])
+        case .jsonMinify: return fits("longJSON", ["is": "json", "lines": ["min": 2]])
         case .urlDecode: return fits("encoded", ["regex": #"(?:%[0-9A-Fa-f]{2}){2,}|%[0-9A-Fa-f]{2}.*%[0-9A-Fa-f]{2}"#])
         case .cleanURL: return fits("tracking", Rule.trackedAddress)
         case .toSimplified: return fits("traditional", Rule.traditional)
-        case .sortLines, .uniqueLines, .reverseLines: return fits("list", ["lines": ["min": 3], "editable": true])
-        case .joinLines: return fits("brokenLines", ["lines": ["min": 2], "not": ["is": ["code", "json"]]])
+        case .uniqueLines: return fits("repeatedLines", Rule.repeatedLines)
+        case .joinLines: return fits("brokenLines", Rule.brokenLines)
+        case .trim: return fits("outerSpace", Rule.outerSpace)
         case .spaceCJK:
             return fits("mixed", ["editable": true, "regex": #"\p{Han}[A-Za-z0-9]|[A-Za-z0-9]\p{Han}"#])
         case .count: return .never
-        case .uppercase, .lowercase, .titleCase, .sentenceCase, .camelCase, .snakeCase, .kebabCase, .trim,
-             .toTraditional, .pinyin, .urlEncode, nil:
+        case .uppercase, .lowercase, .titleCase, .sentenceCase, .camelCase, .snakeCase, .kebabCase,
+             .sortLines, .reverseLines, .toTraditional, .pinyin, .urlEncode, nil:
             return .general
         }
     }
@@ -136,6 +138,25 @@ enum BuiltinSuggest {
         static let webAddress: JSONValue = ["is": "url", "lines": ["max": 1]]
         static let trackedAddress: JSONValue = [
             "has": "url", "regex": ["pattern": #"[?&](?:utm_\w+|fbclid|gclid|msclkid|igshid|spm|si|mc_cid|mc_eid|share_\w+)="#, "flags": "i"],
+        ]
+
+        /// Spaces or empty lines around the text. One line break at the end is
+        /// how a whole line is selected; code begins with spaces for a reason.
+        static let outerSpace: JSONValue = [
+            "regex": #"^[ \t\u3000\u00A0]+\S|^[ \t]*\r?\n|\S[ \t\u3000\u00A0]+$|\n[ \t]*\r?\n[ \t]*$"#,
+            "not": ["any": [["is": "code"], ["regex": #"^\s*$"#]]],
+        ]
+
+        /// The same line twice.
+        static let repeatedLines: JSONValue = [
+            "lines": ["min": 3], "regex": #"(?m)^(.{2,200})$(?=[\s\S]*^\1$)"#, "not": ["is": ["code", "json"]],
+        ]
+
+        /// A paragraph cut into lines, as one copied out of a PDF is: a line
+        /// stops in the middle of a sentence and the next goes on.
+        static let brokenLines: JSONValue = [
+            "lines": ["min": 2], "not": ["is": ["code", "json"]],
+            "regex": #"(?m)^.*\p{Ll}{2},?-?[ \t]*\n\p{Ll}{2}.{8,}|^.{16,}[\p{Han}，、][ \t]*\n\p{Han}.{6,}"#,
         ]
 
         /// Traditional Chinese, a line with a single traditional character in it

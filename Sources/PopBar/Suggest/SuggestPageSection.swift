@@ -34,6 +34,13 @@ struct SuggestPageSection: View {
                 } label: {
                     iconLabel("arrow.left.and.right", .purple, L("suggest.page.position"))
                 }
+                Toggle(isOn: setting(\.offersNext)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        iconLabel("arrow.turn.down.right", .purple, L("suggest.page.next"))
+                        Text(L("suggest.page.next.detail")).font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
                 Toggle(isOn: setting(\.offersOthers)) { iconLabel("plus.circle", .purple, L("suggest.page.offerOthers")) }
                 jev
             }
@@ -126,6 +133,7 @@ struct SuggestPageSection: View {
         var isOn: Bool { get { SuggestPreferences.isOn } set { SuggestPreferences.isOn = newValue } }
         var isLast: Bool { get { SuggestPreferences.isLast } set { SuggestPreferences.isLast = newValue } }
         var offersOthers: Bool { get { SuggestPreferences.offersOthers } set { SuggestPreferences.offersOthers = newValue } }
+        var offersNext: Bool { get { SuggestPreferences.offersNext } set { SuggestPreferences.offersNext = newValue } }
         var asksJev: Bool { get { SuggestPreferences.asksJev } set { SuggestPreferences.asksJev = newValue } }
     }
 

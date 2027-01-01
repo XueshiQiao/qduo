@@ -99,7 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         #endif
-        SuggestEngine.shared.start()
+        SuggestEngine.shared.start(llm: state.llm)
         // Start the popup BEFORE any window exists: its whole job is to work while
         // you are in some other app. On a first launch the system's Accessibility
         // dialog waits: the guide explains the permission, then asks for it.

@@ -139,6 +139,18 @@ final class PopBarPanelModel: ObservableObject {
     /// produced — not an error message, and not an answer still streaming in.
     /// Only that is offered for Replace.
     @Published var resultIsFinalOutput = false
+    /// What to do with the showing result next, and whether there is an earlier
+    /// one to go back to (`PopBarSession`, "Going on from a result").
+    @Published var next: NextOffer?
+    @Published var canGoBack = false
+    var onNext: ((PopBarActionConfig) -> Void)?
+    /// Another of several addresses or paths was chosen.
+    var onNextChoice: ((String) -> Void)?
+    /// The pointer came to the row.
+    var onNextEngage: (() -> Void)?
+    var onBack: (() -> Void)?
+    /// The content changed its height other than by its text.
+    var onRefit: (() -> Void)?
     /// How the showing result's text is to be read.
     @Published var resultForm: ResultForm = .markdown
     /// A one-line note under the toolbar, e.g. why a result could not be put back.
@@ -328,6 +340,7 @@ struct PopBarContentView: View {
                 ChromeButton(symbol: model.isPinned ? "pin.fill" : "pin",
                              help: L(model.isPinned ? "popbar.unpin" : "popbar.pin"),
                              active: model.isPinned) { model.onTogglePin?() }
+                if model.canGoBack { ChromeButton(symbol: "arrow.uturn.backward", help: L("next.back")) { model.onBack?() } }
                 if model.comparison != nil {
                     Picker("", selection: Binding(
                         get: { model.compareView },
@@ -472,6 +485,7 @@ struct PopBarContentView: View {
             if !model.pluginButtons.isEmpty {
                 PluginButtonsRow(buttons: model.pluginButtons).frame(width: resultWidth)
             }
+            if let next = model.next { NextStepsRow(model: model, offer: next, width: resultWidth) }
         }
         .padding(ResultTextStyle.insets)
     }

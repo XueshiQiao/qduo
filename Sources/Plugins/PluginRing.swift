@@ -9,6 +9,9 @@ import PluginModel
 ///             → added at the end of the ring, and remembered as placed
 ///         actions already on the ring stay where they are (a group, too)
 ///         a placed action the user deleted from the ring is not added again
+///     a plugin that comes with QDuo is not put on the ring: nobody asked for
+///         it. Its actions are recommended when the text calls for them
+///         (`ActionCatalog`), and can be added like any other
 ///     plugin switched off:
 ///         its actions stay in the action list where they are, but the ring
 ///         does not show them; switched on again, they come back in place
@@ -22,10 +25,14 @@ enum PluginRing {
         }
     }
 
+    /// The calculator is not among them: it has been on the ring since 26.12.40.
+    static let comesWithQDuo: Set<String> = ["dev.xueshi.extract", "dev.xueshi.decode"]
+
     /// For a switched-on plugin: which of its actions to add to the ring now,
     /// and the action ids to remember as placed (`plugins.<id>.placed`).
     static func toAdd(plugin: String, actions declared: [PluginManifest.Action], ring: [PopBarActionConfig],
                       placed: Set<String>) -> (add: [PluginManifest.Action], placed: Set<String>) {
+        if comesWithQDuo.contains(plugin) { return ([], placed) }
         var placed = placed
         var add: [PluginManifest.Action] = []
         for action in declared where !action.buttonOnly {

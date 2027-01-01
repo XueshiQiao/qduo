@@ -21,6 +21,16 @@ enum SuggestPreferences {
         get { store.bool("suggest.offerOthers", default: true) }
         set { store.set("suggest.offerOthers", newValue) }
     }
+    /// Actions of the catalog the user does not want recommended, by id.
+    static var muted: Set<String> {
+        get { Set(store.value("suggest.muted")?.arrayValue?.compactMap(\.stringValue) ?? []) }
+        set { store.set("suggest.muted", .array(newValue.sorted().map(JSONValue.string))) }
+    }
+    /// Under a result, show what to do with it next. Default on.
+    static var offersNext: Bool {
+        get { store.bool("suggest.next", default: true) }
+        set { store.set("suggest.next", newValue) }
+    }
     /// Ask Jev what a rule cannot tell. It sends the selected text, so it is
     /// off until someone turns it on, and does nothing without a key.
     static var asksJev: Bool {
@@ -45,8 +55,10 @@ final class SuggestEngine: ObservableObject {
     private var observer: NSObjectProtocol?
 
     /// At launch.
-    func start() {
+    func start(llm: LLMService) {
         guard observer == nil else { return }
+        self.llm = llm
+        hasModel = llm.defaultConfig() != nil
         observer = NotificationCenter.default.addObserver(forName: .historyDidChange, object: nil, queue: .main) { [weak self] _ in
             self?.loadHabits(after: 1)
         }
@@ -74,7 +86,10 @@ final class SuggestEngine: ObservableObject {
     #if DEBUG
     /// Only in memory: a self-test never touches the Keychain.
     func useForSelfTest(key: String) { jevKey = key }
-    func loadForSelfTest() async { habits = await SuggestHabitLoader.shared.load() }
+    func loadForSelfTest(llm: LLMService) async {
+        hasModel = llm.defaultConfig() != nil
+        habits = await SuggestHabitLoader.shared.load()
+    }
     #endif
 
     private func loadHabits(after seconds: Double) {
@@ -85,7 +100,9 @@ final class SuggestEngine: ObservableObject {
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
             guard !Task.isCancelled else { return }
             let found = await SuggestHabitLoader.shared.load()
-            if !Task.isCancelled { self.habits = found }
+            guard !Task.isCancelled else { return }
+            self.habits = found
+            if let llm = self.llm { self.hasModel = llm.defaultConfig() != nil }
         }
     }
 
@@ -95,26 +112,80 @@ final class SuggestEngine: ObservableObject {
     struct Request {
         let habits: SuggestHabits
         let isLast: Bool
-        let offersOthers: Bool
+        /// What the user does not have and a text can call for.
+        let offered: [PopBarActionConfig]
         /// The button stays with nothing in it (the ring styles).
         let keepsEmpty: Bool
         let languages: [String]
-        /// Every action, also those not shown.
-        let all: [PopBarActionConfig]
+        /// For a result rather than a selection: no button is put anywhere, and
+        /// the action the result came from is not recommended again.
+        var isForResult = false
+        var excludedID: String?
     }
 
     /// Nil when nothing is to be recommended at all.
     func request(for actions: [PopBarActionConfig]) -> Request? {
         guard SuggestPreferences.isOn else { return nil }
-        return Request(habits: habits, isLast: SuggestPreferences.isLast, offersOthers: SuggestPreferences.offersOthers,
-                       keepsEmpty: PopBarPreferences.style.isWheel,
-                       languages: PluginLanguage.preferred, all: actions)
+        return makeRequest(for: actions)
     }
 
-    static func work(_ request: Request, shown: [PopBarActionConfig], manifests: [String: PluginManifest], facts: AppSelectionFacts,
-                     evaluator: ConditionEvaluator, deadline: TimeInterval) -> SuggestWorked {
-        let candidates = SuggestRing.candidates(in: shown, all: request.all, manifests: manifests, languages: request.languages,
-                                                offersOthers: request.offersOthers, facts: facts, evaluator: evaluator, deadline: deadline)
+    /// For a result made by `madeBy`. Has its own switch.
+    func requestForResult(madeBy: String, actions: [PopBarActionConfig]) -> Request {
+        var request = makeRequest(for: actions)
+        request.isForResult = true
+        request.excludedID = madeBy
+        return request
+    }
+
+    // MARK: - What the user does not have
+
+    /// Everything QDuo can do that is not in `actions`, kept until one of them
+    /// changes: it is asked for at every popup.
+    func missing(besides actions: [PopBarActionConfig]) -> [PopBarActionConfig] {
+        let manifests = PluginRuntime.shared.model.manifestsByID
+        let key = CatalogKey(actions: actions, plugins: manifests.mapValues { $0.version.description }, switchedOff: PluginSettings.switchedOff(),
+                             languages: PluginLanguage.preferred, hasModel: hasModel)
+        if let catalog, catalog.key == key { return catalog.missing }
+        let found = ActionCatalog.missing(from: actions, manifests: manifests, switchedOff: key.switchedOff, languages: key.languages,
+                                          hasModel: hasModel)
+        catalog = (key, found, ActionCatalog.recommendable(found, manifests: manifests, languages: key.languages))
+        return found
+    }
+
+    /// Of those, the ones a text can call for; `withMuted`: also the ones the
+    /// user does not want to see.
+    func offered(besides actions: [PopBarActionConfig], withMuted: Bool = false) -> [PopBarActionConfig] {
+        guard SuggestPreferences.offersOthers || withMuted else { return [] }
+        _ = missing(besides: actions)
+        let all = catalog?.recommendable ?? []
+        let muted = withMuted ? [] : SuggestPreferences.muted
+        return muted.isEmpty ? all : all.filter { !muted.contains($0.id) }
+    }
+
+    private struct CatalogKey: Equatable {
+        let actions: [PopBarActionConfig]
+        let plugins: [String: String]
+        let switchedOff: Set<String>
+        let languages: [String]
+        let hasModel: Bool
+    }
+    private var catalog: (key: CatalogKey, missing: [PopBarActionConfig], recommendable: [PopBarActionConfig])?
+    /// A language model is set up. Looked up now and then, not at every popup:
+    /// it asks the Keychain.
+    private var hasModel = false
+    private weak var llm: LLMService?
+
+    private func makeRequest(for actions: [PopBarActionConfig]) -> Request {
+        return Request(habits: habits, isLast: SuggestPreferences.isLast, offered: offered(besides: actions),
+                       keepsEmpty: PopBarPreferences.style.isWheel, languages: PluginLanguage.preferred)
+    }
+
+    static func work(_ request: Request, shown: [PopBarActionConfig], offered: [PopBarActionConfig],
+                     manifests: [String: PluginManifest], facts: AppSelectionFacts, evaluator: ConditionEvaluator, deadline: TimeInterval) -> SuggestWorked {
+        let candidates = SuggestRing.candidates(in: shown, offered: offered, manifests: manifests, languages: request.languages,
+                                                isForResult: request.isForResult,
+                                                facts: facts, evaluator: evaluator, deadline: deadline)
+            .filter { $0.action.id != request.excludedID }
         let context = SuggestRanker.Context(textClass: TextClass.name(of: facts), app: facts.appBundleID, habits: request.habits)
         return SuggestWorked(suggestion: SuggestRanker.suggestion(from: candidates, in: context), candidates: candidates, context: context)
     }

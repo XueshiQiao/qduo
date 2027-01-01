@@ -102,6 +102,18 @@ in `Packages/QDuoPluginKit/Sources/Conditions/TextShape.swift`.
   `WhenGate`. `SuggestRanker` orders by habit (read from the history, no text
   kept) and decides whether it opens by itself. A condition most texts meet
   needs a habit as well.
+- **What the user has not added takes part too** (`ActionCatalog`): every
+  template and every action of an installed plugin, when its condition is about
+  a particular sort of text. A new action only needs a condition in
+  `BuiltinSuggest` or its manifest; one that suits any text stays out. What a
+  person decides rather than the text (translate, explain, look up) is left out
+  once an action of their own suits it. Switched off one by one in the overview
+  (`suggest.muted`).
+- Plugins that come with QDuo are not put on the ring (`PluginRing.comesWithQDuo`).
+- **Going on from a result** (#42, `NextSteps`, `PopBarSession`): a result the
+  panel shows is judged like a selection, by a gate of its own. Each step is
+  clicked, Back returns, Replace always writes to the selection, and the
+  history notes what a step went on from (`after`, `afterTitle`).
 - **Jev** (`JevClient`) is asked only what has a sentence and no rule, when the
   pointer comes to the buttons, never for what `SuggestPrivacy` keeps back. Off
   by default; the key is in the Keychain.

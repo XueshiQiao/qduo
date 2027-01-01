@@ -66,8 +66,8 @@ final class HistoryStore {
     // MARK: - Writing
 
     /// Store a new record. The ticket, if given, lets a later `setDelivered`
-    /// find it.
-    func insert(_ record: HistoryRecord, ticket: HistoryTicket? = nil) {
+    /// find it. `after`: the record whose result this one worked on.
+    func insert(_ record: HistoryRecord, ticket: HistoryTicket? = nil, after: HistoryTicket? = nil) {
         queue.async {
             guard self.open() else { return }
             let id: Int64? = self.writing { () -> Int64? in
@@ -80,8 +80,10 @@ final class HistoryStore {
                 """
                 guard let stmt = self.prepare(sql) else { return nil }
                 defer { sqlite3_finalize(stmt) }
-                let extras = record.extras.isEmpty ? nil
-                    : (try? JSONSerialization.data(withJSONObject: record.extras, options: [.sortedKeys]))
+                var all = record.extras
+                if let previous = after?.rowID { all["after"] = String(previous) }
+                let extras = all.isEmpty ? nil
+                    : (try? JSONSerialization.data(withJSONObject: all, options: [.sortedKeys]))
                         .flatMap { String(data: $0, encoding: .utf8) }
                 let values: [SQLValue] = [
                     .text(Brand.version), .int(Int64(record.createdAt.timeIntervalSince1970 * 1000)),

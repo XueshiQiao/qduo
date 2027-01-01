@@ -1190,3 +1190,26 @@
 /* Recommendation conditions (issue #41) */
 "suggest.row.jev" = "Recognised by Jev: %@";
 "suggest.row.noRule" = "Needs Jev: %@";
+
+/* Recommendation conditions (issue #41) */
+"next.title" = "Next";
+"next.all" = "All";
+"next.more" = "More";
+"next.back" = "Back to the previous result";
+"next.previous" = "Previous one";
+"next.following" = "Next one";
+"history.after" = "after %@";
+"suggest.page.next" = "Show what to do next under a result";
+"suggest.page.next.detail" = "A result can be given to another action straight away.";
+"catalog.openLink" = "Open Link";
+"catalog.mail" = "Write Email";
+"catalog.quickLook" = "Quick Look";
+"catalog.finder" = "Show in Finder";
+"suggest.builtin.longJSON" = "The selection is JSON over several lines.";
+"suggest.builtin.repeatedLines" = "The selection has the same line more than once.";
+"suggest.builtin.outerSpace" = "The selection has spaces or empty lines around it.";
+"suggest.overview.others" = "Not in your list, recommended all the same: %d";
+"suggest.overview.others.footer" = "They come up only when the text clearly calls for them. Actions that suit any text, such as a web search, are not among them.";
+"suggest.overview.add" = "Add";
+"suggest.overview.mute" = "Don't Recommend";
+"suggest.overview.unmute" = "Recommend";

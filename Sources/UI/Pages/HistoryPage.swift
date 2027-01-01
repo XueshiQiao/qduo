@@ -958,6 +958,7 @@ private struct MetaLine: View {
         }()
         var after = [String]()
         if let trigger { after.append(trigger) }
+        if let previous = record.extras["afterTitle"] { after.append(String(format: L("history.after"), previous)) }
         if let engine = record.engine { after.append(engine) }
         if let ms = record.durationMs { after.append(String(format: L("history.seconds.format"), Double(ms) / 1000)) }
 

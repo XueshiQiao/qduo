@@ -228,6 +228,9 @@ final class PopBarPanel {
             self?.applyMeasuredContentHeight(measured)
         }
 
+        model.onRefit = { [weak self] in
+            DispatchQueue.main.async { if self?.panel.isVisible == true { self?.fitAndPlace() } }
+        }
         model.onGroupHover = { [weak self] group, rect in self?.openSubmenu(group, buttonRect: rect) }
         model.onGroupHoverEnd = { [weak self] groupID in self?.submenu.scheduleClose(leaving: groupID) }
         model.onPlainHover = { [weak self] in self?.submenu.close() }

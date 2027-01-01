@@ -88,7 +88,7 @@ final class PopBarWindowManager {
                                    actions: [PopBarActionConfig], origin: HistoryOrigin? = nil, linked: LinkedText? = nil) {
         guard transient.isShowingActions else { return }
         transient.refreshSelection(text: text, url: url, source: source, element: element, origin: origin,
-                                   linked: linked)
+                                   linked: linked, all: actions)
         let session = transient
         WhenGate.shared.resolve(actions, text: text, appBundleID: origin?.appBundleID,
                                 linkHint: url != nil || !(linked?.urls.isEmpty ?? true),
@@ -115,8 +115,8 @@ final class PopBarWindowManager {
             // should stay on the pointer, so it is never nudged.
             let placed = PopBarPreferences.style.isWheel ? anchor : self.offsetAwayFromPinned(anchor)
             self.transient.show(text: text, url: url, source: source, element: element, anchor: placed, actions: shown,
-                                origin: origin, linked: linked, worked: worked)
-            PopupCounter.count(text: text, origin: origin)
+                                origin: origin, linked: linked, worked: worked, all: actions)
+            PopupCounter.count(text: text, origin: origin, recommended: worked?.fittingIDs ?? [])
         }
         guard applyConditions else {
             WhenGate.shared.invalidate()

@@ -17,7 +17,7 @@ final class SuggestRankerTests: XCTestCase {
     }
 
     private func pick(_ candidates: [SuggestCandidate], uses: [SuggestHabits.Use] = [], popups: Int = 0, app: String? = nil) -> Suggestion {
-        let habits = SuggestHabits(uses: uses, popups: ["en-word": popups], popupsSince: now.addingTimeInterval(-10 * 86_400))
+        let habits = SuggestHabits(uses: uses, popups: [SuggestHabits.recommending("word"): popups, "en-word": 500], popupsSince: now.addingTimeInterval(-10 * 86_400))
         return SuggestRanker.suggestion(from: candidates, in: .init(textClass: "en-word", app: app, habits: habits, now: now))
     }
 
@@ -90,7 +90,7 @@ final class SuggestRankerTests: XCTestCase {
         XCTAssertTrue(SuggestRing.moves(sum, manifests: manifests))
         let clock = { ProcessInfo.processInfo.systemUptime }
         let evaluator = ConditionEvaluator(now: clock, regex: TimedRegexMatcher(now: clock, onFirstTimeout: { _ in }))
-        let found = SuggestRing.candidates(in: [sum], all: [sum], manifests: manifests, languages: ["zh-Hans"], offersOthers: false,
+        let found = SuggestRing.candidates(in: [sum], manifests: manifests, languages: ["zh-Hans"],
                                            facts: facts("(12+3)*4"), evaluator: evaluator, deadline: clock() + 2)
         XCTAssertEqual(found.map(\.verdict), [.fits])
         XCTAssertTrue(found[0].isSpecific)
@@ -104,10 +104,15 @@ final class SuggestRankerTests: XCTestCase {
     private func worked(_ text: String, _ actions: [PopBarActionConfig], offersOthers: Bool = false) -> SuggestWorked {
         let clock = { ProcessInfo.processInfo.systemUptime }
         let evaluator = ConditionEvaluator(now: clock, regex: TimedRegexMatcher(now: clock, onFirstTimeout: { _ in }))
-        let candidates = SuggestRing.candidates(in: actions, all: actions, manifests: [:], languages: ["zh-Hans"], offersOthers: offersOthers,
+        let candidates = SuggestRing.candidates(in: actions, offered: offersOthers ? offered(besides: actions) : [], manifests: [:], languages: ["zh-Hans"],
                                                 facts: facts(text), evaluator: evaluator, deadline: clock() + 2)
         let context = SuggestRanker.Context(textClass: TextClass.name(of: facts(text)))
         return SuggestWorked(suggestion: SuggestRanker.suggestion(from: candidates, in: context), candidates: candidates, context: context)
+    }
+
+    private func offered(besides actions: [PopBarActionConfig], hasModel: Bool = true) -> [PopBarActionConfig] {
+        let missing = ActionCatalog.missing(from: actions, manifests: [:], switchedOff: [], languages: ["zh-Hans"], hasModel: hasModel)
+        return ActionCatalog.recommendable(missing, manifests: [:], languages: ["zh-Hans"])
     }
 
     private var ring: [PopBarActionConfig] {
@@ -162,7 +167,7 @@ final class SuggestRankerTests: XCTestCase {
         let json = #"{"a": 1, "b": [2, 3]}"#
         XCTAssertEqual(worked(json, ring, offersOthers: true).suggestion.actions.map(\.op), ["jsonPretty"])
         XCTAssertEqual(worked(json, ring).suggestion, Suggestion())
-        XCTAssertFalse(SuggestRing.offered(besides: [DefaultActions.transform("x", "x", .jsonPretty)]).contains { $0.op == "jsonPretty" })
+        XCTAssertFalse(offered(besides: [DefaultActions.transform("x", "x", .jsonPretty)]).contains { $0.op == "jsonPretty" })
         XCTAssertEqual(worked("今天下午开会", ring, offersOthers: true).suggestion, Suggestion())
     }
 

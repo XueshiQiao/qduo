@@ -33,6 +33,7 @@ struct ReadingPanelView: View {
             Spacer()
             ReadingPlaybackButtons(playback: playback)
             CopyButton { model.onCopyResult?(playback.text, false) }
+            if model.canGoBack { ChromeButton(symbol: "arrow.uturn.backward", help: L("next.back")) { model.onBack?() } }
             ChromeButton(symbol: "xmark", help: L("popbar.close")) { model.onClose?() }
         }
     }

@@ -17,6 +17,8 @@ struct SuggestOverviewView: View {
     /// The actions that would be recommended for `text`; nil while it is empty.
     @State private var recommended: [String]?
     @State private var editing: PopBarActionConfig?
+    @ObservedObject private var engine = SuggestEngine.shared
+    @State private var muted = SuggestPreferences.muted
 
     private var rows: [SuggestOverview.Row] {
         SuggestOverview.rows(actions.actions, manifests: plugins.manifestsByID, languages: PluginLanguage.preferred,
@@ -38,6 +40,7 @@ struct SuggestOverviewView: View {
                         let inside = rows.filter { $0.section == section }
                         if !inside.isEmpty { list(inside, of: section) }
                     }
+                    if SuggestPreferences.offersOthers { others }
                 }
             }
             .formStyle(.grouped)
@@ -114,6 +117,46 @@ struct SuggestOverviewView: View {
         } footer: {
             if [.missing, .noRule, .general].contains(section) {
                 Text(L("suggest.overview.\(section.rawValue).footer")).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// What is not in the list and can be recommended all the same.
+    @ViewBuilder
+    private var others: some View {
+        let all = engine.offered(besides: actions.actions, withMuted: true)
+        if !all.isEmpty {
+            Section {
+                ForEach(all) { action in
+                    let isMuted = muted.contains(action.id)
+                    HStack(alignment: .top, spacing: 10) {
+                        IconTile(symbol: action.iconSymbol, color: isMuted ? .gray : .teal)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(action.title)
+                            if case .fits(let suggest) = BuiltinSuggest.setting(for: action, manifests: plugins.manifestsByID,
+                                                                                languages: PluginLanguage.preferred) {
+                                Text(suggest.text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .opacity(isMuted ? 0.5 : 1)
+                        Spacer(minLength: 8)
+                        Button(L("suggest.overview.add")) {
+                            var own = action
+                            own.id = UUID().uuidString
+                            actions.add(own)
+                        }
+                        .buttonStyle(.borderless)
+                        Button(L(isMuted ? "suggest.overview.unmute" : "suggest.overview.mute")) {
+                            muted.formSymmetricDifference([action.id])
+                            SuggestPreferences.muted = muted
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+            } header: {
+                Text(String(format: L("suggest.overview.others"), all.count))
+            } footer: {
+                Text(L("suggest.overview.others.footer")).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

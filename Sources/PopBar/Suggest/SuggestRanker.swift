@@ -13,9 +13,13 @@ struct SuggestHabits: Equatable {
         var wasSuggested = false
     }
     var uses: [Use] = []
-    /// Popups by sort of text, clicked or not, since `popupsSince`.
+    /// Popups by sort of text, clicked or not, since `popupsSince`; and, under
+    /// `recommending(_:)`, those in which an action was recommended.
     var popups: [String: Int] = [:]
     var popupsSince: Date?
+
+    /// The name such popups are counted by, next to the sorts of text.
+    static func recommending(_ actionID: String) -> String { "fits:" + actionID }
 }
 
 /// An action that could be recommended, and what its condition says.
@@ -59,8 +63,9 @@ enum SuggestRanker {
     static let broadShare = 0.08
     static let broadUses = 1.0
     static let broadBonus = 0.1
-    /// Popups of a sort before the click rate says anything, and the rate from
-    /// which opening by itself is welcome. About 3% of all popups are clicked.
+    /// How often an action must have been recommended before the click rate says
+    /// anything, and the rate from which opening by itself is welcome. About 3%
+    /// of all popups are clicked.
     static let popupsToJudge = 40
     static let welcomeRate = 0.06
 
@@ -78,6 +83,8 @@ enum SuggestRanker {
             // The five keep two clicks from looking like a habit.
             let share = own / (total + 5)
             switch candidate.verdict {
+            case .fits where !candidate.isSpecific && candidate.isOffered:
+                return nil   // no habit can speak for what one does not have
             case .fits where !candidate.isSpecific:
                 return share >= broadShare && own >= broadUses ? (index, share + broadBonus) : nil
             case .fits:
@@ -100,15 +107,16 @@ enum SuggestRanker {
     /// Whether to open without being pointed at: one of them is made for this
     /// sort of text, and it is clicked when it is offered.
     private static func isWelcome(_ chosen: [SuggestCandidate], in context: Context) -> Bool {
-        let fitting = chosen.filter { $0.verdict == .fits && $0.isSpecific }
-        guard !fitting.isEmpty else { return false }
-        let popups = context.habits.popups[context.textClass] ?? 0
-        guard popups >= popupsToJudge, let since = context.habits.popupsSince else { return true }
-        let ids = Set(fitting.map(\.action.id))
-        let clicks = context.habits.uses.filter {
-            $0.textClass == context.textClass && $0.date >= since && ids.contains($0.actionID)
-        }.count
-        return Double(clicks) / Double(popups) >= welcomeRate
+        chosen.contains { candidate in
+            guard candidate.verdict == .fits, candidate.isSpecific else { return false }
+            let id = candidate.action.id
+            // By the action, not by the sort of text: spaces around a sentence are
+            // rare, sentences are not.
+            let popups = context.habits.popups[SuggestHabits.recommending(id)] ?? 0
+            guard popups >= popupsToJudge, let since = context.habits.popupsSince else { return true }
+            let clicks = context.habits.uses.filter { $0.actionID == id && $0.date >= since }.count
+            return Double(clicks) / Double(popups) >= welcomeRate
+        }
     }
 
     /// How much each action was used on texts of this sort; newer uses and ones

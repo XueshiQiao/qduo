@@ -1189,3 +1189,26 @@
 /* Recommendation conditions (issue #41) */
 "suggest.row.jev" = "由 Jev 识别：%@";
 "suggest.row.noRule" = "要打开 Jev 才能识别：%@";
+
+/* Recommendation conditions (issue #41) */
+"next.title" = "接下来";
+"next.all" = "全部动作";
+"next.more" = "更多";
+"next.back" = "回到上一个结果";
+"next.previous" = "上一个";
+"next.following" = "下一个";
+"history.after" = "接着「%@」的结果";
+"suggest.page.next" = "结果下面显示「接下来」";
+"suggest.page.next.detail" = "做完一步以后，可以直接把结果交给下一个动作。";
+"catalog.openLink" = "打开链接";
+"catalog.mail" = "写邮件";
+"catalog.quickLook" = "快速查看";
+"catalog.finder" = "在 Finder 中显示";
+"suggest.builtin.longJSON" = "选中的是一段占了好几行的 JSON。";
+"suggest.builtin.repeatedLines" = "选中的文字里有重复的行。";
+"suggest.builtin.outerSpace" = "选中的文字首尾有空白。";
+"suggest.overview.others" = "你没添加、但也会推荐的 %d 个";
+"suggest.overview.others.footer" = "只有内容明确对得上时才出现。像网页搜索这种对什么文字都适用的，不在里面。";
+"suggest.overview.add" = "添加";
+"suggest.overview.mute" = "不推荐";
+"suggest.overview.unmute" = "恢复推荐";

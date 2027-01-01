@@ -108,6 +108,8 @@ enum ConfigChangeNames {
             "suggest.enabled": Name(section: "suggest.page.header", label: "suggest.page.enabled", value: .toggle),
             "suggest.position": Name(section: "suggest.page.header", label: "suggest.page.position", value: .choice(prefix: "suggest.page.position")),
             "suggest.offerOthers": Name(section: "suggest.page.header", label: "suggest.page.offerOthers", value: .toggle),
+            "suggest.next": Name(section: "suggest.page.header", label: "suggest.page.next", value: .toggle),
+            "suggest.muted": Name(section: "suggest.page.header", label: "suggest.overview.mute"),
             "suggest.jev": Name(section: "suggest.page.header", label: "suggest.jev.title", value: .toggle),
             "suggest.autoWrite": Name(section: "suggest.page.header", label: "suggest.page.autoWrite", value: .toggle),
             "history.enabled": Name(section: "page.history", label: "history.settings.enable", value: .toggle),
