@@ -297,9 +297,45 @@ final class SuggestTests: XCTestCase {
         XCTAssertTrue(model.asked[1].user.contains("says no to this \"yes\" example: serendipity"))
     }
 
-    func testAfterTwoWrongRulesOnlyTheSentenceIsKept() async throws {
+    /// Models write regular expressions the way other languages take them.
+    func testSmallSlipsAreTidied() {
+        func tidy(_ rule: JSONValue) -> JSONValue { SuggestWriter.tidied(rule) }
+        XCTAssertEqual(tidy(.object(["regex": "^a", "flags": "m"])), .object(["regex": "(?m)^a"]))
+        XCTAssertEqual(tidy(.object(["any": .array([.object(["regex": .object(["pattern": "^a", "flags": "gim"])])])])),
+                       .object(["any": .array([.object(["regex": .object(["pattern": "(?m)^a", "flags": "i"])])])]))
+        XCTAssertEqual(tidy(.object(["regex": "^a", "lang": "en"])), .object(["regex": "^a", "lang": "en"]))
+    }
+
+    /// A good rule is not thrown away over one example the model got wrong.
+    func testOneWrongExampleIsDropped() async throws {
+        let reply = #"{"text": "日文", "rule": {"lang": "ja"}, "yes": ["今日は会議があります"], "no": ["今天开会", "資料はもう送りましたか"]}"#
+        let model = Model(reply, reply, reply)
+        let outcome = try await SuggestWriter(ask: model.ask, sentenceLanguage: "简体中文").write(for: word)
+        guard case .written(let suggest) = outcome else { return XCTFail() }
+        XCTAssertEqual(suggest.rule, .object(["lang": "ja"]))
+        XCTAssertEqual(suggest.unfitting, ["今天开会"])
+        XCTAssertEqual(model.asked.count, 3)
+    }
+
+    func testARuleThatTakesEverythingIsRefused() async throws {
+        let broad = #"{"text": "电影名", "rule": {"length": {"max": 60}}, "yes": ["霸王别姬"], "no": ["一段很长很长的文字，长到谁也不会觉得这是一部电影的名字，所以这条规则应该说不是才对，再多写几个字凑够长度就行了吧，还差一点点，现在应该够了。"]}"#
+        let none = #"{"text": "电影名", "rule": null, "yes": ["霸王别姬"], "no": ["今天开会"]}"#
+        let model = Model(broad, none)
+        let outcome = try await SuggestWriter(ask: model.ask, sentenceLanguage: "简体中文").write(for: word)
+        guard case .written(let suggest) = outcome else { return XCTFail() }
+        XCTAssertNil(suggest.rule)
+        XCTAssertTrue(model.asked[1].user.contains("everyday text"))
+        // What the user is writing is told by where it is.
+        let own = ActionSuggest(text: "x", rule: .object(["editable": true]), fitting: ["a"], unfitting: [])
+        var checked = own
+        checked.unfitting = ["b"]
+        let check = await SuggestWriter.check(checked)
+        XCTAssertFalse(check.problems.contains { $0.contains("everyday") })
+    }
+
+    func testAfterOnlyWrongRulesTheSentenceIsKept() async throws {
         let wrong = #"{"text": "英文单词", "rule": {"app": "com.apple.Safari"}, "yes": ["a"], "no": ["b"]}"#
-        let model = Model(wrong, wrong)
+        let model = Model(wrong, wrong, wrong)
         let outcome = try await SuggestWriter(ask: model.ask, sentenceLanguage: "简体中文").write(for: word)
         guard case .written(let suggest) = outcome else { return XCTFail() }
         XCTAssertNil(suggest.rule)
@@ -312,7 +348,7 @@ final class SuggestTests: XCTestCase {
         let general = try await SuggestWriter(ask: Model(#"{"general": true}"#).ask, sentenceLanguage: "English").write(for: word)
         XCTAssertEqual(general, .general)
         do {
-            _ = try await SuggestWriter(ask: Model("Sorry, no.", "Still no.").ask, sentenceLanguage: "English").write(for: word)
+            _ = try await SuggestWriter(ask: Model("Sorry, no.", "Still no.", "No.").ask, sentenceLanguage: "English").write(for: word)
             XCTFail()
         } catch { XCTAssertEqual(error as? SuggestWriter.Failure, .unusableReply) }
     }

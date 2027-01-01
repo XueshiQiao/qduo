@@ -7,6 +7,9 @@ struct SuggestSection: View {
 
     @Binding var action: PopBarActionConfig
     @ObservedObject var llm: LLMService
+    @State var showsRule = false
+    /// What the try field starts with (the self-test draws it filled in).
+    var tryText = ""
     @ObservedObject private var plugins = PluginRuntime.shared.model
 
     private enum Mode: Hashable { case automatic, own, never }
@@ -16,7 +19,6 @@ struct SuggestSection: View {
     /// means "automatic" once stored.
     @State private var own = ActionSuggest()
     @State private var loaded = false
-    @State private var showsRule = false
     @State private var writing: Task<Void, Never>?
     @State private var writingFailed: String?
 
@@ -36,7 +38,7 @@ struct SuggestSection: View {
             case .own: ownCondition
             case .never: EmptyView()
             }
-            if let rule = ruleInForce { RuleTryField(rule: rule, yes: L("suggest.try.yes"), no: L("suggest.try.no")) }
+            if let rule = ruleInForce { RuleTryField(rule: rule, yes: L("suggest.try.yes"), no: L("suggest.try.no"), text: tryText) }
         } header: {
             Text(L("suggest.header"))
         } footer: {
@@ -219,7 +221,7 @@ struct RuleTryField: View {
     let yes: String
     let no: String
 
-    @State private var text = ""
+    @State var text = ""
     @State private var result: Result?
 
     private struct Result: Equatable {

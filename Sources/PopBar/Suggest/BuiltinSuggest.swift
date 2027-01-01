@@ -100,7 +100,7 @@ enum BuiltinSuggest {
     private static func translation(to target: String?) -> SuggestSetting {
         guard let target, !target.isEmpty else { return .general }
         return .fits(ActionSuggest(
-            text: String(format: L("suggest.builtin.foreignText"), Locale.current.localizedString(forIdentifier: target) ?? target),
+            text: String(format: L("suggest.builtin.foreignText"), LocalizationOverride.locale.localizedString(forIdentifier: target) ?? target),
             rule: Rule.sentence(notIn: TranslateDecision.language(ofTargetID: target)), source: .builtin))
     }
 

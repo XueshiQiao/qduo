@@ -46,7 +46,7 @@ enum WhenWording {
         case "not":
             return String(format: L("when.not"), describe(value))
         case "lang":
-            let names = list(value).map { Locale.current.localizedString(forIdentifier: $0) ?? $0 }
+            let names = list(value).map { LocalizationOverride.locale.localizedString(forIdentifier: $0) ?? $0 }
             return String(format: L("when.lang"), names.joined(separator: L("when.or")))
         case "script":
             var scripts = list(value), only = false

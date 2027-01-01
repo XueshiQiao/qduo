@@ -84,6 +84,25 @@ the config for them. Three parts, all in `Sources/Core/AgentSetup/` plus the
 Tests: `Tests/AgentSetupTests.swift`; the CLI runs there against a fake running
 app (`FakeApp`).
 
+## When an action is worth recommending (`suggest`)
+
+Issue #41. Code in `Sources/PopBar/Suggest/`, the shape checks (math, JSON, code)
+in `Packages/QDuoPluginKit/Sources/Conditions/TextShape.swift`.
+
+- `when` decides whether an action is SHOWN, unknown = shown. `suggest` decides
+  whether it is RECOMMENDED, unknown = not. A model may write only the second.
+- What applies: the action's own `suggest`, else its plugin's, else
+  `BuiltinSuggest` (known from the kind or a shipped prompt), else nothing.
+- **The standard questions**: `Tests/Fixtures/suggest-bank-*.json`, marked by
+  somebody who did not see the rules. Improve rules on the `open` files only.
+  `exam` is not to be opened while working on a rule; its test prints a score
+  and no question. Once looked at, rename it to another `open` and have a new
+  exam written by somebody else.
+- `scripts/suggest-selftest.py <QDuo-Debug.app>` has your real default model write
+  conditions for made-up actions and draws the editor to pictures, isolated from
+  your config. Run it after changing the writer's instructions: the unit tests
+  use a fake model and cannot tell whether a real one understands them.
+
 ## Releasing
 
 `scripts/bump-version.sh` bumps the version (CalVer `YY.MM.<build>`), commits and

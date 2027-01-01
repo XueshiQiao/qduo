@@ -7,8 +7,10 @@ import Conditions
 ///     ask the model for a sentence, a rule and example texts
 ///     the rule must parse, and must answer its own examples correctly
 ///         it does     → done
-///         it does not → tell the model what was wrong and ask once more
-///         still wrong → the sentence alone, without a rule
+///         it does not → tell the model what was wrong and ask again, twice at most
+///         still wrong → one example the other way is the example's fault: keep
+///                       the rule without it
+///                       more than one → the sentence alone, without a rule
 ///
 /// Sent: the action's name, kind and prompt. Never a selection, and never
 /// what could hold a secret: a script's text, an address's query values.
@@ -24,9 +26,11 @@ struct SuggestWriter {
     }
 
     enum Failure: Error, Equatable {
-        /// The model's reply was not what was asked for, twice.
+        /// No reply was what was asked for.
         case unusableReply
     }
+
+    static let rounds = 3
 
     let ask: Ask
     /// The language the sentence is written in, in that language ("简体中文").
@@ -39,8 +43,9 @@ struct SuggestWriter {
         let question = Self.question(action, sentence: own)
         let system = Self.instructions(sentenceLanguage: sentenceLanguage)
         var draft: ActionSuggest?
+        var nearly: ActionSuggest?
         var complaint = ""
-        for _ in 0..<2 {
+        for _ in 0..<Self.rounds {
             try Task.checkCancellation()
             let reply = try await ask(system, complaint.isEmpty ? question : question + "\n\n" + complaint)
             switch Self.read(reply) {
@@ -53,14 +58,22 @@ struct SuggestWriter {
                 if let own { suggest.text = own }
                 suggest.source = (own == nil ? ActionSuggest.Source.ai : .user).rawValue
                 suggest.madeFrom = action.suggestFingerprint
-                let problems = await Self.problems(of: suggest)
-                if problems.isEmpty { return .written(suggest) }
+                let check = await Self.check(suggest)
+                if check.problems.isEmpty { return .written(suggest) }
                 draft = suggest
-                complaint = Self.complaint(problems, reply: reply)
+                if check.wrongExamples.count == 1, check.problems.count == 1 {
+                    // Good but for one example, which the last round may not mend.
+                    var kept = suggest
+                    kept.fitting.removeAll(where: check.wrongExamples.contains)
+                    kept.unfitting.removeAll(where: check.wrongExamples.contains)
+                    nearly = kept
+                }
+                complaint = Self.complaint(check.problems, reply: reply)
             case .unreadable(let why):
                 complaint = Self.complaint([why], reply: reply)
             }
         }
+        if let nearly { return .written(nearly) }
         // A sentence without a rule is still worth having: the user can read
         // it, and a decision model can be asked it.
         guard var left = draft, !left.text.isEmpty else { throw Failure.unusableReply }
@@ -138,14 +151,19 @@ struct SuggestWriter {
           "script": ["han","kana","hiragana","katakana","hangul","latin","cyrillic"] or {"of":["han"],"only":true}
           "is": the WHOLE text is one of "url","email","phone","date","address","path","number","math","json","code"
           "has": the text CONTAINS one of the same kinds
-          "regex": "pattern" or {"pattern":"...","flags":"i"}   ICU syntax; matches anywhere, so anchor with ^ and $ when the whole text is meant
+          "regex": "pattern" or {"pattern":"...","flags":"im"}   ICU syntax; matches anywhere, so anchor with ^ and $ when the whole text is meant; "m" lets ^ match at every line
           "length": {"min":n,"max":n}      characters        "lines": {"min":n,"max":n}
           "editable": true                 the text is in a place the user can type into: use it when the action rewrites the user's own text
           "all": [conditions]   "any": [conditions]   "not": condition
         Short rules are best. Use length and lines to keep a word apart from a paragraph. Exclude what only looks right: \
         an English-word rule should not accept an address or code.
         Use null when telling needs understanding, not form: whether a text is a film title, a complaint, a plan. Do not \
-        approximate that with keywords.
+        approximate that with keywords, and do not write a rule that any ordinary short text passes.
+
+        Example, for an action that explains English words:
+        {"general": false, "text": "One or two English words", "rule": {"lang": "en", "regex": "^[A-Za-z][a-z'-]+( [a-z'-]+)?$", \
+        "length": {"max": 30}}, "yes": ["serendipity", "take off", "Meticulous"], "no": ["今天下午开会", "https://example.com", \
+        "The meeting was moved to Friday."]}
 
         yes: 3 to 5 realistic selections the rule must accept. no: 3 to 5 realistic selections it must reject, close to the \
         boundary. They are run against your rule. Make them up; no real people, addresses or keys.
@@ -181,10 +199,32 @@ struct SuggestWriter {
             (object[key]?.arrayValue ?? []).compactMap(\.stringValue).filter { !$0.isEmpty }
         }
         let suggest = ActionSuggest(text: (object["text"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
-                                    rule: object["rule"].flatMap { $0.isNull ? nil : $0 },
+                                    rule: object["rule"].flatMap { $0.isNull ? nil : tidied($0) },
                                     fitting: Array(strings("yes").prefix(5)), unfitting: Array(strings("no").prefix(5)))
         if suggest.text.isEmpty { return .unreadable("\"text\" is missing") }
         return .suggest(suggest)
+    }
+
+    /// Small slips that leave no doubt what was meant: `flags` next to `regex`
+    /// instead of inside it, and flags other than "i", which a pattern can carry
+    /// itself (`(?m)`).
+    static func tidied(_ rule: JSONValue) -> JSONValue {
+        switch rule {
+        case .array(let items):
+            return .array(items.map(tidied))
+        case .object(var object):
+            for key in ["all", "any", "not"] { object[key] = object[key].map(tidied) }
+            guard let regex = object["regex"] else { return .object(object) }
+            guard let pattern = regex.stringValue ?? regex.objectValue?["pattern"]?.stringValue else { return .object(object) }
+            let flags = (regex.objectValue?["flags"] ?? object["flags"])?.stringValue ?? ""
+            object["flags"] = nil
+            let inline = String(flags.filter { "ms".contains($0) })
+            let whole = inline.isEmpty ? pattern : "(?\(inline))" + pattern
+            object["regex"] = flags.contains("i") ? .object(["pattern": .string(whole), "flags": "i"]) : .string(whole)
+            return .object(object)
+        default:
+            return rule
+        }
     }
 
     // MARK: - The check
@@ -193,24 +233,45 @@ struct SuggestWriter {
     /// text; a link and a plugin function are not in the text at all.
     private static let notForModels: Set<String> = ["app", "link", "js"]
 
-    /// What is wrong with the rule, for the model to put right; empty when
-    /// nothing is, or when there is no rule.
-    static func problems(of suggest: ActionSuggest) async -> [String] {
-        guard let rule = suggest.rule else { return [] }
+    /// Everyday text of different sorts. A rule that takes all of it says
+    /// nothing about what the action is for.
+    static let everyday = ["今天下午三点开会，别迟到", "好的，我看一下", "设置", "Could you send me the slides before Friday?", "Settings"]
+
+    struct Check: Equatable {
+        /// For the model to put right; empty when nothing is wrong, or when there
+        /// is no rule.
+        var problems: [String] = []
+        /// The examples the rule answers the other way.
+        var wrongExamples: [String] = []
+    }
+
+    static func check(_ suggest: ActionSuggest) async -> Check {
+        guard let rule = suggest.rule else { return Check() }
         let used = tests(in: rule).intersection(notForModels)
-        guard used.isEmpty else { return used.sorted().map { "the test \"\($0)\" may not be used" } }
+        guard used.isEmpty else { return Check(problems: used.sorted().map { "the test \"\($0)\" may not be used" }) }
         let wrong = SuggestJudge.problems(rule)
-        guard wrong.isEmpty, let condition = SuggestJudge.parsed(rule) else { return wrong }
-        if suggest.fitting.isEmpty || suggest.unfitting.isEmpty { return ["both \"yes\" and \"no\" need examples"] }
+        guard wrong.isEmpty, let condition = SuggestJudge.parsed(rule) else { return Check(problems: wrong) }
+        if suggest.fitting.isEmpty || suggest.unfitting.isEmpty { return Check(problems: ["both \"yes\" and \"no\" need examples"]) }
         return await Task.detached {
             let clock = { ProcessInfo.processInfo.systemUptime }
             let evaluator = ConditionEvaluator(now: clock, regex: TimedRegexMatcher(now: clock, onFirstTimeout: { _ in }))
-            func answer(_ text: String) -> Tri {
-                let facts = AppSelectionFacts(text: text, appBundleID: nil, linkHint: false, isEditable: true)
+            func answer(_ text: String, editable: Bool = true) -> Tri {
+                let facts = AppSelectionFacts(text: text, appBundleID: nil, linkHint: false, isEditable: editable)
                 return evaluator.evaluate(condition, facts: facts, js: nil, deadline: clock() + 0.5)
             }
-            return suggest.fitting.filter { answer($0) != .yes }.map { "the rule says no to this \"yes\" example: \($0.prefix(200))" }
-                + suggest.unfitting.filter { answer($0) != .no }.map { "the rule says yes to this \"no\" example: \($0.prefix(200))" }
+            // Text that cannot be rewritten: "anything I am writing" is narrow
+            // enough by where it is.
+            if everyday.allSatisfy({ answer($0, editable: false) == .yes }) {
+                return Check(problems: ["""
+                the rule also says yes to everyday text that has nothing to do with the action, such as "\(everyday[0])" and \
+                "\(everyday[4])". Make it say what sets this text apart; if only meaning does, use null; if the action suits any text, \
+                answer {"general": true}
+                """])
+            }
+            let refused = suggest.fitting.filter { answer($0) != .yes }, taken = suggest.unfitting.filter { answer($0) != .no }
+            return Check(problems: refused.map { "the rule says no to this \"yes\" example: \($0.prefix(200))" }
+                            + taken.map { "the rule says yes to this \"no\" example: \($0.prefix(200))" },
+                         wrongExamples: refused + taken)
         }.value
     }
 

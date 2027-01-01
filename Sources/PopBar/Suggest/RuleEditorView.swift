@@ -149,7 +149,9 @@ private struct RuleRowView: View {
                 }
                 .labelsHidden()
                 .fixedSize()
-                if row.test != .link, row.test != .editable {
+                // "Length is not at most 30" is a riddle: offered only where a
+                // rule already says it.
+                if ![.link, .editable, .length, .lines].contains(row.test) || row.negated {
                     Picker("", selection: $row.negated) {
                         Text(L("rule.holds")).tag(false)
                         Text(L("rule.holdsNot")).tag(true)
@@ -241,7 +243,8 @@ private struct RuleRowView: View {
             TextField("", text: Binding(get: { number.wrappedValue.map(String.init) ?? "" },
                                         set: { number.wrappedValue = Int($0.filter(\.isNumber).prefix(7)) }))
                 .labelsHidden()
-                .frame(width: 56)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 64)
                 .multilineTextAlignment(.trailing)
         }
     }
