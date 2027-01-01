@@ -9,41 +9,15 @@ struct PluginPanelButton: Identifiable {
     let run: () -> Void
 }
 
-/// A question a plugin asked in the panel (`qduo.ui.choose` / `qduo.ui.input`).
-/// Answered exactly once: by the user, or as cancelled when the panel goes.
-final class PluginPrompt: Identifiable {
-    enum Kind {
-        case choose(title: String?, items: [(title: String, subtitle: String?)], multiple: Bool)
-        case input(title: String?, placeholder: String?, multiline: Bool)
-    }
-    let id = UUID()
-    let kind: Kind
-    private var choose: (([Int]) -> Void)?
-    private var input: ((String) -> Void)?
-    private var cancel: (() -> Void)?
-
-    init(kind: Kind, choose: (([Int]) -> Void)? = nil, input: ((String) -> Void)? = nil, cancel: @escaping () -> Void) {
-        self.kind = kind
-        self.choose = choose
-        self.input = input
-        self.cancel = cancel
-    }
-
-    private func done() { choose = nil; input = nil; cancel = nil }
-    func answer(_ indexes: [Int]) { choose?(indexes); done() }
-    func answer(_ text: String) { input?(text); done() }
-    func dismiss() { cancel?(); done() }
-    /// Ends it with another answer than "cancelled" (the panel was already gone).
-    func dismissWith(_ answer: () -> Void) { done(); answer() }
-}
-
 /// The list or the text field of a `PluginPrompt`, under the result's toolbar.
 struct PluginPromptView: View {
     let prompt: PluginPrompt
     let width: CGFloat
     let onDone: () -> Void
     @State private var picked: Set<Int> = []
-    @State private var text = ""
+
+    private func sendText() { prompt.answer(prompt.typedText); onDone() }
+    private func cancel() { prompt.dismiss(); onDone() }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -91,21 +65,19 @@ struct PluginPromptView: View {
                 .controlSize(.small)
             case .input(let title, let placeholder, let multiline):
                 if let title { Text(title).font(.system(size: 12, weight: .semibold)) }
-                if multiline {
-                    TextEditor(text: $text)
-                        .font(.system(size: 12))
-                        .frame(height: 70)
-                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.3)))
-                } else {
-                    TextField(placeholder ?? "", text: $text)
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit { prompt.answer(text); onDone() }
-                }
+                PromptTextBox(initialText: prompt.typedText, placeholder: placeholder ?? "", isMultiline: multiline,
+                              onChange: { prompt.typedText = $0 }, onSend: sendText, onCancel: cancel)
+                    .frame(height: multiline ? 76 : 28)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
                 HStack {
+                    Text(L(multiline ? "plugins.prompt.keys.multiline" : "plugins.prompt.keys"))
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
                     Spacer()
-                    Button(L("plugins.prompt.cancel")) { prompt.dismiss(); onDone() }
-                    Button(L("plugins.prompt.ok")) { prompt.answer(text); onDone() }
-                        .keyboardShortcut(.defaultAction)
+                    Button(L("plugins.prompt.cancel"), action: cancel)
+                    // No keyboard shortcut: the box answers Return itself, after
+                    // the input method has had it.
+                    Button(action: sendText) { Label(L("plugins.prompt.ok"), systemImage: "return").labelStyle(.titleAndIcon) }
                 }
                 .controlSize(.small)
             }

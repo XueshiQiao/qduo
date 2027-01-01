@@ -233,6 +233,9 @@ targets:
     sources:
       - Tests
       - path: Sources/PopBar/Window/WheelSubmenu.swift
+      - path: Sources/PopBar/Window/PopupWindow.swift
+      - path: Sources/Plugins/PluginPrompt.swift
+      - path: Sources/Plugins/PromptTextBox.swift
       - path: Sources/PopBar/Window/SubmenuRingGeometry.swift
       - path: Sources/PopBar/Window/WheelAppearFrame.swift
       - path: Sources/PopBar/Selection/SelectionText.swift

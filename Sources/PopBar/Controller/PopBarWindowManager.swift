@@ -37,7 +37,8 @@ final class PopBarWindowManager {
     /// (removing it from this array, after `teardown` + `panel.hide`) deallocates
     /// its `NSPanel`.
     private var pinned: [PopBarSession] = []
-    /// Windows that were pinned and then un-pinned. Un-pinning only drops the pin:
+    /// Windows that were pinned and then un-pinned, and ones left with an answer
+    /// typed into them (`setTypedAside`). Un-pinning only drops the pin:
     /// the window stays up, and from then on closes like the transient does — an
     /// outside click or its close button.
     private var loose: [PopBarSession] = []
@@ -70,6 +71,10 @@ final class PopBarWindowManager {
     var transientIsVisibleUnpinned: Bool {
         transient.isVisible && !transient.isPinned
     }
+
+    #if DEBUG
+    var transientForSelfTest: PopBarSession { transient }
+    #endif
 
     /// Something an outside click should close: the transient, or an un-pinned window.
     var hasDismissableWindow: Bool { transientIsVisibleUnpinned || !loose.isEmpty }
@@ -108,6 +113,7 @@ final class PopBarWindowManager {
     func showTransient(text: String, url: URL?, source: SelectionSource? = nil, element: AXUIElement? = nil,
                        anchor: CGPoint, actions: [PopBarActionConfig], origin: HistoryOrigin? = nil,
                        linked: LinkedText? = nil, applyConditions: Bool = true) {
+        setTypedAside()
         let present: ([PopBarActionConfig], SuggestWorked?) -> Void = { [weak self] shown, worked in
             guard let self else { return }
             // The stacking nudge is worked out from the capsule's geometry (bottom-center a
@@ -154,11 +160,28 @@ final class PopBarWindowManager {
     }
 
     /// A click outside every popup: the transient goes, and so does every
-    /// un-pinned window. Pinned ones stay.
-    func dismissOnOutsideClick() {
+    /// un-pinned window. Pinned ones stay, and so does one with an answer typed
+    /// into it: a click on the page it is about must not throw that away.
+    /// `isScroll`: one that asks for text stays even while nothing is typed.
+    func dismissOnOutsideClick(isScroll: Bool = false) {
         WhenGate.shared.invalidate()
-        transient.hide()
-        for session in loose { closeLoose(session) }
+        setTypedAside()
+        if !(isScroll && transient.asksForText) { transient.hide() }
+        for session in loose where !session.holdsTypedText && !(isScroll && session.asksForText) { closeLoose(session) }
+    }
+
+    /// The transient is recycled for the next selection, so one with an answer
+    /// typed into it goes among the un-pinned windows, which closes it like them
+    /// once the answer is sent.
+    private func setTypedAside() {
+        guard transient.holdsTypedText else { return }
+        let typed = transient
+        rewireAsPinned(typed)
+        wireAsLoose(typed)
+        loose.append(typed)
+        Self.log.info("set a window with typed text aside")
+        transient = PopBarSession(llm: llm)
+        wireTransient()
     }
 
     // MARK: - Broadcast (settings live updates)
@@ -291,6 +314,11 @@ final class PopBarWindowManager {
         pinned.remove(at: index)
         session.panel.setPinned(false)
         loose.append(session)
+        wireAsLoose(session)
+        Self.log.info("unpinned a window — \(self.pinned.count) pinned, \(self.loose.count) unpinned open")
+    }
+
+    private func wireAsLoose(_ session: PopBarSession) {
         session.panel.model.onClose = { [weak self, weak session] in
             guard let session else { return }
             self?.closeLoose(session)
@@ -306,7 +334,6 @@ final class PopBarWindowManager {
             guard let session else { return }
             self?.closeLoose(session)
         }
-        Self.log.info("unpinned a window — \(self.pinned.count) pinned, \(self.loose.count) unpinned open")
     }
 
     private func closeLoose(_ session: PopBarSession) {

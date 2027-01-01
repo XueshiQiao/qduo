@@ -483,7 +483,8 @@ final class PopBarController {
         // Dragging with that press is different: the selection is being grown
         // under the popup, so the drag (above) does close it (issue #13).
         if case let .mouseDown(nsEvent) = event, nsEvent.clickCount >= 2 { return }
-        windows.dismissOnOutsideClick()
+        // Scrolling the page to read on while writing about it is not leaving.
+        if case .scroll = event { windows.dismissOnOutsideClick(isScroll: true) } else { windows.dismissOnOutsideClick() }
     }
 
     // MARK: - Run an action from a URL (issue #15)

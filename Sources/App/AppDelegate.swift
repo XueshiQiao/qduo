@@ -93,6 +93,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             PluginSelfTest.run(state: state, examples: CommandLine.arguments[i + 1], report: CommandLine.arguments[i + 2])
             return
         }
+        // scripts/prompt-selftest.py: a plugin's input box, in invisible popups.
+        if CommandLine.arguments.contains("--prompt-selftest") {
+            PromptSelfTest.run(state: state)
+            return
+        }
         // scripts/suggest-selftest.py: the same, for conditions written by AI.
         if let i = CommandLine.arguments.firstIndex(of: "--suggest-selftest"), i + 1 < CommandLine.arguments.count {
             SuggestSelfTest.run(state: state, report: CommandLine.arguments[i + 1])

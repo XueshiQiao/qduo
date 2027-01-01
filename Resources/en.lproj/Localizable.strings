@@ -835,6 +835,8 @@
 "plugins.prompt.cancel" = "Cancel";
 "plugins.prompt.done" = "Done";
 "plugins.prompt.ok" = "OK";
+"plugins.prompt.keys" = "↩ to send";
+"plugins.prompt.keys.multiline" = "↩ to send, ⇧↩ for a new line";
 "plugins.crashed.body" = "The plugin kept crashing and was switched off. It comes back when it is updated or switched on again in Settings.";
 "plugins.failure.timedOut" = "The plugin took too long and was stopped.";
 "plugins.failure.cancelled" = "Cancelled.";

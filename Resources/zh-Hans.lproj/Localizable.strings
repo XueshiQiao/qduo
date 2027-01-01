@@ -834,6 +834,8 @@
 "plugins.prompt.cancel" = "取消";
 "plugins.prompt.done" = "完成";
 "plugins.prompt.ok" = "好";
+"plugins.prompt.keys" = "回车发送";
+"plugins.prompt.keys.multiline" = "回车发送，⇧ 回车换行";
 "plugins.crashed.body" = "这个插件反复崩溃，已经停用。插件更新后、或在设置里重新启用后会恢复。";
 "plugins.failure.timedOut" = "插件运行太久，已经停下。";
 "plugins.failure.cancelled" = "已取消。";

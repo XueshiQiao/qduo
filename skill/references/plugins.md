@@ -188,7 +188,8 @@ message is shown to the user, so write it for them.
 - `input`: `text` (≤ 1 MB, `textTruncated`), `trigger`, `modifiers`, `locale`,
   `signal` (aborted on cancel/close/timeout), and the `context` fields granted.
 - `qduo.ui`: `append(md)`, `set(md)`, `progress(message, fraction)`,
-  `choose(items, {title, multiple})`, `input({title, placeholder, multiline})`,
+  `choose(items, {title, multiple})`, `input({title, placeholder, multiline})`
+  (Return sends, and with `multiline` Shift-Return starts a new line; the answer may be empty),
   `addButton({title, action, data})` (a new call of `actions[action]` with
   `data` as the third argument), `notify(title, body)` (≤ 3 per call).
 - `qduo.ai.complete({ system, text })` → `{ text, model }`;

@@ -153,6 +153,11 @@ in `Packages/QDuoPluginKit/Sources/Conditions/TextShape.swift`.
   opens (`getReady`). It may not move anything: what is recommended keeps its
   place, the bar grows out of its left end, and with the pointer on the
   recommendations it is dropped. Off by default; the key is in the Keychain.
+- `scripts/prompt-selftest.py <QDuo-Debug.app>` types into a plugin's input box in
+  real, invisible popups. Run it after touching `PopupWindow`, `PromptTextBox` or
+  what closes a popup: `cli plugin run` answers the question itself, so it passed
+  while nobody could type into the box. It has the keyboard for some three
+  seconds; ask whoever is at the Mac first.
 - `scripts/suggest-selftest.py <QDuo-Debug.app> --button` tries the button with
   your real actions and a copy of your history, and draws it in every style.
 - `scripts/suggest-selftest.py <QDuo-Debug.app>` has your real default model write

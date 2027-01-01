@@ -5,8 +5,8 @@ extension View {
     /// No focus ring in the popup. With "Keyboard navigation" on in System
     /// Settings, AppKit hands the focus to the first button of a window as it
     /// comes up, and SwiftUI draws a blue frame around it: a button looked
-    /// chosen that nobody had chosen. The popup never takes the keyboard, so
-    /// the frame means nothing there. (Before macOS 14 there is no such switch.)
+    /// chosen that nobody had chosen. The popup takes the keyboard only for a
+    /// plugin's text box (`PopupWindow`), so the frame means nothing there. (Before macOS 14 there is no such switch.)
     @ViewBuilder func withoutFocusRing() -> some View {
         if #available(macOS 14, *) { focusEffectDisabled() } else { self }
     }
@@ -128,7 +128,7 @@ final class PopBarPanel {
 
     let model = PopBarPanelModel()
 
-    private let panel: NSPanel
+    private let panel: PopupWindow
     /// The capsule's dropdown for groups.
     private let submenu = CapsuleSubmenu()
     #if DEBUG
@@ -177,7 +177,7 @@ final class PopBarPanel {
     private var lastMeasuredContentHeight: CGFloat = 0
 
     init() {
-        panel = NSPanel(
+        panel = PopupWindow(
             contentRect: NSRect(x: 0, y: 0, width: 260, height: 64),
             styleMask: [.fullSizeContentView, .nonactivatingPanel],
             backing: .buffered, defer: false
@@ -242,10 +242,22 @@ final class PopBarPanel {
         model.onRefit = { [weak self] in
             DispatchQueue.main.async { if self?.panel.isVisible == true { self?.fitAndPlace() } }
         }
+        model.onPromptChange = { [weak self] in self?.movesKeyboard() }
         model.onGroupHover = { [weak self] group, rect in self?.openSubmenu(group, buttonRect: rect) }
         model.onGroupHoverEnd = { [weak self] groupID in self?.submenu.scheduleClose(leaving: groupID) }
         model.onPlainHover = { [weak self] in self?.submenu.close() }
         submenu.onPick = { [weak self] action in self?.model.onAction?(action) }
+    }
+
+    /// The keyboard is the popup's while a plugin asks for text, and the other
+    /// app's again as soon as that is over.
+    private func movesKeyboard() {
+        guard model.pluginPrompt?.asksForText == true else { return panel.giveKeyboardBack() }
+        // After the turn in which the popup grows its box and is placed.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.panel.isVisible, self.model.pluginPrompt?.asksForText == true else { return }
+            self.panel.takeKeyboard()
+        }
     }
 
     /// Open a group's dropdown under its button. `buttonRect` is in the hosting
@@ -288,6 +300,9 @@ final class PopBarPanel {
         panel.ignoresMouseEvents = true
     }
     #endif
+
+    /// Whether keys typed now come to this popup.
+    var hasKeyboard: Bool { panel.isKeyWindow }
 
     /// Where it is, while it is on the screen.
     var frameOnScreen: CGRect? { panel.isVisible ? panel.frame : nil }

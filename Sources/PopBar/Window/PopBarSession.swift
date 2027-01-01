@@ -505,6 +505,11 @@ final class PopBarSession {
 
     // MARK: - Plugin actions
 
+    /// A plugin asks for text in this window.
+    var asksForText: Bool { panel.model.pluginPrompt?.asksForText ?? false }
+    /// The user has typed an answer that is not sent yet.
+    var holdsTypedText: Bool { panel.model.pluginPrompt?.holdsTypedText ?? false }
+
     /// Ends what a plugin call put in this window: a question still open is
     /// answered as cancelled, and the call is cancelled unless it is a long task.
     private func stopPluginCall() {

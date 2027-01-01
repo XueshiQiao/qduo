@@ -164,7 +164,9 @@ final class PopBarPanelModel: ObservableObject {
     /// Cleared whenever the popup shows something new.
     @Published var pluginImage: NSImage?
     @Published var pluginButtons: [PluginPanelButton] = []
-    @Published var pluginPrompt: PluginPrompt?
+    @Published var pluginPrompt: PluginPrompt? { didSet { onPromptChange?() } }
+    /// The question being asked is another one, or none (`PopBarPanel` moves the keyboard).
+    var onPromptChange: (() -> Void)?
     var onClose: (() -> Void)?
     var onTogglePin: (() -> Void)?
 
@@ -395,7 +397,8 @@ struct PopBarContentView: View {
                                 .font(.system(size: model.resultFontSize))
                                 .fixedSize(horizontal: false, vertical: true)
                                 .textSelection(.enabled)
-                        } else if text.isEmpty && model.pluginImage != nil {
+                        } else if text.isEmpty && (model.pluginImage != nil || model.pluginPrompt != nil) {
+                            // With a question up it is the user who is waited for.
                             EmptyView()
                         } else if text.isEmpty {
                             // Pre-first-token: a quiet placeholder so the chrome is
