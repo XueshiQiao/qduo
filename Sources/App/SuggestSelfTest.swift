@@ -20,13 +20,24 @@ enum SuggestSelfTest {
         /// Unseen texts. A sentence without a rule counts as neither.
         let fitting: [String]
         let unfitting: [String]
+        /// Words of the user's own, which the model only turns into a rule.
+        var sentence: String?
     }
 
     private static var trials: [Trial] {
         typealias D = DefaultActions
         var color = PopBarActionConfig(title: "预览颜色 #RRGGBB", iconSymbol: "paintpalette", kind: .script)
         color.script = "true"
+        // A matter of form if there ever was one; it came back without a rule,
+        // and so was left to Jev (user 2027-01-01).
+        var blank = PopBarActionConfig(title: "去空行", iconSymbol: "text.line.first.and.arrowtriangle.forward", kind: .script)
+        blank.script = "awk 'NF'"
+        var blankToo = blank
+        blankToo.title = "去掉多余空行"
+        let withBlanks = ["第一段\n\n第二段\n\n第三段", "a = 1\n\n\nb = 2\n\nc = 3"], withoutBlanks = ["今天下午开会", "第一行\n第二行", "https://example.com/a", "serendipity"]
         return [
+            Trial(action: blank, fitting: withBlanks, unfitting: withoutBlanks),
+            Trial(action: blankToo, fitting: withBlanks, unfitting: withoutBlanks, sentence: "选中文字包含多处空行"),
             Trial(action: D.ai("单词讲解", "book", "用户会给你一个英文单词。给出音标、词性、中文意思和两个例句。"),
                   fitting: ["serendipity", "meticulous", "Ubiquitous"],
                   unfitting: ["今天下午开会", "https://example.com/a", "The quarterly report has been postponed until next Monday because of the holiday.", "12.5"]),
@@ -80,7 +91,7 @@ enum SuggestSelfTest {
                     }, sentenceLanguage: real.sentenceLanguage)
                     let started = ProcessInfo.processInfo.systemUptime
                     let result: Result<SuggestWriter.Outcome, Error>
-                    do { result = .success(try await writer.write(for: trial.action)) } catch { result = .failure(error) }
+                    do { result = .success(try await writer.write(for: trial.action, sentence: trial.sentence)) } catch { result = .failure(error) }
                     return (trial, result, ProcessInfo.processInfo.systemUptime - started)
                 }
             }

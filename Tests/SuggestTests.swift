@@ -435,12 +435,13 @@ final class SuggestTests: XCTestCase {
     /// A good rule is not thrown away over one example the model got wrong.
     func testOneWrongExampleIsDropped() async throws {
         let reply = #"{"text": "日文", "rule": {"lang": "ja"}, "yes": ["今日は会議があります"], "no": ["今天开会", "資料はもう送りましたか"]}"#
-        let model = Model(reply, reply, reply)
+        let model = Model(reply)
+        model.replies = Array(repeating: reply, count: SuggestWriter.rounds)
         let outcome = try await SuggestWriter(ask: model.ask, sentenceLanguage: "简体中文").write(for: word)
         guard case .written(let suggest) = outcome else { return XCTFail() }
         XCTAssertEqual(suggest.rule, .object(["lang": "ja"]))
         XCTAssertEqual(suggest.unfitting, ["今天开会"])
-        XCTAssertEqual(model.asked.count, 3)
+        XCTAssertEqual(model.asked.count, SuggestWriter.rounds)
     }
 
     func testARuleThatTakesEverythingIsRefused() async throws {
@@ -459,14 +460,17 @@ final class SuggestTests: XCTestCase {
         XCTAssertFalse(check.problems.contains { $0.contains("everyday") })
     }
 
-    func testAfterOnlyWrongRulesTheSentenceIsKept() async throws {
+    /// "Text with empty lines in it" was left to Jev because no pattern came out
+    /// right. A failure is said, and the action keeps the condition it has.
+    func testARuleTheModelCannotWriteIsNotLeftToJev() async throws {
         let wrong = #"{"text": "英文单词", "rule": {"app": "com.apple.Safari"}, "yes": ["a"], "no": ["b"]}"#
-        let model = Model(wrong, wrong, wrong)
-        let outcome = try await SuggestWriter(ask: model.ask, sentenceLanguage: "简体中文").write(for: word)
-        guard case .written(let suggest) = outcome else { return XCTFail() }
-        XCTAssertNil(suggest.rule)
-        XCTAssertEqual(suggest.text, "英文单词")
-        XCTAssertEqual(verdict(.fits(suggest), "x"), .needsModel)
+        let model = Model(wrong)
+        model.replies = Array(repeating: wrong, count: SuggestWriter.rounds)
+        do {
+            _ = try await SuggestWriter(ask: model.ask, sentenceLanguage: "简体中文").write(for: word)
+            XCTFail("a sentence without a rule is a question for Jev")
+        } catch { XCTAssertEqual(error as? SuggestWriter.Failure, .unusableReply) }
+        XCTAssertEqual(model.asked.count, SuggestWriter.rounds)
         XCTAssertTrue(model.asked[1].user.contains("\"app\" may not be used"))
     }
 
@@ -474,7 +478,9 @@ final class SuggestTests: XCTestCase {
         let general = try await SuggestWriter(ask: Model(#"{"general": true}"#).ask, sentenceLanguage: "English").write(for: word)
         XCTAssertEqual(general, .general)
         do {
-            _ = try await SuggestWriter(ask: Model("Sorry, no.", "Still no.", "No.").ask, sentenceLanguage: "English").write(for: word)
+            let silent = Model("No.")
+            silent.replies = Array(repeating: "No.", count: SuggestWriter.rounds)
+            _ = try await SuggestWriter(ask: silent.ask, sentenceLanguage: "English").write(for: word)
             XCTFail()
         } catch { XCTAssertEqual(error as? SuggestWriter.Failure, .unusableReply) }
     }
@@ -495,7 +501,8 @@ final class SuggestTests: XCTestCase {
     func testARuleThatStaysTooWideIsDropped() async throws {
         let wide = #"{"text": "电影名", "rule": {"lang": "zh", "length": {"max": 20}}, "yes": ["霸王别姬"], "no": ["See you"]}"#
         let no = #"{"no": [2, 3, 4]}"#
-        let model = Model(wide, no, wide, no, wide, no)
+        let model = Model(wide)
+        model.replies = (0..<SuggestWriter.rounds).flatMap { _ in [wide, no] }
         let outcome = try await SuggestWriter(ask: model.ask, sentenceLanguage: "简体中文").write(for: word)
         guard case .written(let suggest) = outcome else { return XCTFail() }
         XCTAssertNil(suggest.rule)

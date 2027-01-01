@@ -1050,7 +1050,7 @@
 "suggest.write.rule" = "AI 生成规则";
 "suggest.write.needsModel" = "请先在「AI 模型」页配置模型。";
 "suggest.write.general" = "该动作适用于几乎所有文字，未生成条件。";
-"suggest.write.unusable" = "模型返回的内容无效，请重试或更换模型。";
+"suggest.write.unusable" = "未能生成有效规则，条件未更改。请重试或更换模型。";
 "suggest.rule.sentence" = "规则：%@";
 "suggest.rule.none" = "由 Jev 判断";
 "suggest.rule.edit" = "规则";

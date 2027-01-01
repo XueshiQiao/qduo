@@ -1051,7 +1051,7 @@
 "suggest.write.rule" = "Generate Rule with AI";
 "suggest.write.needsModel" = "Set up a model on the AI Models page first.";
 "suggest.write.general" = "The action suits almost any text; no condition was generated.";
-"suggest.write.unusable" = "The model's answer could not be used. Try again or choose another model.";
+"suggest.write.unusable" = "No valid rule was generated, so the condition is unchanged. Try again or choose another model.";
 "suggest.rule.sentence" = "Rule: %@";
 "suggest.rule.none" = "Judged by Jev";
 "suggest.rule.edit" = "Rule";

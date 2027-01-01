@@ -32,7 +32,9 @@ struct SuggestWriter {
         case unusableReply
     }
 
-    static let rounds = 3
+    /// A pattern that counts ("several empty lines") took three in every trial;
+    /// one reply takes about a second.
+    static let rounds = 5
 
     let ask: Ask
     /// The language the sentence is written in, in that language ("简体中文").
@@ -47,6 +49,9 @@ struct SuggestWriter {
         var draft: ActionSuggest?
         var nearly: ActionSuggest?
         var complaint = ""
+        // Why the last rule was refused: it takes texts that only their meaning
+        // tells apart, or it does not do what it says.
+        var isMatterOfMeaning = false
         for _ in 0..<Self.rounds {
             try Task.checkCancellation()
             let reply = try await ask(system, complaint.isEmpty ? question : question + "\n\n" + complaint)
@@ -71,6 +76,7 @@ struct SuggestWriter {
                     // One among many is as likely the second opinion's mistake.
                     if wrong.count == 1, check.takenToo.count >= 4 { nearly = suggest }
                     complaint = Self.doubt(wrong, reply: reply)
+                    isMatterOfMeaning = true
                     continue
                 }
                 draft = suggest
@@ -82,14 +88,17 @@ struct SuggestWriter {
                     nearly = kept
                 }
                 complaint = Self.complaint(check.problems, reply: reply)
+                isMatterOfMeaning = false
             case .unreadable(let why):
                 complaint = Self.complaint([why], reply: reply)
             }
         }
         if let nearly { return .written(nearly) }
-        // A sentence without a rule is still worth having: the user can read
-        // it, and a decision model can be asked it.
-        guard var left = draft, !left.text.isEmpty else { throw Failure.unusableReply }
+        // A sentence alone is a question for Jev. That is right for what only
+        // meaning tells, and wrong for a rule the model did not get right: "text
+        // with empty lines in it" was left to Jev that way (user 2027-01-01).
+        // Then nothing is written, and what the action had stays.
+        guard isMatterOfMeaning, var left = draft, !left.text.isEmpty else { throw Failure.unusableReply }
         left.rule = nil
         left.fitting = []
         left.unfitting = []
@@ -160,7 +169,7 @@ struct SuggestWriter {
 
         text: one short, formal statement in \(sentenceLanguage) of what the selected text is or contains when this action \
         is useful, without a full stop: "The selection is a web address", "The selection contains JSON"; in Chinese \
-        "选中文字为网址", "选中文字包含 JSON". Name languages explicitly ("English or Japanese", never "a foreign language"). \
+        "选中文字为网址", "选中文字包含 JSON". No explanation in brackets, no reason why. Name languages explicitly ("English or Japanese", never "a foreign language"). \
         Describe the text, not the action.
 
         rule: a condition on the selected text. An object with several tests means all of them. Tests:
