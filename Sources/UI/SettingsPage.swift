@@ -9,7 +9,6 @@ import SwiftUI
 /// `Block` decides where the separators fall.
 enum SettingsPage: String, CaseIterable, Hashable, Identifiable {
     case general
-    case advanced
     case actions
     case suggest
     case plugins
@@ -18,6 +17,8 @@ enum SettingsPage: String, CaseIterable, Hashable, Identifiable {
     case models
     case speech
     case aiSetup
+    /// After what everybody uses: it is for the few whose apps need it.
+    case advanced
     case moreApps
     case about
 
@@ -32,9 +33,9 @@ enum SettingsPage: String, CaseIterable, Hashable, Identifiable {
 
     var block: Block {
         switch self {
-        case .general, .advanced, .actions, .suggest, .plugins, .ocr: return .popup
+        case .general, .actions, .suggest, .plugins, .ocr: return .popup
         case .history:                              return .history
-        case .models, .speech, .aiSetup:            return .app
+        case .models, .speech, .aiSetup, .advanced: return .app
         case .moreApps, .about:                     return .info
         }
     }

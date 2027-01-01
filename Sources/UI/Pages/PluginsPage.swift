@@ -1,42 +1,34 @@
 import SwiftUI
 import AppKit
-import UniformTypeIdentifiers
 import PluginModel
 
-/// Settings › Plugins (docs/plugin-system.html, section 13): adding a plugin
-/// from a local path (installed as QDuo's own copy, or used in place while it
-/// is being written), and one card per plugin with its switch, settings,
-/// actions (each with when it shows and a button to put it on the ring),
-/// permissions, log and removal. Files, the keychain and processes are touched
-/// on the plugin runtime's queue or a background queue; this page only shows
-/// answers.
+/// Settings › Plugins (docs/plugin-system.html, section 13): one card per plugin
+/// with its switch, settings, actions, permissions and removal. Files, the
+/// keychain and processes are touched on the plugin runtime's queue or a
+/// background queue; this page only shows answers.
+///
+/// Nothing here adds a plugin by hand: an AI agent writes and installs them
+/// (`cli plugin dev` and `install`, which ask the user in a window), and the
+/// page says so (user 2027-01-01).
 struct PluginsPage: View {
     @ObservedObject private var model = PluginRuntime.shared.model
     @ObservedObject var actions: ActionStore
-    /// What the last install, removal or "add to the ring" said.
+    /// What the last removal or reload said.
     @State private var status: PageStatus?
+    @State private var hasCopied = false
 
     var body: some View {
         Form {
             Section {
                 LabeledContent {
-                    // Two ways in, both from a local path.
-                    Menu(L("plugins.page.add")) {
-                        Button(L("plugins.page.add.install")) { chooseAndInstall() }
-                        Button(L("plugins.page.add.dev")) { chooseAndDevelop() }
+                    Button(action: copyRequest) {
+                        Label(L(hasCopied ? "aisetup.copied" : "plugins.page.agent.copy"), systemImage: hasCopied ? "checkmark" : "doc.on.doc")
                     }
                     .fixedSize()
                 } label: {
-                    iconLabel("puzzlepiece.extension.fill", .brown, L("plugins.page.header.add"))
+                    featureLabel("sparkles", .mint, L("plugins.page.agent"), L("plugins.page.agent.detail"))
                 }
                 if let status { status.view }
-            }
-            if model.plugins.isEmpty {
-                Section {
-                    Text(L("plugins.page.empty"))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
             }
             let shipped = model.plugins.filter(\.isShipped)
             if !shipped.isEmpty {
@@ -52,43 +44,17 @@ struct PluginsPage: View {
         .navigationTitle(L("page.plugins"))
     }
 
-    /// A plugin folder or a `.qduoplugin` file. QDuo copies it into its own
-    /// plugins folder after the user confirms; the chosen original is not used
-    /// again (moving or deleting it later changes nothing).
-    private func chooseAndInstall() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        // `.folder` too: without it a folder can only be opened, never chosen.
-        panel.allowedContentTypes = [.folder, UTType(filenameExtension: "qduoplugin"), .zip].compactMap { $0 }
-        panel.message = L("plugins.page.chooseMessage")
-        panel.prompt = L("plugins.page.add.install.prompt")
-        panel.begin { response in
-            guard response == .OK, let url = panel.url else { return }
-            status = nil
-            PluginRuntime.shared.install(path: url.path) { status = PageStatus($0) }
-        }
-    }
-
-    /// A plugin folder used in place (development mode): confirmed once, then
-    /// loaded from there without copying, and reloaded when its files change.
-    private func chooseAndDevelop() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.message = L("plugins.page.chooseDevMessage")
-        panel.prompt = L("plugins.page.add.dev.prompt")
-        panel.begin { response in
-            guard response == .OK, let url = panel.url else { return }
-            status = nil
-            PluginRuntime.shared.startDevelopment(folder: url.path) { status = PageStatus($0) }
+    private func copyRequest() {
+        AISetupPage.copyPrompt(request: L("plugins.page.agent.request"))
+        hasCopied = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            hasCopied = false
         }
     }
 }
 
-/// One line under "Add a plugin": a green tick for what worked, an orange
+/// One line at the top of the page: a green tick for what worked, an orange
 /// warning for what did not. Nothing for "the user said no".
 struct PageStatus {
     let text: String

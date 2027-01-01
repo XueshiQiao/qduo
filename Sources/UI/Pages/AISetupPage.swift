@@ -38,10 +38,15 @@ struct AISetupPage: View {
 
     private var language: AgentPrompt.Language { .current(configLanguage: LocalizationOverride.activeCode) }
 
-    private var paths: AgentPrompt.Paths {
-        AgentPrompt.Paths(skillFile: BundledSkill.skillFile().path,
-                          cli: Bundle.main.executableURL?.path ?? "",
-                          config: ConfigStore.shared.fileURL.path)
+    /// The whole prompt on the clipboard, ending with `request`. The Plugins page
+    /// hands its own start of a request to an agent the same way.
+    static func copyPrompt(request: String?) {
+        let paths = AgentPrompt.Paths(skillFile: BundledSkill.skillFile().path,
+                                      cli: Bundle.main.executableURL?.path ?? "",
+                                      config: ConfigStore.shared.fileURL.path)
+        let prompt = AgentPrompt.build(.current(configLanguage: LocalizationOverride.activeCode), paths: paths, request: request)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(prompt, forType: .string)
     }
 
     private var examplePairs: [[AgentPrompt.Example]] {
@@ -322,8 +327,7 @@ struct AISetupPage: View {
     // MARK: - Actions
 
     private func copyPrompt(request: String?, id: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(AgentPrompt.build(language, paths: paths, request: request), forType: .string)
+        Self.copyPrompt(request: request)
         withAnimation(.easeInOut(duration: 0.15)) { copiedID = id }
         copyReset?.cancel()
         let reset = DispatchWorkItem {

@@ -924,8 +924,6 @@
 "popbar.editor.plugin.choose" = "Choose a plugin";
 "popbar.editor.plugin.missing" = "This plugin is not installed. Install it, or choose another.";
 "popbar.editor.plugin.hint" = "Plugins are installed in Settings › Plugins. What the action does is up to the plugin.";
-"plugins.page.chooseMessage" = "Choose a plugin folder, or a .qduoplugin file. QDuo keeps its own copy of it.";
-"plugins.page.empty" = "No plugin is installed. Add one with “Add Plugin”: install a folder or a .qduoplugin file (QDuo keeps its own copy), or develop from a folder (QDuo uses the folder itself and reloads it as you edit). An AI agent can write one for you: ask it to read QDuo's skill.";
 "plugins.page.development" = "In development";
 "plugins.page.process" = "Runs a program";
 "plugins.page.permissions" = "Permissions";
@@ -956,12 +954,6 @@
 "plugins.long.stop" = "Started %@ — click to stop";
 "plugins.long.stopShort" = "click to stop";
 "plugins.confirm.permissions.process" = "Besides the text, QDuo also gives it:";
-"plugins.page.add" = "Add…";
-"plugins.page.add.install" = "Install from a Folder or File…";
-"plugins.page.add.install.prompt" = "Install";
-"plugins.page.add.dev" = "Develop from a Folder…";
-"plugins.page.add.dev.prompt" = "Use This Folder";
-"plugins.page.chooseDevMessage" = "Choose the folder you are writing a plugin in. QDuo runs it from there and reloads it whenever you save a file.";
 "plugins.page.folder" = "Folder";
 "plugins.page.showInFinder" = "Show in Finder";
 "plugins.page.reload" = "Reload";
@@ -1006,7 +998,6 @@
 "plugins.page.added" = "Added “%@” to the end of the ring. Move it in Settings › Actions.";
 "plugins.page.removeFromRing" = "Remove";
 "plugins.page.alwaysShown" = "Shows for any selection.";
-"plugins.page.header.add" = "Add a plugin";
 "plugins.page.settings" = "Settings";
 "plugins.page.id" = "Id";
 "plugins.page.buttonOnly" = "Only for a button under the plugin's result; on the ring it never shows.";
@@ -1229,3 +1220,7 @@
 "suggest.builtin.parcel" = "The selection is a tracking number";
 "suggest.builtin.flight" = "The selection is a flight number";
 "suggest.builtin.error" = "The selection is an error message";
+"plugins.page.agent" = "Add and manage plugins with an AI agent";
+"plugins.page.agent.detail" = "Copy the instructions, paste them into an AI agent such as Claude Code or Codex, and say what you need. It writes and installs the plugin; QDuo asks you before installing.";
+"plugins.page.agent.copy" = "Copy Instructions";
+"plugins.page.agent.request" = "Add or manage a QDuo plugin for me. What I need: ";

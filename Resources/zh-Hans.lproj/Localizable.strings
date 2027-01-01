@@ -923,8 +923,6 @@
 "popbar.editor.plugin.choose" = "选择插件";
 "popbar.editor.plugin.missing" = "这个插件没有安装。先安装，或者选别的插件。";
 "popbar.editor.plugin.hint" = "插件在 设置 › 插件 里安装。这个动作具体做什么由插件决定。";
-"plugins.page.chooseMessage" = "选择插件文件夹或 .qduoplugin 文件。QDuo 会复制一份自己保管。";
-"plugins.page.empty" = "还没有安装插件。点「添加插件」：可以安装一个文件夹或 .qduoplugin 文件（QDuo 复制一份自己保管），也可以以开发模式使用一个文件夹（QDuo 直接用这个文件夹，你改了文件会自动重新加载）。也可以让 AI agent 帮你写一个：让它先读 QDuo 的 skill。";
 "plugins.page.development" = "开发中";
 "plugins.page.process" = "运行本机程序";
 "plugins.page.permissions" = "权限";
@@ -955,12 +953,6 @@
 "plugins.long.stop" = "%@开始，点这里停止";
 "plugins.long.stopShort" = "点这里停止";
 "plugins.confirm.permissions.process" = "除了文字，QDuo 还会交给它：";
-"plugins.page.add" = "添加…";
-"plugins.page.add.install" = "从文件夹或文件安装…";
-"plugins.page.add.install.prompt" = "安装";
-"plugins.page.add.dev" = "以开发模式使用文件夹…";
-"plugins.page.add.dev.prompt" = "使用这个文件夹";
-"plugins.page.chooseDevMessage" = "选择你正在写插件的文件夹。QDuo 直接从这里运行它，你每次保存文件都会自动重新加载。";
 "plugins.page.folder" = "文件夹";
 "plugins.page.showInFinder" = "在访达中显示";
 "plugins.page.reload" = "重新加载";
@@ -1005,7 +997,6 @@
 "plugins.page.added" = "已把「%@」加到圆环最后。可以在 设置 › 动作 里调整位置。";
 "plugins.page.removeFromRing" = "移除";
 "plugins.page.alwaysShown" = "选中任何文字都会出现。";
-"plugins.page.header.add" = "添加插件";
 "plugins.page.settings" = "设置";
 "plugins.page.id" = "Id";
 "plugins.page.buttonOnly" = "只给结果面板下面的按钮用，放在圆环上不会出现。";
@@ -1228,3 +1219,7 @@
 "suggest.builtin.parcel" = "选中文字为快递单号";
 "suggest.builtin.flight" = "选中文字为航班号";
 "suggest.builtin.error" = "选中文字为报错信息";
+"plugins.page.agent" = "通过 AI Agent 添加和管理插件";
+"plugins.page.agent.detail" = "复制指令，粘贴到 Claude Code、Codex 等 AI Agent，并说明需要的功能。插件由它编写和安装，安装前会请你确认。";
+"plugins.page.agent.copy" = "复制指令";
+"plugins.page.agent.request" = "帮我添加或管理 QDuo 插件。我需要的功能：";
