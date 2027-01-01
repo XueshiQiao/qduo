@@ -24,10 +24,11 @@ function read(text) {
   return found && { amount: Number(m[2].replace(/,/g, "")) * (m[3] ? SIZES[m[3].toLowerCase()] : 1), code: found[1] }
 }
 
-/** 先列用户自己的货币，再列几种常用的。 */
+/** 选了目标货币就只换成它；「自动」时先列用户自己的货币，再列几种常用的。 */
 function targets(locale, preferred, from) {
+  if (preferred && preferred !== "auto" && preferred !== from) return [preferred]
   const own = { "zh-Hans": "CNY", "zh-Hant": "TWD", ja: "JPY", ko: "KRW", en: "USD", de: "EUR", fr: "EUR", es: "EUR", it: "EUR" }
-  const first = (preferred || "").trim().toUpperCase() || own[String(locale)] || own[String(locale).split("-")[0]] || (String(locale).startsWith("zh") ? "CNY" : "USD")
+  const first = own[String(locale)] || own[String(locale).split("-")[0]] || (String(locale).startsWith("zh") ? "CNY" : "USD")
   return [...new Set([first, "CNY", "USD", "EUR", "JPY", "GBP"])].filter((code) => code !== from).slice(0, 4)
 }
 

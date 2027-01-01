@@ -205,7 +205,7 @@ enum SuggestSelfTest {
             try? await Task.sleep(nanoseconds: 300_000_000)
             shoot("before")
             let before = worked.suggestion.actions.map(\.id)
-            session.add(worked.questions.mapValues { (name == "empty" ? $0.contains("电影") : $0 == L("suggest.builtin.appointment")) ? 0.99 : 0 }, to: worked)
+            session.add(worked.questions.mapValues { (name == "empty" ? $0.contains("电影") : $0 == BuiltinSuggest.questions["appointment"]) ? 0.99 : 0 }, to: worked)
             for step in ["060", "180", "400", "900"] {
                 try? await Task.sleep(nanoseconds: step == "900" ? 500_000_000 : step == "400" ? 220_000_000 : step == "180" ? 120_000_000 : 60_000_000)
                 shoot(step)
@@ -290,9 +290,10 @@ enum SuggestSelfTest {
         json.streamingText = (try? TextTransform.jsonPretty.apply(#"{"name":"QDuo","price":25,"tags":["mac","tool"]}"#).get()) ?? "failed"
         json.phase = .result(json.streamingText)
         render(AnyView(PopBarContentView(model: json).padding(20)), to: report + "/result-json.png")
-        render(AnyView(Form { SuggestPageSection(actions: state.actions, llm: state.llm) }.formStyle(.grouped).frame(width: 700, height: 620)),
+        render(AnyView(SuggestPage(actions: state.actions, llm: state.llm).frame(width: 700, height: 760)),
                to: report + "/settings-section.png")
         render(AnyView(SuggestOverviewView(actions: state.actions, llm: state.llm, onClose: {}, text: "")), to: report + "/overview-list.png")
+        render(AnyView(PluginsPage(actions: state.actions).frame(width: 700, height: 620)), to: report + "/plugins-page.png")
         render(AnyView(SuggestOverviewView(actions: state.actions, llm: state.llm, onClose: {}, text: "serendipity")), to: report + "/overview-answer.png")
         try? await Task.sleep(nanoseconds: 2_500_000_000)
         return passed

@@ -66,8 +66,20 @@ enum BuiltinSuggest {
     }
 
     private static func fits(_ name: String, _ rule: JSONValue?) -> SuggestSetting {
-        .fits(ActionSuggest(text: L("suggest.builtin.\(name)"), rule: rule, source: .builtin))
+        var suggest = ActionSuggest(text: L("suggest.builtin.\(name)"), rule: rule, source: .builtin)
+        if rule == nil { suggest.question = questions[name] }
+        return .fits(suggest)
     }
+
+    /// For Jev, in English whatever language the app is in. On 252 made-up texts
+    /// it took 1 for a place that was none; asked in Chinese, 7 (2027-01-01).
+    /// Measure again before changing a word.
+    static let questions = [
+        "place": "The selection is an address, or the name of a place that can be found on a map",
+        "title": "The selection is the title of a film, a series or a book",
+        "appointment": "The selection is something to do or attend at a particular date or time",
+        "mistakes": "The selection contains a spelling, typing or grammar mistake",
+    ]
 
     // MARK: - Languages
 

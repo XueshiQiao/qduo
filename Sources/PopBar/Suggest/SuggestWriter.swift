@@ -158,8 +158,10 @@ struct SuggestWriter {
         discussing, a clear argument), on which two people would disagree; or when you cannot tell from the name and \
         instructions what text it is for. Then leave the other fields out.
 
-        text: one short sentence in \(sentenceLanguage) saying what the selected text is when this action is useful. Name \
-        languages explicitly ("English or Japanese", never "a foreign language"). Describe the text, not the action.
+        text: one short, formal statement in \(sentenceLanguage) of what the selected text is or contains when this action \
+        is useful, without a full stop: "The selection is a web address", "The selection contains JSON"; in Chinese \
+        "选中文字为网址", "选中文字包含 JSON". Name languages explicitly ("English or Japanese", never "a foreign language"). \
+        Describe the text, not the action.
 
         rule: a condition on the selected text. An object with several tests means all of them. Tests:
           "lang": "en" or ["en","ja"]       main language; "zh" covers Simplified and Traditional, "zh-Hans" / "zh-Hant" one of them
@@ -178,7 +180,7 @@ struct SuggestWriter {
         text passes.
 
         Example, for an action that explains English words:
-        {"general": false, "text": "One or two English words", "rule": {"lang": "en", "regex": "^[A-Za-z][a-z'-]+( [a-z'-]+)?$", \
+        {"general": false, "text": "The selection is one or two English words", "rule": {"lang": "en", "regex": "^[A-Za-z][a-z'-]+( [a-z'-]+)?$", \
         "length": {"max": 30}}, "yes": ["serendipity", "take off", "Meticulous"], "no": ["今天下午开会", "https://example.com", \
         "The meeting was moved to Friday."]}
 

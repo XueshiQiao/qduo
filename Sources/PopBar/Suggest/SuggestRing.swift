@@ -95,19 +95,19 @@ struct SuggestWorked {
     var questions: [String: String] {
         var out: [String: String] = [:]
         for candidate in candidates where candidate.verdict == .needsModel {
-            if case .fits(let suggest) = BuiltinSuggest.setting(for: candidate.action) { out[candidate.action.id] = suggest.text }
+            if case .fits(let suggest) = BuiltinSuggest.setting(for: candidate.action) { out[candidate.action.id] = suggest.question ?? suggest.text }
         }
         return out
     }
 
     func answered(_ answers: [String: Double]) -> SuggestWorked {
         var new = self
-        let asked = questions
         for (index, candidate) in candidates.enumerated() where candidate.verdict == .needsModel {
             guard let likely = answers[candidate.action.id] else { continue }
             new.candidates[index].verdict = likely >= Self.sure ? .fits : .doesNotFit
             new.candidates[index].isSpecific = true
-            new.candidates[index].reason = String(format: L("suggest.why.jev"), asked[candidate.action.id] ?? "", Int((likely * 100).rounded()))
+            guard case .fits(let suggest) = BuiltinSuggest.setting(for: candidate.action) else { continue }
+            new.candidates[index].reason = String(format: L("suggest.why.jev"), suggest.text, Int((likely * 100).rounded()))
         }
         new.suggestion = Self.keeping(suggestion, in: SuggestRanker.suggestion(from: new.candidates, in: context))
         return new

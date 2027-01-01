@@ -130,6 +130,7 @@ struct MainView: View {
     private var detail: some View {
         switch appState.selection {
         case .general:    GeneralPage(store: appState.store, openOnboarding: appState.showOnboarding)
+        case .suggest:    SuggestPage(actions: appState.actions, llm: appState.llm)
         case .actions:    ActionsPage(actions: appState.actions, llm: appState.llm,
                                       openAISetup: { appState.selection = .aiSetup })
         case .plugins:    PluginsPage(actions: appState.actions)

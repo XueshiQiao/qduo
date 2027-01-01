@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// The Actions page's part about recommendations: how many actions have a
-/// condition, the way in to the overview, and whether new ones are written by
-/// themselves.
-struct SuggestPageSection: View {
+/// Settings › Recommendations: what the popup shows, Jev, and the conditions.
+/// Captions only where leaving one out would mislead: what is sent to Jev.
+struct SuggestPage: View {
 
     @ObservedObject var actions: ActionStore
     @ObservedObject var llm: LLMService
@@ -19,13 +18,23 @@ struct SuggestPageSection: View {
         let rows = SuggestOverview.rows(actions.actions, manifests: plugins.manifestsByID, languages: UserLanguages.preferred,
                                         isMissing: service.needsWriting)
         let missing = rows.filter { $0.section == .missing }
+        Form {
+            popup
+            if SuggestPreferences.isOn { Section { jev } header: { Text("Jev") } }
+            conditions(missing: missing)
+        }
+        .formStyle(.grouped)
+        .navigationTitle(L("page.suggest"))
+        .sheet(isPresented: $showsOverview) {
+            SuggestOverviewView(actions: actions, llm: llm, onClose: { showsOverview = false })
+        }
+    }
+
+    /// What the popup shows.
+    private var popup: some View {
         Section {
             Toggle(isOn: setting(\.isOn)) {
-                VStack(alignment: .leading, spacing: 2) {
-                    iconLabel("sparkles", .purple, L("suggest.page.enabled"))
-                    Text(L("suggest.page.enabled.detail")).font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                iconLabel("sparkles", .purple, L("suggest.page.enabled"))
             }
             if SuggestPreferences.isOn {
                 Picker(selection: setting(\.isLast)) {
@@ -34,22 +43,19 @@ struct SuggestPageSection: View {
                 } label: {
                     iconLabel("arrow.left.and.right", .purple, L("suggest.page.position"))
                 }
-                Toggle(isOn: setting(\.offersNext)) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        iconLabel("arrow.turn.down.right", .purple, L("suggest.page.next"))
-                        Text(L("suggest.page.next.detail")).font(.caption).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
                 Toggle(isOn: setting(\.offersOthers)) { iconLabel("plus.circle", .purple, L("suggest.page.offerOthers")) }
-                jev
-            }
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    iconLabel("list.bullet.rectangle", .purple, L("suggest.page.overview"))
-                    Text(summary(rows)).font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                Toggle(isOn: setting(\.offersNext)) {
+                    iconLabel("arrow.turn.down.right", .purple, L("suggest.page.next"))
                 }
+            }
+        }
+    }
+
+    /// What each action is recommended for, and who writes that.
+    private func conditions(missing: [SuggestOverview.Row]) -> some View {
+        Section {
+            HStack {
+                iconLabel("list.bullet.rectangle", .purple, L("suggest.page.overview"))
                 Spacer()
                 if service.isWriting { ProgressView().controlSize(.small) }
                 Button(L("suggest.page.show")) { showsOverview = true }
@@ -58,8 +64,6 @@ struct SuggestPageSection: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(String(format: L("suggest.page.waiting"), missing.count))
-                        Text(names(missing)).font(.caption).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
                         if llm.defaultConfig() == nil {
                             Text(L("suggest.page.needsModel")).font(.caption).foregroundStyle(.orange)
                         }
@@ -77,12 +81,7 @@ struct SuggestPageSection: View {
                 iconLabel("wand.and.stars", .purple, L("suggest.page.autoWrite"))
             }
         } header: {
-            Text(L("suggest.page.header"))
-        } footer: {
-            Text(L("suggest.page.footer")).fixedSize(horizontal: false, vertical: true)
-        }
-        .sheet(isPresented: $showsOverview) {
-            SuggestOverviewView(actions: actions, llm: llm, onClose: { showsOverview = false })
+            Text(L("suggest.mode"))
         }
     }
 
@@ -137,16 +136,4 @@ struct SuggestPageSection: View {
         var asksJev: Bool { get { SuggestPreferences.asksJev } set { SuggestPreferences.asksJev = newValue } }
     }
 
-    /// "AI 写的 13 个，QDuo 自带的 9 个，通用的 6 个": only what there is.
-    private func summary(_ rows: [SuggestOverview.Row]) -> String {
-        [SuggestOverview.Section.ai, .user, .builtin, .jev, .general].compactMap { section in
-            let count = rows.filter { $0.section == section }.count
-            return count == 0 ? nil : String(format: L("suggest.overview.\(section.rawValue)"), count)
-        }.joined(separator: L("when.list"))
-    }
-
-    private func names(_ rows: [SuggestOverview.Row]) -> String {
-        let shown = rows.prefix(8).map(\.action.title).joined(separator: L("when.list"))
-        return rows.count > 8 ? shown + "…" : shown
-    }
 }

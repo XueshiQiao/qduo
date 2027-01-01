@@ -5,10 +5,10 @@
     "en": "Exchange Rates",
     "zh-Hans": "汇率"
   },
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": {
-    "en": "Converts an amount of money at the day's rate. Only the name of the currency is sent.",
-    "zh-Hans": "按当天汇率换算金额，只发送币种，不发送金额和选中的文字。"
+    "en": "Converts amounts at the day's rate; only the currency is sent",
+    "zh-Hans": "按当日汇率换算金额，仅发送币种"
   },
   "author": "QDuo",
   "runtime": "js",
@@ -22,16 +22,98 @@
   "preferences": [
     {
       "id": "target",
-      "type": "text",
+      "type": "choice",
       "title": {
-        "en": "Convert into",
-        "zh-Hans": "换算成"
+        "en": "Convert to",
+        "zh-Hans": "目标货币"
       },
-      "description": {
-        "en": "A currency code, such as CNY. Empty: by your language.",
-        "zh-Hans": "货币代码，比如 CNY。留空就按你的语言来。"
-      },
-      "default": ""
+      "default": "auto",
+      "values": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Automatic",
+            "zh-Hans": "自动"
+          }
+        },
+        {
+          "value": "CNY",
+          "title": {
+            "en": "Chinese yuan (CNY)",
+            "zh-Hans": "人民币（CNY）"
+          }
+        },
+        {
+          "value": "USD",
+          "title": {
+            "en": "US dollar (USD)",
+            "zh-Hans": "美元（USD）"
+          }
+        },
+        {
+          "value": "EUR",
+          "title": {
+            "en": "Euro (EUR)",
+            "zh-Hans": "欧元（EUR）"
+          }
+        },
+        {
+          "value": "JPY",
+          "title": {
+            "en": "Japanese yen (JPY)",
+            "zh-Hans": "日元（JPY）"
+          }
+        },
+        {
+          "value": "GBP",
+          "title": {
+            "en": "Pound sterling (GBP)",
+            "zh-Hans": "英镑（GBP）"
+          }
+        },
+        {
+          "value": "HKD",
+          "title": {
+            "en": "Hong Kong dollar (HKD)",
+            "zh-Hans": "港币（HKD）"
+          }
+        },
+        {
+          "value": "TWD",
+          "title": {
+            "en": "New Taiwan dollar (TWD)",
+            "zh-Hans": "新台币（TWD）"
+          }
+        },
+        {
+          "value": "SGD",
+          "title": {
+            "en": "Singapore dollar (SGD)",
+            "zh-Hans": "新加坡元（SGD）"
+          }
+        },
+        {
+          "value": "KRW",
+          "title": {
+            "en": "South Korean won (KRW)",
+            "zh-Hans": "韩元（KRW）"
+          }
+        },
+        {
+          "value": "AUD",
+          "title": {
+            "en": "Australian dollar (AUD)",
+            "zh-Hans": "澳元（AUD）"
+          }
+        },
+        {
+          "value": "CAD",
+          "title": {
+            "en": "Canadian dollar (CAD)",
+            "zh-Hans": "加元（CAD）"
+          }
+        }
+      ]
     }
   ],
   "actions": [
@@ -53,8 +135,8 @@
       },
       "suggest": {
         "text": {
-          "en": "The selection is an amount in a foreign currency, such as $2,399.",
-          "zh-Hans": "选中的是一笔外币金额，比如 $2,399。"
+          "en": "The selection is an amount in a foreign currency, such as $2,399",
+          "zh-Hans": "选中文字为外币金额，如 $2,399"
         },
         "rule": {
           "lines": {

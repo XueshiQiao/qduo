@@ -114,10 +114,6 @@ struct SuggestOverviewView: View {
             ForEach(rows) { row($0) }
         } header: {
             Text(String(format: L("suggest.overview.\(section.rawValue)"), rows.count))
-        } footer: {
-            if [.missing, .jev, .general].contains(section) {
-                Text(L("suggest.overview.\(section.rawValue).footer")).fixedSize(horizontal: false, vertical: true)
-            }
         }
     }
 
@@ -155,8 +151,6 @@ struct SuggestOverviewView: View {
                 }
             } header: {
                 Text(String(format: L("suggest.overview.others"), all.count))
-            } footer: {
-                Text(L("suggest.overview.others.footer")).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -165,14 +159,8 @@ struct SuggestOverviewView: View {
     private func answer(_ found: [SuggestOverview.Row]) -> some View {
         Section {
             ForEach(found) { row($0) }
-            if found.isEmpty {
-                Text(L("suggest.overview.answer.none.detail")).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         } header: {
             Text(found.isEmpty ? L("suggest.overview.answer.none") : String(format: L("suggest.overview.answer"), found.count))
-        } footer: {
-            if found.count > 3 { Text(L("suggest.overview.answer.many")).fixedSize(horizontal: false, vertical: true) }
         }
     }
 
@@ -190,12 +178,7 @@ struct SuggestOverviewView: View {
                 if let suggest = row.suggest {
                     Text(suggest.text).font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let rule = suggest.rule, row.section != .builtin {
-                        Text(String(format: L("suggest.rule.sentence"), WhenWording.describe(rule, isBrief: true)))
-                            .font(.caption).foregroundStyle(.tertiary)
-                            .lineLimit(2)
-                            .help(WhenWording.describe(rule))
-                    }
+                        .help(suggest.rule.map { WhenWording.describe($0) } ?? "")
                 }
                 if row.isStale {
                     Text(L(row.isWrittenByAI ? "suggest.stale.ai" : "suggest.stale.user")).font(.caption).foregroundStyle(.orange)

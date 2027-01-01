@@ -214,7 +214,7 @@ final class SuggestTests: XCTestCase {
         let calculate = try XCTUnwrap(actions["calculate"])
         XCTAssertEqual(BuiltinSuggest.setting(for: calculate), .general, "the plugin is not installed")
         guard case .fits(let suggest) = BuiltinSuggest.setting(for: calculate, manifests: manifests, languages: ["zh-Hans"]) else { return XCTFail() }
-        XCTAssertEqual(suggest.text, "选中的是一个能算出结果的算式。")
+        XCTAssertEqual(suggest.text, "选中文字为算式")
         XCTAssertEqual(suggest.source, "plugin")
         XCTAssertEqual(verdict(.fits(suggest), "(12+3)*4"), .fits)
     }

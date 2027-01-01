@@ -54,7 +54,6 @@ struct ActionsPage: View {
             // Only shown once such an action exists — a setting for a feature you
             // are not using is noise.
             if hasWebPreviewAction { webPreviewSection }
-            SuggestPageSection(actions: actions, llm: llm)
         }
         .formStyle(.grouped)
         .task { runCounts = await TidyHintSection.loadCounts() }

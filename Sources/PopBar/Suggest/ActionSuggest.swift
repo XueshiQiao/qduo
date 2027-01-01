@@ -35,6 +35,9 @@ struct ActionSuggest: Equatable {
     var source: String?
     /// `fingerprint` of the action at the moment this was written.
     var madeFrom: String?
+    /// What Jev is asked instead of `text`. Only for QDuo's own conditions, in
+    /// memory: measured wording, which the sentence people read is not tied to.
+    var question: String?
     /// Keys a newer build put here.
     private var extra: [String: JSONValue] = [:]
 

@@ -11,6 +11,7 @@ enum SettingsPage: String, CaseIterable, Hashable, Identifiable {
     case general
     case advanced
     case actions
+    case suggest
     case plugins
     case ocr
     case history
@@ -31,7 +32,7 @@ enum SettingsPage: String, CaseIterable, Hashable, Identifiable {
 
     var block: Block {
         switch self {
-        case .general, .advanced, .actions, .plugins, .ocr: return .popup
+        case .general, .advanced, .actions, .suggest, .plugins, .ocr: return .popup
         case .history:                              return .history
         case .models, .speech, .aiSetup:            return .app
         case .moreApps, .about:                     return .info
@@ -42,6 +43,7 @@ enum SettingsPage: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .general:    return L("page.general")
         case .actions:    return L("page.actions")
+        case .suggest:    return L("page.suggest")
         case .plugins:    return L("page.plugins")
         case .history:    return L("page.history")
         case .advanced:   return L("page.advanced")
@@ -58,6 +60,7 @@ enum SettingsPage: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .general:    return "gearshape.fill"
         case .actions:    return "list.bullet.rectangle.fill"
+        case .suggest:    return "lightbulb.fill"
         case .plugins:    return "puzzlepiece.extension.fill"
         case .history:    return "clock.arrow.circlepath"
         case .advanced:   return "slider.horizontal.3"
@@ -74,6 +77,7 @@ enum SettingsPage: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .general:    return Color(nsColor: .systemGray)
         case .actions:    return .indigo
+        case .suggest:    return .yellow
         case .plugins:    return .brown
         case .history:    return .green
         case .advanced:   return .purple

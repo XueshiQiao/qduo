@@ -100,8 +100,6 @@ struct SuggestSection: View {
         switch inherited {
         case .fits(let suggest):
             Text(suggest.text).fixedSize(horizontal: false, vertical: true)
-            Text(L(suggest.source == ActionSuggest.Source.plugin.rawValue ? "suggest.from.plugin" : "suggest.from.builtin"))
-                .font(.caption).foregroundStyle(.secondary)
         case .general:
             Text(L(SuggestService.shared.writesOnSave(action, llm: llm) ? "suggest.automatic.willWrite" : "suggest.automatic.general"))
                 .font(.caption).foregroundStyle(.secondary)
