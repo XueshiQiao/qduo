@@ -386,7 +386,9 @@ final class PopBarSession {
             if let element, let page = BrowserPageReader.page(around: element) {
                 context.browser = .init(url: page.url, title: page.title)
             }
-            if let target = PathResolver.resolve(text) { context.paths = [target.url.path] }
+            // The selection itself when it is a path, else those inside it.
+            let paths = PathResolver.resolve(text).map { [$0.url.path] } ?? PathFinder.paths(in: text)
+            if !paths.isEmpty { context.paths = paths }
             await MainActor.run { [weak self] in
                 guard let self, isCurrent(self) else { return }
                 let isLong = self.pluginCallIsLong
@@ -546,7 +548,7 @@ final class PopBarSession {
             panel.model.resultIsFinalOutput = false
             panel.applyPhase(.result(output))
         case .output(let output):
-            panel.model.resultForm = ResultForm(of: action)
+            panel.model.resultForm = ResultForm(of: action, text: output)
             deliver(output, as: action.outputMode, input: input)
         case .openExternal(let url):
             // Dismiss first, as for Finder: the other app comes forward.

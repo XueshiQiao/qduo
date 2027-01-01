@@ -302,6 +302,7 @@ targets:
       - path: Sources/PopBar/Suggest/SuggestOverview.swift
       - path: Sources/PopBar/Suggest/SuggestRanker.swift
       - path: Sources/PopBar/Suggest/SuggestRing.swift
+      - path: Sources/PopBar/Selection/PathFinder.swift
       - path: Sources/PopBar/Suggest/SuggestPrivacy.swift
       - path: Sources/PopBar/Suggest/JevClient.swift
       - path: Sources/Plugins/PluginContextFacts.swift

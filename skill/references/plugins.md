@@ -131,7 +131,8 @@ Downloads: macOS asks the user before QDuo may read those.
   - `clipboard: "write"`: `qduo.copy`.
   - `openURL`: schemes `qduo.openURL` may open (`"https"`, `"obsidian"`).
   - `context`: more than the text: `richText`, `links`, `app`, `browser`,
-    `paths`, `screenshot`.
+    `paths` (the files and folders the text names, in full, only ones that
+    exist), `screenshot`.
   Process plugins can do anything; their `permissions` only decide what QDuo
   hands them (`context`) and which `qduo.*` requests it answers.
 - `preferences`: settings QDuo draws in Settings › Plugins. Types `string`,

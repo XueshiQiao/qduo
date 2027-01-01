@@ -66,7 +66,7 @@ export interface Input {
   /** "links" */ links?: { inText: string[]; associated?: string }
   /** "app" */ app?: { bundleID: string; name: string; windowTitle?: string }
   /** "browser" */ browser?: { url: string; title?: string }
-  /** "paths" */ paths?: string[]
+  /** "paths": the files and folders the text names, complete; only ones that exist. */ paths?: string[]
   /** "screenshot": PNG, base64, long edge ≤ 2048 px. */ screenshot?: string
 }
 

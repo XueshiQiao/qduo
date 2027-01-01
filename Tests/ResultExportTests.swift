@@ -62,10 +62,19 @@ final class ResultExportTests: XCTestCase {
     // MARK: Text that is not Markdown
 
     func testTextFromALocalToolIsNotMarkdown() {
-        XCTAssertEqual(ResultForm(of: DefaultActions.transform("x", "x", .jsonPretty)), .json)
-        XCTAssertEqual(ResultForm(of: DefaultActions.transform("x", "x", .sortLines)), .plain)
-        XCTAssertEqual(ResultForm(of: DefaultActions.transform("x", "x", .count)), .markdown)
-        XCTAssertEqual(ResultForm(of: DefaultActions.ai("x", "x", "p")), .markdown)
+        func form(_ op: TextTransform) -> ResultForm { ResultForm(of: DefaultActions.transform("x", "x", op), text: "**a**") }
+        XCTAssertEqual(form(.jsonPretty), .json)
+        XCTAssertEqual(form(.sortLines), .plain)
+        XCTAssertEqual(form(.count), .markdown)
+    }
+
+    func testAnAnswerThatIsPlainlyNotMarkdown() {
+        func form(_ text: String) -> ResultForm { ResultForm(of: DefaultActions.ai("x", "x", "p"), text: text) }
+        XCTAssertEqual(form("**重点**：看这里"), .markdown)
+        XCTAssertEqual(form("{\n  \"a\": 1\n}"), .json)
+        XCTAssertEqual(form("/a/__init__.py\n~/b.txt"), .plain)
+        XCTAssertEqual(form("[1] 见附录"), .markdown)
+        XCTAssertEqual(form(""), .markdown)
     }
 
     func testACodeBlockKeepsIndentationAndCannotBeEndedFromInside() {

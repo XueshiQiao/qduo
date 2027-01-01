@@ -1,0 +1,91 @@
+{
+  "$schema": "https://qduo.app/schema/plugin-1.json",
+  "id": "dev.xueshi.extract",
+  "name": {
+    "en": "Extract",
+    "zh-Hans": "提取"
+  },
+  "version": "1.0.0",
+  "description": {
+    "en": "Takes the path, web address or JSON out of a messy selection.",
+    "zh-Hans": "从选中的一堆文字里，把路径、网址或 JSON 单独拿出来。"
+  },
+  "author": "QDuo",
+  "runtime": "js",
+  "main": "main.js",
+  "apiVersion": 1,
+  "permissions": {
+    "context": ["paths", "links"]
+  },
+  "actions": [
+    {
+      "id": "path",
+      "title": {
+        "en": "Extract Path",
+        "zh-Hans": "提取路径"
+      },
+      "icon": "symbol:folder",
+      "when": {
+        "regex": "(?:^|[^A-Za-z0-9/._~-])(?:~/|/[^\\s/]+/|file:///)[^\\s/]",
+        "not": { "is": "path" }
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection has a file path in it, with other things around it.",
+          "zh-Hans": "选中的文字里夹着一个文件路径。"
+        },
+        "rule": {
+          "regex": "(?:^|[^A-Za-z0-9/._~-])(?:~/|/[^\\s/]+/|file:///)[^\\s/]",
+          "not": { "is": "path" }
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "url",
+      "title": {
+        "en": "Extract Address",
+        "zh-Hans": "提取网址"
+      },
+      "icon": "symbol:link",
+      "when": {
+        "has": "url",
+        "not": { "is": "url" }
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection has a web address in it, with other things around it.",
+          "zh-Hans": "选中的文字里夹着一个网址。"
+        },
+        "rule": {
+          "has": "url",
+          "not": { "is": "url" }
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "json",
+      "title": {
+        "en": "Extract JSON",
+        "zh-Hans": "提取 JSON"
+      },
+      "icon": "symbol:curlybraces",
+      "when": {
+        "regex": "\\{\\s*\"[^\"\\n]{1,80}\"\\s*:|\\[\\s*(?:\\{\\s*\"|\")",
+        "not": { "is": ["json", "code"] }
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection has JSON in it, with other things around it.",
+          "zh-Hans": "选中的文字里夹着一段 JSON。"
+        },
+        "rule": {
+          "regex": "\\{\\s*\"[^\"\\n]{1,80}\"\\s*:|\\[\\s*(?:\\{\\s*\"|\")",
+          "not": { "is": ["json", "code"] }
+        }
+      },
+      "timeoutSeconds": 5
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import Foundation
 import cmark_gfm
 import cmark_gfm_extensions
+import Conditions
 
 /// A result shown as Markdown, made ready to leave the panel (2026-12-06).
 ///
@@ -142,12 +143,26 @@ enum ResultForm: Equatable {
     /// Exactly as it is, as code.
     case json
 
-    init(of action: PopBarActionConfig) {
-        guard action.kind == .transform else { self = .markdown; return }
+    init(of action: PopBarActionConfig, text: String) {
+        guard action.kind == .transform else { self.init(reading: text); return }
         switch action.op.flatMap(TextTransform.init(rawValue:)) {
         case .jsonPretty, .jsonMinify: self = .json
         case .count, nil: self = .markdown   // a report about the text, laid out for the panel
         default: self = .plain
+        }
+    }
+
+    /// Text from anything else is Markdown, unless it plainly is not: JSON, or
+    /// nothing but paths (`/a/__init__.py` has no bold word in it).
+    private init(reading text: String) {
+        let lines = text.split(whereSeparator: \.isNewline)
+        if let first = text.first(where: { !$0.isWhitespace }), "{[".contains(first), text.utf16.count <= 200_000,
+           TextShape.isWhole(.json, text) == true {
+            self = .json
+        } else if !lines.isEmpty, lines.allSatisfy({ $0.hasPrefix("/") || $0.hasPrefix("~/") }) {
+            self = .plain
+        } else {
+            self = .markdown
         }
     }
 
