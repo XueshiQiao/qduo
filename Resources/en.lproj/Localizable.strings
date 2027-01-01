@@ -1173,7 +1173,7 @@
 "suggest.page.position.last" = "Last";
 "suggest.page.offerOthers" = "Also recommend actions I have not added";
 "suggest.jev.title" = "Ask Jev when code cannot tell";
-"suggest.jev.detail" = "For example, whether the text is a film title. Asked only when no rule fits and the pointer moves to the popup: the first 500 characters of the selected text are sent to TypeSafe. What looks like a password, key or card number is never sent.";
+"suggest.jev.detail" = "For example, whether the text is a film title. Asked every time the popup opens: the first 500 characters of the selected text are sent to TypeSafe. What looks like a password, key or card number is never sent.";
 "suggest.jev.key" = "Jev API key";
 "suggest.jev.keySaved" = "A key is saved. Enter another to replace it";
 "suggest.jev.save" = "Save";

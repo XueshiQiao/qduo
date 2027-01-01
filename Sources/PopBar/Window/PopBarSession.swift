@@ -119,7 +119,6 @@ final class PopBarSession {
     /// What this popup's recommendations came from.
     private var worked: SuggestWorked?
     private var jevTask: Task<Void, Never>?
-    private let approach = PointerApproach()
     /// When Jev was asked for this popup: how long before the click tells
     /// whether that is early enough.
     private var askedAt: TimeInterval?
@@ -131,38 +130,44 @@ final class PopBarSession {
         panel.model.isPointingAtSuggestions = false
         panel.model.opensSuggestions = new?.suggestion.isClear ?? false
         panel.model.headlineID = new?.suggestion.isClear == true ? new?.suggestion.bestID : nil
-        panel.model.onEngage = nil
-        approach.stop()
         askedAt = nil
-        guard let new, SuggestEngine.shared.canAskJev, !new.questions.isEmpty else { return }
-        // Only when the pointer sets out for the popup: most popups are never
-        // used, and their text is nobody's business.
-        panel.model.onEngage = { [weak self] in self?.askJev() }
-        approach.watch({ [weak self] in self?.panel.frameOnScreen }, then: { [weak self] in self?.askJev() })
-        Task { await JevClient.shared.warmUp() }
+        if let new, SuggestEngine.shared.canAskJev, !new.questions.isEmpty { askJev(about: new) }
     }
 
-    /// Once per popup. The answer lights the button, unless it is too late, the
-    /// recommendations are already open, or the pointer is on them.
-    private func askJev() {
-        panel.model.onEngage = nil
-        approach.stop()
-        guard let asked = worked, jevTask == nil else { return }
+    /// Once per popup, as it opens. Waiting for the pointer saved money that is
+    /// not worth saving: 50,000 questions cost a dollar.
+    private func askJev(about asked: SuggestWorked) {
         let text = self.text
         let generation = panelGeneration
         let started = ProcessInfo.processInfo.systemUptime
         askedAt = started
         jevTask = Task { @MainActor [weak self] in
             guard let answers = await SuggestEngine.shared.askJev(about: text, for: asked), !Task.isCancelled, let self,
-                  generation == self.panelGeneration, self.isShowingActions, self.text == text else { return }
-            let answered = asked.answered(answers)
-            guard answered.suggestion != asked.suggestion,
+                  generation == self.panelGeneration, self.isShowingActions, self.text == text,
                   ProcessInfo.processInfo.systemUptime - started <= SuggestEngine.patience else { return }
-            let model = self.panel.model
-            self.worked = answered
-            model.headlineID = answered.suggestion.isClear ? answered.suggestion.bestID : nil
-            self.panel.replaceSuggestions(SuggestRing.group(answered.suggestion))
+            self.add(answers, to: asked)
         }
+    }
+
+    /// Puts what Jev found into the open popup.
+    ///
+    ///     it found nothing new                    → nothing changes
+    ///     the pointer is on the recommendations   → nothing changes: one of them
+    ///                                               is about to be clicked
+    ///     nothing was recommended yet             → the button lights up, and opens
+    ///                                               as it would have for a rule
+    ///     something was                           → it stays in place, the new one
+    ///                                               comes behind it
+    func add(_ answers: [String: Double], to asked: SuggestWorked) {
+        let answered = asked.answered(answers), model = panel.model
+        guard answered.suggestion != asked.suggestion, !model.isPointingAtSuggestions, !panel.isSuggestionListOpen else { return }
+        PopupCounter.add(recommended: answered.fittingIDs.filter { !asked.fittingIDs.contains($0) }, origin: origin)
+        worked = answered
+        model.opensSuggestions = answered.suggestion.isClear
+        // The name on the bar's button changes only where there was none: a longer
+        // one would push the buttons after it.
+        if asked.suggestion.actions.isEmpty { model.headlineID = answered.suggestion.isClear ? answered.suggestion.bestID : nil }
+        panel.replaceSuggestions(SuggestRing.group(answered.suggestion))
     }
 
     /// Show (or recycle) this window's capsule in its `.actions` phase, anchored at

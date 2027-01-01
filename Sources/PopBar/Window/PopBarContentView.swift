@@ -55,8 +55,6 @@ final class PopBarPanelModel: ObservableObject {
     var headlineID: String?
     /// The pointer is on the "Recommended" button or what it holds.
     var isPointingAtSuggestions = false
-    /// The pointer came to the buttons: the popup may be used after all.
-    var onEngage: (() -> Void)?
 
     /// Live bridge from the wheel to the panel's AppKit hit-test, so the clickable
     /// region grows while a submenu ring is unfolded. Owned here because both the
@@ -236,7 +234,6 @@ struct PopBarContentView: View {
                                  appearToken: model.appearToken,
                                  drawsDonutInline: model.drawsDonutInline,
                                  opensSuggestions: model.opensSuggestions,
-                                 onEngage: { model.onEngage?() },
                                  onPointAtSuggestions: { model.isPointingAtSuggestions = $0 },
                                  hitRegion: model.wheelHitRegion,
                                  onExitRing: { model.onExitRing?() }) { action in
@@ -688,7 +685,6 @@ private struct CapsuleActionButton: View {
         }
         .onHover { inside in
             hovering = inside
-            if inside { model.onEngage?() }
             if action.isSuggestGroup, isGroup { model.isPointingAtSuggestions = inside }
             if isGroup {
                 if inside { model.onGroupHover?(action, frame) } else { model.onGroupHoverEnd?(action.id) }

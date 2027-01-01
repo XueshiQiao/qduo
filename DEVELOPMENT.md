@@ -138,11 +138,14 @@ in `Packages/QDuoPluginKit/Sources/Conditions/TextShape.swift`.
   needs the Mac is built in: `openFile` at a line (`FileOpener.open`), `addEvent`
   (`EventDraft` writes an .ics file and the calendar app asks; no calendar
   permission), `qrCode`. A manifest must have a rule, so what Jev judges is built in.
-- **Jev** (`JevClient`) is asked once per popup, all sentences in one request,
-  and only when no rule found anything and the pointer sets out for the popup
-  (`PointerApproach`): most texts are selected to be copied. Never for what
-  `SuggestPrivacy` keeps back. What it finds grows out of the bar's left end, so
-  no button moves. Off by default; the key is in the Keychain.
+- **Jev** (`JevClient`) is asked as every popup opens, all sentences in one
+  request, also when a rule found something. At about 430 tokens a question
+  50,000 of them cost a dollar, so nothing is saved by waiting (2027-01-01). At
+  most the first 500 characters are sent, and never what `SuggestPrivacy` keeps
+  back. The answer takes 0.3 s on an open connection, which a beginning drag
+  opens (`getReady`). It may not move anything: what is recommended keeps its
+  place, the bar grows out of its left end, and with the pointer on the
+  recommendations it is dropped. Off by default; the key is in the Keychain.
 - `scripts/suggest-selftest.py <QDuo-Debug.app> --button` tries the button with
   your real actions and a copy of your history, and draws it in every style.
 - `scripts/suggest-selftest.py <QDuo-Debug.app>` has your real default model write

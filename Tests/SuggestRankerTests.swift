@@ -143,23 +143,29 @@ final class SuggestRankerTests: XCTestCase {
         XCTAssertEqual(asked.answered([:]).suggestion, Suggestion())
     }
 
-    func testJevIsNotAskedOnceCodeFoundSomething() {
-        XCTAssertEqual(worked("serendipity", ring).questions, [:])
+    func testJevIsAskedAlsoWhenCodeFoundSomething() {
+        let asked = worked("serendipity", ring)
+        XCTAssertEqual(asked.questions, ["film": "一部电影的名字"])
+        let answered = asked.answered(["film": 0.95]).suggestion
+        XCTAssertEqual(answered.actions.map(\.id), asked.suggestion.actions.map(\.id) + ["film"])
+        XCTAssertEqual(answered.bestID, asked.suggestion.bestID, "the first choice is on the bar's button and stays")
+        XCTAssertEqual(asked.answered(["film": 0.3]).suggestion, asked.suggestion)
     }
 
-    func testThePointerSettingOut() {
-        func comes(_ places: [CGPoint], frame: CGRect = CGRect(x: 100, y: 100, width: 300, height: 40)) -> Bool {
-            var path = PointerApproach.Path()
-            return places.map { path.isComing(at: $0, to: frame) }.contains(true)
+    /// What is in sight keeps its place, whatever its rank is now.
+    func testWhatComesLateMovesNothing() {
+        func worked(_ all: [SuggestCandidate]) -> SuggestWorked {
+            let context = SuggestRanker.Context(textClass: "en-word")
+            return SuggestWorked(suggestion: SuggestRanker.suggestion(from: all, in: context), candidates: all, context: context)
         }
-        XCTAssertFalse(comes([CGPoint(x: 200, y: 80), CGPoint(x: 201, y: 79), CGPoint(x: 199, y: 81)]), "it only trembles")
-        XCTAssertFalse(comes([CGPoint(x: 200, y: 80), CGPoint(x: 260, y: 40), CGPoint(x: 400, y: 10)]), "it goes away")
-        XCTAssertTrue(comes([CGPoint(x: 200, y: 80), CGPoint(x: 205, y: 92)]))
-        XCTAssertTrue(comes([CGPoint(x: 200, y: 20), CGPoint(x: 200, y: 32)]), "nearer, and still far")
-        XCTAssertTrue(comes([CGPoint(x: 200, y: 60), CGPoint(x: 200, y: 20), CGPoint(x: 200, y: 35)]), "away first, then back")
-        let ring = CGRect(x: 0, y: 0, width: 400, height: 400)
-        XCTAssertFalse(comes([CGPoint(x: 200, y: 200), CGPoint(x: 204, y: 203)], frame: ring))
-        XCTAssertTrue(comes([CGPoint(x: 200, y: 200), CGPoint(x: 212, y: 204)], frame: ring), "out of the ring's centre")
+        let late = candidate("late", .needsModel)
+        let two = worked([late, candidate("a", .fits), candidate("b", .fits)])
+        XCTAssertEqual(two.answered(["late": 1]).suggestion.actions.map(\.id), ["a", "b", "late"], "first in the list, and still behind")
+        let full = worked([late, candidate("a", .fits), candidate("broad", .fits, isSpecific: false), candidate("b", .fits)])
+        XCTAssertEqual(full.suggestion.actions.map(\.id), ["a", "broad", "b"])
+        XCTAssertEqual(full.answered(["late": 1]).suggestion.actions.map(\.id), ["a", "late", "b"], "it takes the place of the one that goes")
+        let last = worked([candidate("a", .fits), candidate("b", .fits), candidate("c", .fits), late])
+        XCTAssertEqual(last.answered(["late": 1]).suggestion, last.suggestion, "three that come first stay")
     }
 
     func testAnActionNotAddedIsOfferedUntilItIs() {

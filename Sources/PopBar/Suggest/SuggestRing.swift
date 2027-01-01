@@ -79,9 +79,9 @@ struct SuggestWorked {
         return candidates.filter { $0.verdict == .fits && $0.isSpecific && shown.contains($0.action.id) }.map(\.action.id)
     }
 
-    /// What is left for Jev, by action id. Nothing, once code has found an action.
+    /// What is left for Jev, by action id; also when a rule found something: an
+    /// English film title is English too.
     var questions: [String: String] {
-        guard suggestion.actions.isEmpty else { return [:] }
         var out: [String: String] = [:]
         for candidate in candidates where candidate.verdict == .needsModel {
             if case .fits(let suggest) = BuiltinSuggest.setting(for: candidate.action) { out[candidate.action.id] = suggest.text }
@@ -98,8 +98,21 @@ struct SuggestWorked {
             new.candidates[index].isSpecific = true
             new.candidates[index].reason = String(format: L("suggest.why.jev"), asked[candidate.action.id] ?? "", Int((likely * 100).rounded()))
         }
-        new.suggestion = SuggestRanker.suggestion(from: new.candidates, in: context)
+        new.suggestion = Self.keeping(suggestion, in: SuggestRanker.suggestion(from: new.candidates, in: context))
         return new
+    }
+
+    /// The answers come when the recommendations are in sight already. What is
+    /// there stays in its place, one that has to go gives its place to a new one,
+    /// and the other new ones go behind.
+    private static func keeping(_ old: Suggestion, in new: Suggestion) -> Suggestion {
+        guard !old.actions.isEmpty else { return new }
+        let stay = Set(old.actions.map(\.id)).intersection(new.actions.map(\.id))
+        var added = new.actions.filter { !stay.contains($0.id) }[...]
+        var merged = new
+        merged.actions = old.actions.compactMap { stay.contains($0.id) ? $0 : added.popFirst() } + added
+        if let best = old.bestID, stay.contains(best) { merged.bestID = best }
+        return merged
     }
 }
 

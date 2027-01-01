@@ -111,7 +111,7 @@ final class GlobalInputMonitor {
             // its debounce must not fire while the button is down (issue #13).
             pendingTrigger?.cancel()
             pendingTrigger = nil
-        case .leftMouseDragged: input = .mouseDragged(event)
+        case .leftMouseDragged: input = .mouseDragged(event); SuggestEngine.shared.getReady()
         case .leftMouseUp:      input = .mouseUp(event); lastMouseUpLocation = screenLocation(event)
         case .scrollWheel:      input = .scroll(event)
         case .keyDown:          input = .keyDown(event)

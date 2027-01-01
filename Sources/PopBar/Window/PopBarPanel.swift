@@ -278,6 +278,17 @@ final class PopBarPanel {
 
     /// Whether the capsule is currently showing its action buttons (not a loading
     /// spinner or a result), i.e. safe to refresh the captured selection under it.
+    /// The bar's dropdown with the recommendations is out.
+    var isSuggestionListOpen: Bool { submenu.openGroupID == SuggestRing.groupID }
+
+    #if DEBUG
+    /// The self-test measures a real popup without anybody seeing it.
+    func hideForSelfTest() {
+        panel.alphaValue = 0
+        panel.ignoresMouseEvents = true
+    }
+    #endif
+
     /// Where it is, while it is on the screen.
     var frameOnScreen: CGRect? { panel.isVisible ? panel.frame : nil }
 
@@ -341,9 +352,9 @@ final class PopBarPanel {
         }
     }
 
-    /// Recommendations that came a moment later, with the pointer already at the
-    /// buttons, so none of them may move: the button that is there lights up,
-    /// and on a capsule without one it is added at the right end.
+    /// Recommendations that came a moment later, with the pointer perhaps at the
+    /// buttons already, so none of them may move: the button that is there lights
+    /// up, and a capsule without one grows by it.
     func replaceSuggestions(_ group: PopBarActionConfig) {
         guard isShowingActions else { return }
         if let index = model.actions.firstIndex(where: \.isSuggestGroup) {
@@ -354,6 +365,13 @@ final class PopBarPanel {
             return
         }
         guard !model.style.isWheel, group.hasChildren else { return }
+        guard panel.isVisible else {
+            // Known from before, so it came before the bar did, which is placed
+            // with it in.
+            model.objectWillChange.send()
+            model.actions.insert(group, at: SuggestPreferences.isLast ? model.actions.count : 0)
+            return
+        }
         if !SuggestPreferences.isLast, growToTheLeft(with: group) { return }
         model.objectWillChange.send()
         model.actions.append(group)

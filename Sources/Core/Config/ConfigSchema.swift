@@ -194,7 +194,7 @@ enum ConfigSchema {
             "muted": { "type": "array", "items": { "type": "string" },
               "description": "Of those, the ones never to recommend, by id. Written by Settings." },
             "jev": { "type": "boolean",
-              "description": "Ask TypeSafe's Jev about conditions that are only a sentence (a film title). Asked when no rule fits and the pointer moves to the popup; sends the first 500 characters of the selection, never what looks like a password, key or card number. Needs a key, which is kept in the Keychain. Default false." },
+              "description": "Ask TypeSafe's Jev about conditions that are only a sentence (a film title). Asked every time the popup opens; sends the first 500 characters of the selection, never what looks like a password, key or card number. Needs a key, which is kept in the Keychain. Default false." },
             "autoWrite": { "type": "boolean",
               "description": "When an action is added or changed, have the default model write its suggest from what the action does. The action's name and prompt are sent, never a selection. Default true." }
           },

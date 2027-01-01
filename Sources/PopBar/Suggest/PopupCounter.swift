@@ -18,4 +18,11 @@ enum PopupCounter {
             for id in recommended { HistoryStore.shared.countPopup(textClass: SuggestHabits.recommending(id), appBundleID: nil, at: now) }
         }
     }
+
+    /// Recommended a moment later, in a popup that is counted already.
+    static func add(recommended: [String], origin: HistoryOrigin?) {
+        guard let origin, !recommended.isEmpty, HistoryPreferences.enabled, !HistoryPreferences.isExcluded(origin.appBundleID) else { return }
+        let now = Date()
+        queue.async { for id in recommended { HistoryStore.shared.countPopup(textClass: SuggestHabits.recommending(id), appBundleID: nil, at: now) } }
+    }
 }

@@ -275,8 +275,6 @@ struct WheelActionsView: View {
     var drawsDonutInline: Bool = false
     /// Unfold the "Recommended" button as the ring appears.
     var opensSuggestions = false
-    /// The pointer came onto the ring.
-    var onEngage: () -> Void = {}
     /// The pointer came onto the "Recommended" button or its actions, or left.
     var onPointAtSuggestions: (Bool) -> Void = { _ in }
     /// Live bridge to the panel's AppKit hit-test, so the clickable region grows
@@ -1378,7 +1376,6 @@ struct WheelActionsView: View {
         case .parent(let i):
             guard actions.indices.contains(i) else { return }
             let action = actions[i]
-            onEngage()
             onPointAtSuggestions(action.isSuggestGroup && action.hasChildren)
             // Cutting the corner toward a child: this slice is on the way, not the
             // destination. Leave everything as it is.
@@ -1419,7 +1416,6 @@ struct WheelActionsView: View {
         case .parent(let i):
             guard actions.indices.contains(i), actions[i].id != group else { restingOn = nil; return false }
             let action = actions[i]
-            onEngage()
             onPointAtSuggestions(false)
             if hovered != action.id { hovered = action.id }
             if hoveredChild != nil { hoveredChild = nil }

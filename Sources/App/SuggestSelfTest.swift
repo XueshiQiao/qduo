@@ -145,6 +145,7 @@ enum SuggestSelfTest {
             view.cacheDisplay(in: view.bounds, to: drawn)
             return drawn
         }
+        panel.hideForSelfTest()
         panel.model.style = .capsule
         session.show(text: "霸王别姬", url: nil, source: nil, anchor: CGPoint(x: screen.midX, y: screen.midY), actions: actions)
         panel.model.style = .capsule
@@ -177,9 +178,45 @@ enum SuggestSelfTest {
             }
         }
         session.teardown()
+        if await !lateOnRing(state: state, report: report) { return false }
         let isRight = new.maxX == old.maxX && new.minX < old.minX && new.minY == old.minY && compared > 500 && moved * 100 < compared
         print("\(isRight ? "PASS" : "FAIL") a late recommendation moves no button: \(Int(old.minX))…\(Int(old.maxX)) → \(Int(new.minX))…\(Int(new.maxX)), \(moved) of \(compared) points differ")
         return isRight
+    }
+
+    /// An answer while the ring is up, drawn as it comes: to a ring with nothing
+    /// recommended, and to one with something.
+    private static func lateOnRing(state: AppState, report: String) async -> Bool {
+        var passed = true
+        let screen = NSScreen.main?.visibleFrame ?? .zero
+        for (name, text, wanted) in [("empty", "霸王别姬", 1), ("more", "The Godfather Part II is on tonight, and the sequel is better.", 3)] {
+            guard let (actions, worked) = await resolved(state.actions.actions, text) else { return false }
+            let session = PopBarSession(llm: state.llm)
+            let panel = session.panel
+            panel.hideForSelfTest()
+            session.show(text: text, url: nil, source: nil, // Not where the one before it was: pictures are found by their place.
+                         anchor: CGPoint(x: screen.midX + (name == "empty" ? -250 : 250), y: screen.midY), actions: actions)
+            func shoot(_ step: String) {
+                guard let view = NSApp.windows.first(where: { $0.isVisible && $0.frame == panel.frameOnScreen })?.contentView,
+                      let drawn = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+                view.cacheDisplay(in: view.bounds, to: drawn)
+                try? drawn.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: report + "/ring-\(name)-\(step).png"))
+            }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            shoot("before")
+            let before = worked.suggestion.actions.map(\.id)
+            session.add(worked.questions.mapValues { $0 == L("suggest.builtin.appointment") || text.count < 9 ? 0.99 : 0 }, to: worked)
+            for step in ["060", "180", "400", "900"] {
+                try? await Task.sleep(nanoseconds: step == "900" ? 500_000_000 : step == "400" ? 220_000_000 : step == "180" ? 120_000_000 : 60_000_000)
+                shoot(step)
+            }
+            let after = panel.model.actions.first(where: \.isSuggestGroup)?.children.map(\.id) ?? []
+            let isRight = Array(after.prefix(before.count)) == before && after.count >= min(wanted, before.count + 1) && after.count > before.count
+            print("\(isRight ? "PASS" : "FAIL") an answer to a ring with \(before.count) recommended: \(after.count) now")
+            if !isRight { passed = false }
+            session.teardown()
+        }
+        return passed
     }
 
     /// Made-up selections, and the kind of action that should come up for each;

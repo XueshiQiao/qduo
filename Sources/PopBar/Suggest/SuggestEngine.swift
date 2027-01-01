@@ -47,9 +47,10 @@ final class SuggestEngine: ObservableObject {
     static let shared = SuggestEngine()
     private static let log = FileLog("Suggest")
     /// An answer later than this after the question changes nothing on screen.
-    static let patience: TimeInterval = 0.8
+    static let patience: TimeInterval = 1.2
 
     private(set) var habits = SuggestHabits()
+    private var readyAt: TimeInterval = 0
     @Published private(set) var jevKey = ""
     private var reload: Task<Void, Never>?
     private var observer: NSObjectProtocol?
@@ -193,6 +194,15 @@ final class SuggestEngine: ObservableObject {
 
     /// Jev's answers for what `worked` could not tell, or nil when it is not to
     /// be asked, or does not answer.
+    /// A drag began, which may become a selection: with the connection open when
+    /// it ends, the answer takes 0.3 s instead of 0.7. Nothing is sent in it.
+    func getReady() {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - readyAt > 5, canAskJev else { return }
+        readyAt = now
+        Task { await JevClient.shared.warmUp() }
+    }
+
     func askJev(about text: String, for worked: SuggestWorked) async -> [String: Double]? {
         let questions = worked.questions
         guard canAskJev, !questions.isEmpty, !SuggestPrivacy.saysNothing(text) else { return nil }

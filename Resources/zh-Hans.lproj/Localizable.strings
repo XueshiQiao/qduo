@@ -1172,7 +1172,7 @@
 "suggest.page.position.last" = "最后面";
 "suggest.page.offerOthers" = "也推荐我还没添加的动作";
 "suggest.jev.title" = "代码判断不了的，问 Jev";
-"suggest.jev.detail" = "比如是不是电影名。本机规则都不符合，而且鼠标朝菜单移动时才问，把选中文字的前 500 个字发给 TypeSafe。像密码、密钥、证件号和卡号的文字不发。";
+"suggest.jev.detail" = "比如是不是电影名。每次弹出菜单都会问一次，把选中文字的前 500 个字发给 TypeSafe。像密码、密钥、证件号和卡号的文字不发。";
 "suggest.jev.key" = "Jev 的 API Key";
 "suggest.jev.keySaved" = "已经存了 Key，填新的会替换";
 "suggest.jev.save" = "保存";
