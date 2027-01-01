@@ -93,18 +93,28 @@ in `Packages/QDuoPluginKit/Sources/Conditions/TextShape.swift`.
   whether it is RECOMMENDED, unknown = not. A model may write only the second.
 - What applies: the action's own `suggest`, else its plugin's, else
   `BuiltinSuggest` (known from the kind or a shipped prompt), else nothing.
+- **A condition is one of two things, and there is no third**: a rule, which code
+  decides, or only a sentence, which Jev decides. Either answer is final: a rule
+  is never a first sieve for Jev. An action without a condition is never
+  recommended, however often it is used (habit was tried and dropped: see
+  `SuggestRanker`).
+- **What comes with QDuo is for everybody**: no language is written into it.
+  "Foreign" is what is not the person's first language (`UserLanguages`: the one
+  chosen for QDuo, then the Mac's) or the action's own target, and the shipped prompts are made from the same list. An action shipped
+  without a condition is listed in `BuiltinSuggest.hasNoneOnPurpose`, and a test
+  finds one that is in neither place.
 - **The standard questions**: `Tests/Fixtures/suggest-bank-*.json`, marked by
   somebody who did not see the rules. Improve rules on the `open` files only.
   `exam` is not to be opened while working on a rule; its test prints a score
   and no question. Once looked at, rename it to another `open` and have a new
   exam written by somebody else.
 - **The Recommended button** (`SuggestRing`) is put in after every `when`, in
-  `WhenGate`. `SuggestRanker` orders by habit (read from the history, no text
-  kept) and decides whether it opens by itself. A condition most texts meet
-  needs a habit as well.
+  `WhenGate`. `SuggestRanker` orders them: the user's own first, then the narrower
+  condition, then the order of the list. It opens by itself for a narrow
+  condition, until forty showings in a month go unused.
 - **What the user has not added takes part too** (`ActionCatalog`): every
-  template and every action of an installed plugin, when its condition is about
-  a particular sort of text. A new action only needs a condition in
+  template and every action of an installed plugin that has a condition. A new
+  action only needs one in
   `BuiltinSuggest` or its manifest; one that suits any text stays out. What a
   person decides rather than the text (translate, explain, look up) is left out
   once an action of their own suits it. Switched off one by one in the overview
@@ -115,7 +125,7 @@ in `Packages/QDuoPluginKit/Sources/Conditions/TextShape.swift`.
   would run is shown in Finder instead. It is built in because a plugin may
   never open a `file:` address (`URLOpenPolicy`).
 - Every recommendation carries its reason and who judged it (`suggestReason`:
-  a rule, Jev, or habit), shown at the bottom of the bar's dropdown.
+  a rule or Jev), shown at the bottom of the bar's dropdown.
 - Of two actions with the same name only one is recommended, the one that needs
   no model first.
 - Plugins that come with QDuo are not put on the ring (`PluginRing.comesWithQDuo`).
@@ -123,9 +133,11 @@ in `Packages/QDuoPluginKit/Sources/Conditions/TextShape.swift`.
   panel shows is judged like a selection, by a gate of its own. Each step is
   clicked, Back returns, Replace always writes to the selection, and the
   history notes what a step went on from (`after`, `afterTitle`).
-- **Jev** (`JevClient`) is asked only what has a sentence and no rule, when the
-  pointer comes to the buttons, never for what `SuggestPrivacy` keeps back. Off
-  by default; the key is in the Keychain.
+- **Jev** (`JevClient`) is asked once per popup, all sentences in one request,
+  and only when no rule found anything and the pointer sets out for the popup
+  (`PointerApproach`): most texts are selected to be copied. Never for what
+  `SuggestPrivacy` keeps back. What it finds grows out of the bar's left end, so
+  no button moves. Off by default; the key is in the Keychain.
 - `scripts/suggest-selftest.py <QDuo-Debug.app> --button` tries the button with
   your real actions and a copy of your history, and draws it in every style.
 - `scripts/suggest-selftest.py <QDuo-Debug.app>` has your real default model write

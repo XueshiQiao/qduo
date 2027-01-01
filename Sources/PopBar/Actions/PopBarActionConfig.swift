@@ -407,10 +407,38 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
 /// separate rule with an example was followed in every paragraph.
 enum DefaultActions {
 
-    static let translatePrompt = """
+    /// Into the first language this person reads; what is in it already, into the
+    /// second, as the system translator does.
+    static var translatePrompt: String { translatePrompt(languages: UserLanguages.preferred) }
+
+    static func translatePrompt(languages: [String]) -> String {
+        let first = TranslateDecision.systemPreferredLanguages(from: languages).first ?? "en"
+        // Chinese has gone into English since the first version.
+        let second = first == "zh-Hans" ? "en" : TranslateDecision.systemSecondLanguage(locales: languages)
+        return translatePrompt(from: englishName(first, isBroad: true), other: englishName(second), into: englishName(first))
+    }
+
+    /// The language a prompt made by `translatePrompt` translates into; nil for
+    /// any other prompt.
+    static func target(ofTranslatePrompt prompt: String) -> String? {
+        let parts = translatePrompt(from: "\u{1}", other: "\u{1}", into: "\u{1}").components(separatedBy: "\u{1}")
+        guard prompt.hasPrefix(parts[0]), prompt.hasSuffix(parts[3]), let from = prompt.range(of: parts[2]),
+              from.upperBound <= prompt.index(prompt.endIndex, offsetBy: -parts[3].count) else { return nil }
+        return codesByName[String(prompt[from.upperBound..<prompt.index(prompt.endIndex, offsetBy: -parts[3].count)])]
+    }
+
+    private static let codesByName = Dictionary(LanguageDetection.codes.map { (englishName($0), $0) }, uniquingKeysWith: { a, _ in a })
+
+    /// `isBroad`: "Chinese", however it is written.
+    static func englishName(_ language: String, isBroad: Bool = false) -> String {
+        if TranslateDecision.isChinese(language) { return isBroad ? "Chinese" : language == "zh-Hant" ? "Traditional Chinese" : "Simplified Chinese" }
+        return Locale(identifier: "en").localizedString(forIdentifier: language) ?? language
+    }
+
+    private static func translatePrompt(from source: String, other: String, into target: String) -> String { """
     You are a translation engine. Detect the language of the user's text: if it is \
-    Chinese, translate it into natural English; otherwise translate it into natural \
-    Simplified Chinese. Keep the layout of the original: every line break and blank \
+    \(source), translate it into natural \(other); otherwise translate it into natural \
+    \(target). Keep the layout of the original: every line break and blank \
     line stays where it is, so paragraphs and list items are neither merged nor split. \
     Output only the translation — no quotes, labels, or explanation.
 
@@ -418,7 +446,7 @@ enum DefaultActions {
     reader skims it. In EACH paragraph, wrap the single most important phrase — at \
     most two — in **double asterisks**, e.g. 这些发现**不影响 NIST 的后量子标准**。\
     A paragraph without a bold phrase is a mistake.
-    """
+    """ }
 
     static let polishPrompt = """
     You are a writing editor. Rewrite the user's text to be clearer, more fluent and \
@@ -509,18 +537,18 @@ enum DefaultActions {
     /// macOS. Ready to use as it comes: the target is the first of the user's
     /// languages the service has (English otherwise), and text already in it
     /// goes to the second language, as with the system translator.
-    static func bilibiliTranslateAction() -> PopBarActionConfig {
+    static func bilibiliTranslateAction(languages: [String] = UserLanguages.preferred) -> PopBarActionConfig {
         var action = PopBarActionConfig(title: L("template.bilibiliTranslate"), iconSymbol: "character.bubble",
                                         kind: .systemTranslate)
         action.engine = BilibiliTranslator.engineID
-        action.targetLanguage = bilibiliDefaultTarget(locales: Locale.preferredLanguages)
+        action.targetLanguage = bilibiliDefaultTarget(locales: languages)
         return action
     }
 
     /// The seed's Translate, unchanged: an AI action with the seed's prompt, no
     /// model of its own and the default output.
     static func isUntouchedSeedTranslate(_ action: PopBarActionConfig) -> Bool {
-        action.kind == .ai && action.prompt == translatePrompt && action.modelOverride == nil
+        action.kind == .ai && target(ofTranslatePrompt: action.prompt) != nil && action.modelOverride == nil
             && action.output == nil && (action.children ?? []).isEmpty
     }
 
@@ -613,16 +641,16 @@ enum ActionTemplates {
         return String(format: L(tags), template.title)
     }
 
-    static func sections() -> [Section] {
+    static func sections(languages: [String] = UserLanguages.preferred) -> [Section] {
         [
             Section(id: "ai", title: L("template.section.ai"), actions: [
                 DefaultActions.ai(L("template.summarize"), "text.quote", Prompts.summarize),
                 DefaultActions.ai(L("template.grammar"), "text.badge.checkmark", Prompts.grammar),
                 toneGroup(),
-                DefaultActions.ai(L("template.analyze"), "graduationcap", Prompts.analyze),
+                DefaultActions.ai(L("template.analyze"), "graduationcap", Prompts.analyze(languages: languages)),
                 DefaultActions.ai(L("template.explainCode"), "chevron.left.forwardslash.chevron.right", Prompts.explainCode),
             ]),
-            Section(id: "text", title: L("template.section.text"), actions: systemTranslateTemplates() + [
+            Section(id: "text", title: L("template.section.text"), actions: systemTranslateTemplates(languages) + [
                 DefaultActions.transform(L("transform.uppercase"), "textformat.size.larger", .uppercase),
                 DefaultActions.transform(L("transform.lowercase"), "textformat.size.smaller", .lowercase),
                 DefaultActions.transform(L("transform.titleCase"), "textformat", .titleCase),
@@ -674,11 +702,11 @@ enum ActionTemplates {
 
     /// The system translator only where it can run: macOS 13/14 have no API
     /// that hands a translation back to the app. Bilibili's runs everywhere.
-    private static func systemTranslateTemplates() -> [PopBarActionConfig] {
+    private static func systemTranslateTemplates(_ languages: [String]) -> [PopBarActionConfig] {
         if #available(macOS 15.0, *) {
-            return [DefaultActions.systemTranslateAction(), DefaultActions.bilibiliTranslateAction()]
+            return [DefaultActions.systemTranslateAction(), DefaultActions.bilibiliTranslateAction(languages: languages)]
         }
-        return [DefaultActions.bilibiliTranslateAction()]
+        return [DefaultActions.bilibiliTranslateAction(languages: languages)]
     }
 
     private static func toneGroup() -> PopBarActionConfig {
@@ -722,12 +750,19 @@ enum ActionTemplates {
         Correct the spelling, grammar and punctuation of the user's text. Change nothing \
         else — keep its wording, tone, language and formatting. Output ONLY the corrected text.
         """
-        static let analyze = """
+        static var analyze: String { analyze(languages: UserLanguages.preferred) }
+        static func analyze(languages: [String]) -> String {
+            let first = TranslateDecision.systemPreferredLanguages(from: languages).first ?? "en"
+            let broad = DefaultActions.englishName(first, isBroad: true)
+            let explain = first == "en" ? "Explain in English."
+                : "Explain in \(DefaultActions.englishName(first)) if the text is not \(broad), otherwise in English."
+            return """
         The user is learning the language of the selected text. Break the sentence down: \
         its structure, the role of each part, and any idioms or grammar points worth \
-        knowing. Explain in Simplified Chinese if the text is not Chinese, otherwise in English. \
+        knowing. \(explain) \
         Be concise.
         """
+        }
         static let explainCode = """
         Explain what the user's code does, step by step, then point out any bugs or \
         risky spots. Be concise. Respond in the language the user most likely reads, \

@@ -1023,21 +1023,18 @@
 /* Recommendation conditions (issue #41) */
 "suggest.builtin.path" = "选中的是这台 Mac 上一个文件或文件夹的路径。";
 "suggest.builtin.link" = "选中的是一个网址。";
-"suggest.builtin.word" = "选中的是一个外语单词或很短的词组（不是中文）。";
+"suggest.builtin.word" = "选中的是一个单词或很短的词组，不是%@。";
 "suggest.builtin.email" = "选中的是一个邮箱地址。";
 "suggest.builtin.phone" = "选中的是一个电话号码。";
-"suggest.builtin.place" = "选中的是一个地址或地点。";
-"suggest.builtin.title" = "选中的是一部电影、剧集或书的名字。";
+"suggest.builtin.place" = "一个地址，或者一个能在地图上找到的地点的名字。";
+"suggest.builtin.title" = "一部电影、剧集或书的名字。";
 "suggest.builtin.json" = "选中的是一段 JSON。";
 "suggest.builtin.encoded" = "选中的文字里有 %E4%B8%AD 这样的编码。";
 "suggest.builtin.tracking" = "选中的网址带着 utm_source 这类跟踪参数。";
 "suggest.builtin.traditional" = "选中的是繁体中文。";
-"suggest.builtin.list" = "选中了三行以上，而且选中的地方可以改写。";
 "suggest.builtin.brokenLines" = "选中的是一段被拆成好几行的文字。";
 "suggest.builtin.mixed" = "选中的文字里中文紧挨着英文或数字，而且选中的地方可以改写。";
 "suggest.builtin.foreignText" = "选中的是一段不是%@的文字。";
-"suggest.builtin.foreignSentence" = "选中的是一句或一段外语（不是中文）。";
-"suggest.builtin.ownWriting" = "选中的是你正在写的文字，选中的地方可以改写。";
 "suggest.builtin.longText" = "选中的是一段很长的文字。";
 "suggest.builtin.code" = "选中的是程序代码或命令。";
 "suggest.header" = "什么时候推荐";
@@ -1049,7 +1046,7 @@
 "suggest.from.builtin" = "QDuo 自带的条件，在本机判断。";
 "suggest.from.plugin" = "插件写的条件，在本机判断。";
 "suggest.automatic.willWrite" = "保存以后，你的 AI 模型会根据这个动作的用途写一条。不会发送你选中的文字。";
-"suggest.automatic.general" = "没有条件，只看你平时用得多不多。";
+"suggest.automatic.general" = "没有条件，所以不会推荐。照样能在菜单里点。";
 "suggest.automatic.never" = "这类动作不会被推荐。";
 "suggest.text" = "什么时候";
 "suggest.text.prompt" = "比如：选中一两个英文单词，想知道意思的时候";
@@ -1059,7 +1056,7 @@
 "suggest.write.general" = "模型觉得这个动作对几乎所有文字都适用，所以没有写条件。";
 "suggest.write.unusable" = "模型给的回答用不了。可以再试一次，或者换一个模型。";
 "suggest.rule.sentence" = "推荐的条件：%@。";
-"suggest.rule.none" = "还没有规则，所以暂时不会推荐。有些事规则判断不了，比如「是不是电影名」。";
+"suggest.rule.none" = "没有规则，由 Jev 按上面这句话判断。写清楚选中的是什么，比如「一部电影的名字」。";
 "suggest.rule.edit" = "规则";
 "suggest.stale.ai" = "写完这条以后动作改过，可能不准了，可以重新写一次。";
 "suggest.stale.user" = "你写完这条以后动作改过，看看还合不合适。";
@@ -1138,8 +1135,8 @@
 "suggest.overview.ai" = "AI 写的 %d 个";
 "suggest.overview.user" = "你写的 %d 个";
 "suggest.overview.builtin" = "自带的 %d 个";
-"suggest.overview.noRule" = "要懂意思才能判断的 %d 个";
-"suggest.overview.general" = "对什么文字都适用的 %d 个";
+"suggest.overview.jev" = "由 Jev 判断的 %d 个";
+"suggest.overview.general" = "没有条件的 %d 个";
 "suggest.overview.never" = "从不推荐的 %d 个";
 "suggest.overview.write" = "让 AI 写";
 "suggest.overview.rewrite" = "重写";
@@ -1153,7 +1150,7 @@
 "suggest.overview.answer" = "会推荐这 %d 个";
 "suggest.overview.answer.none" = "不会推荐任何动作";
 "suggest.overview.answer.none.detail" = "没有哪个动作的条件适合这段文字。普通的文字本来就该这样。";
-"suggest.overview.answer.many" = "圆环上最多出现 3 个，挑你用得最多的。";
+"suggest.overview.answer.many" = "最多出现 3 个，条件越具体的越靠前。";
 "when.regex.brief" = "文字符合特定的格式";
 
 /* Recommendation conditions (issue #41) */
@@ -1164,18 +1161,18 @@
 
 /* Recommendation conditions (issue #41) */
 "suggest.overview.note" = "粘进来的文字只在本机判断，不会发给 Jev。";
-"suggest.overview.noRule.footer" = "只有一句话，没有规则，因为规则判断不了。打开 Jev 以后才会推荐。";
-"suggest.overview.general.footer" = "光看文字判断不出你要不要用，只看你平时用得多不多。如果其中哪个其实只适合某一类文字，点「修改」自己写一句。";
+"suggest.overview.jev.footer" = "代码判断不了，交给 Jev。没打开 Jev 时不会推荐。";
+"suggest.overview.general.footer" = "对什么文字都适用，或者要不要用全看你自己，所以不会推荐。如果其中哪个其实只适合某一类文字，点「修改」自己写一句。";
 "suggest.group.title" = "推荐";
 "suggest.group.empty" = "这段文字没有可推荐的动作";
 "suggest.page.enabled" = "弹出时显示「推荐」";
-"suggest.page.enabled.detail" = "多一个「推荐」按钮，里面最多放 3 个适合这段文字的动作，全在本机判断。";
+"suggest.page.enabled.detail" = "多一个「推荐」按钮，里面最多放 3 个条件符合的动作。";
 "suggest.page.position" = "位置";
 "suggest.page.position.first" = "最前面";
 "suggest.page.position.last" = "最后面";
-"suggest.page.offerOthers" = "也推荐我还没添加的自带动作";
-"suggest.jev.title" = "规则判断不了的，问 Jev";
-"suggest.jev.detail" = "比如是不是电影名。鼠标移到按钮上时，把选中文字的前 500 个字发给 TypeSafe。像密码、密钥、证件号和卡号的文字不发。";
+"suggest.page.offerOthers" = "也推荐我还没添加的动作";
+"suggest.jev.title" = "代码判断不了的，问 Jev";
+"suggest.jev.detail" = "比如是不是电影名。本机规则都不符合，而且鼠标朝菜单移动时才问，把选中文字的前 500 个字发给 TypeSafe。像密码、密钥、证件号和卡号的文字不发。";
 "suggest.jev.key" = "Jev 的 API Key";
 "suggest.jev.keySaved" = "已经存了 Key，填新的会替换";
 "suggest.jev.save" = "保存";
@@ -1220,7 +1217,11 @@
 "openFile.launch" = "打开 %@";
 "suggest.why.rule" = "%@（本机规则判断）";
 "suggest.why.jev" = "%@（Jev 判断，把握 %d%%）";
-"suggest.why.habit" = "你经常对这类文字用它。";
 
 /* Recommendation conditions (issue #41) */
 "suggest.why.colon" = "：";
+
+/* Recommendation conditions (issue #41) */
+"suggest.builtin.simplified" = "选中的是简体中文。";
+"suggest.builtin.chinese" = "选中的是中文。";
+"suggest.builtin.mistakes" = "一段有错别字、拼写错误或语法错误的文字。";

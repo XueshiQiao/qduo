@@ -8,6 +8,12 @@ enum SuggestPrivacy {
     /// As much of a selection as is ever sent.
     static let sentLength = 500
 
+    /// A single character or a row of marks is nothing to ask about; Jev took
+    /// "。" for an error message.
+    static func saysNothing(_ text: String) -> Bool {
+        text.lazy.filter { $0.isLetter || $0.isNumber }.prefix(2).count < 2
+    }
+
     static func looksSecret(_ text: String) -> Bool {
         patterns.contains { $0.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil }
             || text.split(whereSeparator: { $0.isWhitespace || "\"'`,;:=（）()".contains($0) }).contains { isKeyLike($0) }

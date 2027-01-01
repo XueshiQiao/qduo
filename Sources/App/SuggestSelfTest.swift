@@ -138,7 +138,7 @@ enum SuggestSelfTest {
         ("The battery drains faster after the latest update, and nobody knows why.", true), ("https://example.com/a?utm_source=x&id=3", true),
         ("5L2g5aW977yMUUR1bw==", true), ("│  ~/.config/qduo/config.json     │", true), ("  首尾有空白的一句话  ", true), ("1767240000", true),
         ("~/.config/qduo/config.json", true), ("~/.config/qduo/", true), ("/no/such/file.txt", false), ("let total = prices.reduce(0, +)\nprint(total)", true),
-        ("霸王别姬", true), ("好的，我看一下", false), ("今天下午三点开会，别迟到", false),
+        ("霸王别姬", true), ("上海虹桥火车站", true), ("好的，我看一下", false), ("设置", false), ("今天下午三点开会，别迟到", false),
     ]
 
     /// With the actions in the config and a copy of the history: what each
@@ -164,6 +164,7 @@ enum SuggestSelfTest {
                 jev = ", jev \(Int((ProcessInfo.processInfo.systemUptime - asked) * 1000)) ms " + answers.values.map { String(format: "%.2f", $0) }.joined(separator: "/")
                 worked = worked.answered(answers)
                 if let index = actions.firstIndex(where: \.isSuggestGroup) { actions[index] = SuggestRing.group(worked.suggestion) }
+                else if !worked.suggestion.actions.isEmpty { actions.insert(SuggestRing.group(worked.suggestion), at: 0) }
             }
             shown[text] = (actions, worked)
             let names = worked.suggestion.actions.map { $0.title + ($0.id == worked.suggestion.bestID ? "*" : "") }.joined(separator: " / ")

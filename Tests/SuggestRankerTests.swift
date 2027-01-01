@@ -11,14 +11,13 @@ final class SuggestRankerTests: XCTestCase {
                          isSpecific: isSpecific, isOffered: isOffered)
     }
 
-    private func uses(_ id: String, _ count: Int, of textClass: String = "en-word", app: String? = nil, daysAgo: Double = 1,
-                      wasSuggested: Bool = false) -> [SuggestHabits.Use] {
-        (0..<count).map { _ in SuggestHabits.Use(actionID: id, textClass: textClass, app: app, date: now.addingTimeInterval(-daysAgo * 86_400), wasSuggested: wasSuggested) }
+    private func uses(_ id: String, _ count: Int, daysAgo: Double = 1) -> [SuggestHabits.Use] {
+        (0..<count).map { _ in SuggestHabits.Use(actionID: id, date: now.addingTimeInterval(-daysAgo * 86_400)) }
     }
 
-    private func pick(_ candidates: [SuggestCandidate], uses: [SuggestHabits.Use] = [], popups: Int = 0, app: String? = nil) -> Suggestion {
+    private func pick(_ candidates: [SuggestCandidate], uses: [SuggestHabits.Use] = [], popups: Int = 0) -> Suggestion {
         let habits = SuggestHabits(uses: uses, popups: [SuggestHabits.recommending("word"): popups, "en-word": 500], popupsSince: now.addingTimeInterval(-10 * 86_400))
-        return SuggestRanker.suggestion(from: candidates, in: .init(textClass: "en-word", app: app, habits: habits, now: now))
+        return SuggestRanker.suggestion(from: candidates, in: .init(textClass: "en-word", habits: habits))
     }
 
     func testWhatFitsIsRecommendedWithoutAnyHistory() {
@@ -37,30 +36,19 @@ final class SuggestRankerTests: XCTestCase {
     func testAtMostThreeInTheOrderOfTheList() {
         let all = ["a", "b", "c", "d", "e"].map { candidate($0, .fits) }
         XCTAssertEqual(pick(all).actions.map(\.id), ["a", "b", "c"])
-        let used = pick(all, uses: uses("e", 6) + uses("c", 3))
-        XCTAssertEqual(used.actions.map(\.id), ["a", "c", "e"])
-        XCTAssertEqual(used.bestID, "e")
+        XCTAssertEqual(pick(all, uses: uses("e", 60)).actions.map(\.id), ["a", "b", "c"], "what was used before is not asked")
     }
 
-    func testAGeneralActionNeedsAHabitOnSuchTexts() {
-        let any = [candidate("any", .general)]
-        XCTAssertEqual(pick(any, uses: uses("any", 1)), Suggestion())
-        XCTAssertEqual(pick(any, uses: uses("any", 40, of: "ja-text")), Suggestion())
-        let found = pick(any, uses: uses("any", 10))
-        XCTAssertEqual(found.actions.map(\.id), ["any"])
-        XCTAssertFalse(found.isClear, "a habit lights the button; it does not open it")
-        XCTAssertEqual(pick(any, uses: uses("any", 3) + uses("other", 60)), Suggestion(), "a small share is no habit")
+    func testWithoutAConditionNothingIsRecommendedHoweverOftenItIsUsed() {
+        XCTAssertEqual(pick([candidate("any", .general)], uses: uses("any", 400)), Suggestion())
     }
 
-    func testNewerUsesAndTheSameAppCountMore() {
-        let two = [candidate("old", .general), candidate("new", .general)]
-        XCTAssertEqual(pick(two, uses: uses("old", 10, daysAgo: 80) + uses("new", 8)).bestID, "new")
-        XCTAssertEqual(pick(two, uses: uses("old", 10, app: "a") + uses("new", 8, app: "b"), app: "b").bestID, "new")
-    }
-
-    func testPicksFromTheRecommendationsCountLess() {
-        let two = [candidate("offered", .general), candidate("sought", .general)]
-        XCTAssertEqual(pick(two, uses: uses("offered", 10, wasSuggested: true) + uses("sought", 7)).bestID, "sought")
+    func testTheNarrowerConditionComesFirst() {
+        let found = pick([candidate("chinese", .fits, isSpecific: false), candidate("a", .fits), candidate("b", .fits), candidate("c", .fits)])
+        XCTAssertEqual(found.actions.map(\.id), ["a", "b", "c"])
+        let broad = pick([candidate("chinese", .fits, isSpecific: false)])
+        XCTAssertEqual(broad.actions.map(\.id), ["chinese"], "it has a condition, and that holds")
+        XCTAssertFalse(broad.isClear, "but it does not open by itself")
     }
 
     func testOnesOwnComeBeforeOnesNotAdded() {
@@ -73,14 +61,6 @@ final class SuggestRankerTests: XCTestCase {
         XCTAssertFalse(pick(word, popups: 40).isClear)
         XCTAssertTrue(pick(word, uses: uses("word", 4), popups: 40).isClear)
         XCTAssertFalse(pick(word, uses: uses("word", 4, daysAgo: 30), popups: 40).isClear, "clicks from before popups were counted")
-    }
-
-    func testAConditionHalfOfAllTextsMeetNeedsSomeHabit() {
-        let chinese = [candidate("chinese", .fits, isSpecific: false)]
-        XCTAssertEqual(pick(chinese), Suggestion())
-        let found = pick(chinese, uses: uses("chinese", 3))
-        XCTAssertEqual(found.actions.map(\.id), ["chinese"])
-        XCTAssertFalse(found.isClear)
     }
 
     /// The calculator: off the first ring, and up for a sum.
@@ -163,6 +143,25 @@ final class SuggestRankerTests: XCTestCase {
         XCTAssertEqual(asked.answered([:]).suggestion, Suggestion())
     }
 
+    func testJevIsNotAskedOnceCodeFoundSomething() {
+        XCTAssertEqual(worked("serendipity", ring).questions, [:])
+    }
+
+    func testThePointerSettingOut() {
+        func comes(_ places: [CGPoint], frame: CGRect = CGRect(x: 100, y: 100, width: 300, height: 40)) -> Bool {
+            var path = PointerApproach.Path()
+            return places.map { path.isComing(at: $0, to: frame) }.contains(true)
+        }
+        XCTAssertFalse(comes([CGPoint(x: 200, y: 80), CGPoint(x: 201, y: 79), CGPoint(x: 199, y: 81)]), "it only trembles")
+        XCTAssertFalse(comes([CGPoint(x: 200, y: 80), CGPoint(x: 260, y: 40), CGPoint(x: 400, y: 10)]), "it goes away")
+        XCTAssertTrue(comes([CGPoint(x: 200, y: 80), CGPoint(x: 205, y: 92)]))
+        XCTAssertTrue(comes([CGPoint(x: 200, y: 20), CGPoint(x: 200, y: 32)]), "nearer, and still far")
+        XCTAssertTrue(comes([CGPoint(x: 200, y: 60), CGPoint(x: 200, y: 20), CGPoint(x: 200, y: 35)]), "away first, then back")
+        let ring = CGRect(x: 0, y: 0, width: 400, height: 400)
+        XCTAssertFalse(comes([CGPoint(x: 200, y: 200), CGPoint(x: 204, y: 203)], frame: ring))
+        XCTAssertTrue(comes([CGPoint(x: 200, y: 200), CGPoint(x: 212, y: 204)], frame: ring), "out of the ring's centre")
+    }
+
     func testAnActionNotAddedIsOfferedUntilItIs() {
         let json = #"{"a": 1, "b": [2, 3]}"#
         XCTAssertEqual(worked(json, ring, offersOthers: true).suggestion.actions.map(\.op), ["jsonPretty"])
@@ -179,6 +178,11 @@ final class SuggestRankerTests: XCTestCase {
     }
 
     // MARK: What may be sent
+
+    func testAMarkOrASingleCharacterIsNotAskedAbout() {
+        for text in ["。", "的", " … ", "a", "——"] { XCTAssertTrue(SuggestPrivacy.saysNothing(text), text) }
+        for text in ["霸王", "ok", "（此处省略）"] { XCTAssertFalse(SuggestPrivacy.saysNothing(text), text) }
+    }
 
     func testSecretsAreKeptBack() {
         for text in ["-----BEGIN RSA PRIVATE KEY-----", "sk-abcdefghijklmnop1234", "ghp_0123456789abcdefghijABCDEF", "password: hunter2",

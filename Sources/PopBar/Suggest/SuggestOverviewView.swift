@@ -21,7 +21,7 @@ struct SuggestOverviewView: View {
     @State private var muted = SuggestPreferences.muted
 
     private var rows: [SuggestOverview.Row] {
-        SuggestOverview.rows(actions.actions, manifests: plugins.manifestsByID, languages: PluginLanguage.preferred,
+        SuggestOverview.rows(actions.actions, manifests: plugins.manifestsByID, languages: UserLanguages.preferred,
                              isMissing: service.needsWriting)
     }
 
@@ -115,7 +115,7 @@ struct SuggestOverviewView: View {
         } header: {
             Text(String(format: L("suggest.overview.\(section.rawValue)"), rows.count))
         } footer: {
-            if [.missing, .noRule, .general].contains(section) {
+            if [.missing, .jev, .general].contains(section) {
                 Text(L("suggest.overview.\(section.rawValue).footer")).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -134,7 +134,7 @@ struct SuggestOverviewView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(action.title)
                             if case .fits(let suggest) = BuiltinSuggest.setting(for: action, manifests: plugins.manifestsByID,
-                                                                                languages: PluginLanguage.preferred) {
+                                                                                languages: UserLanguages.preferred) {
                                 Text(suggest.text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             }
                         }

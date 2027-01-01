@@ -13,9 +13,9 @@ enum SuggestOverview {
         case user
         /// Comes with QDuo or with a plugin.
         case builtin
-        /// Only a sentence: a rule cannot tell, so nothing is recommended yet.
-        case noRule
-        /// Suits any text: habits decide.
+        /// Only a sentence: Jev tells.
+        case jev
+        /// Suits any text, so it has no condition.
         case general
         case never
         var id: String { rawValue }
@@ -52,7 +52,7 @@ enum SuggestOverview {
         case .never: return .never
         case .general: return isMissing ? .missing : .general
         case .fits(let suggest):
-            guard suggest.rule != nil else { return .noRule }
+            guard suggest.rule != nil else { return .jev }
             switch suggest.source.flatMap(ActionSuggest.Source.init(rawValue:)) {
             case .ai?: return .ai
             case .builtin?, .plugin?: return .builtin

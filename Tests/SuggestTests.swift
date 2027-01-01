@@ -69,20 +69,95 @@ final class SuggestTests: XCTestCase {
     // MARK: Built in
 
     func testWhatAppliesWithoutASetting() {
-        func setting(_ a: PopBarActionConfig) -> SuggestSetting { BuiltinSuggest.setting(for: a) }
+        func setting(_ a: PopBarActionConfig) -> SuggestSetting { BuiltinSuggest.setting(for: a, languages: ["zh-Hans"]) }
         XCTAssertEqual(setting(DefaultActions.settingsAction()), .never)
         XCTAssertEqual(setting(DefaultActions.pauseAction()), .never)
         XCTAssertEqual(setting(DefaultActions.searchAction()), .general)
         XCTAssertEqual(setting(DefaultActions.ai("Mine", "star", "Something of my own")), .general)
         XCTAssertEqual(verdict(setting(DefaultActions.transform("J", "x", .jsonPretty)), #"{"a": 1}"#), .fits)
         XCTAssertEqual(verdict(setting(DefaultActions.transform("J", "x", .jsonPretty)), "hello"), .doesNotFit)
-        XCTAssertEqual(verdict(setting(DefaultActions.ai("P", "x", DefaultActions.polishPrompt)), "I has went to the store yesterday", editable: true), .fits)
-        XCTAssertEqual(verdict(setting(DefaultActions.ai("P", "x", DefaultActions.polishPrompt)), "I has went to the store yesterday", editable: false), .doesNotFit)
-        XCTAssertEqual(verdict(setting(DefaultActions.ai("P", "x", DefaultActions.polishPrompt)), "I has went to the store yesterday"), .cannotTell)
+        XCTAssertEqual(setting(DefaultActions.ai("P", "x", DefaultActions.polishPrompt)), .general, "whether to polish is up to the person")
+        XCTAssertEqual(verdict(setting(DefaultActions.ai("G", "x", ActionTemplates.Prompts.grammar)), "I has went to the store yesterday"), .needsModel)
         var toJapanese = DefaultActions.systemTranslateAction()
         toJapanese.targetLanguage = "ja"
         XCTAssertEqual(verdict(setting(toJapanese), "The meeting has been moved to Friday afternoon."), .fits)
         XCTAssertEqual(verdict(setting(toJapanese), "ご注文の商品は本日発送いたしました。"), .doesNotFit)
+    }
+
+    /// What is foreign depends on who reads it.
+    func testTheUsersLanguagesDecideWhatIsForeign() {
+        let english = "The meeting has been moved to Friday afternoon.", chinese = "会议已经改到星期五下午举行了。"
+        let translate = DefaultActions.systemTranslateAction()
+        func fits(_ action: PopBarActionConfig, _ languages: [String], _ text: String) -> Bool {
+            verdict(BuiltinSuggest.setting(for: action, languages: languages), text) == .fits
+        }
+        XCTAssertTrue(fits(translate, ["zh-Hans-CN", "en-US"], english))
+        XCTAssertFalse(fits(translate, ["zh-Hans-CN", "en-US"], chinese))
+        XCTAssertTrue(fits(translate, ["en-US"], chinese))
+        XCTAssertFalse(fits(translate, ["en-US"], english))
+        XCTAssertTrue(fits(translate, ["ja-JP"], english))
+        XCTAssertTrue(fits(translate, ["ja-JP"], chinese))
+        for languages in [["zh-Hans-CN"], ["zh-Hant-TW"], ["en-US"], ["ja-JP", "en"], ["fr-FR"]] {
+            let seed = DefaultActions.ai("T", "x", DefaultActions.translatePrompt(languages: languages))
+            XCTAssertEqual(fits(seed, ["de"], english), !languages[0].hasPrefix("en"), "the prompt says into what: \(languages)")
+            XCTAssertEqual(fits(seed, ["de"], chinese), !languages[0].hasPrefix("zh"), "\(languages)")
+        }
+        let dictionary = DefaultActions.openURL("D", "x", "dict://{text}")
+        XCTAssertTrue(fits(dictionary, ["zh-Hans"], "serendipity"))
+        XCTAssertFalse(fits(dictionary, ["en"], "serendipity"))
+        XCTAssertTrue(fits(dictionary, ["en"], "éphémère"))
+        let analyze = DefaultActions.ai("A", "x", ActionTemplates.Prompts.analyze(languages: ["ja"]))
+        XCTAssertTrue(ActionTemplates.Prompts.analyze(languages: ["ja"]).contains("Explain in Japanese if the text is not Japanese"))
+        XCTAssertTrue(fits(analyze, ["ja"], english))
+    }
+
+    /// The prompt a Chinese Mac had from the first version on, to the letter.
+    func testTheChinesePromptIsUnchanged() {
+        let prompt = DefaultActions.translatePrompt(languages: ["zh-Hans-CN", "ja"])
+        XCTAssertTrue(prompt.contains("if it is Chinese, translate it into natural English; otherwise translate it into natural Simplified Chinese. Keep"))
+        XCTAssertEqual(DefaultActions.target(ofTranslatePrompt: prompt), "zh-Hans")
+        XCTAssertNil(DefaultActions.target(ofTranslatePrompt: prompt + " Keep it short."))
+        XCTAssertNil(DefaultActions.target(ofTranslatePrompt: DefaultActions.polishPrompt))
+        XCTAssertTrue(DefaultActions.translatePrompt(languages: ["en-US", "fr-FR"]).contains("if it is English, translate it into natural French; otherwise translate it into natural English."))
+    }
+
+    func testChineseIsConvertedIntoTheWayTheUserWritesIt() {
+        let traditional = "這個問題還沒有解決", simplified = "这个问题还没有解决"
+        func fits(_ op: TextTransform, _ languages: [String], _ text: String) -> Bool {
+            verdict(BuiltinSuggest.setting(for: DefaultActions.transform("x", "x", op), languages: languages), text) == .fits
+        }
+        XCTAssertTrue(fits(.toSimplified, ["zh-Hans-CN"], traditional))
+        XCTAssertFalse(fits(.toSimplified, ["zh-Hans-CN"], simplified))
+        XCTAssertFalse(fits(.toSimplified, ["zh-Hant-TW"], traditional))
+        XCTAssertTrue(fits(.toTraditional, ["zh-Hant-TW"], simplified))
+        XCTAssertFalse(fits(.toTraditional, ["zh-Hant-TW"], traditional))
+        XCTAssertFalse(fits(.toTraditional, ["en"], simplified))
+        XCTAssertTrue(fits(.pinyin, ["en"], simplified))
+        XCTAssertFalse(fits(.pinyin, ["zh-Hans"], simplified))
+        let listed = BuiltinSuggest.Rule.simplified[path: "regex"]?.stringValue?.filter { !"[]".contains($0) } ?? ""
+        for character in listed { XCTAssertNotEqual(LanguageDetection.toTraditional(String(character)), String(character)) }
+    }
+
+    /// Forgetting to say what an action is for would keep it out for ever, and
+    /// nobody would notice.
+    func testEveryShippedActionSaysWhatItIsForOrThatItSuitsAnything() {
+        for languages in [["zh-Hans"], ["zh-Hant-TW"], ["en"], ["ja"]] {
+            let own = (ActionTemplates.sections(languages: languages).flatMap(\.actions) + DefaultActions.seed()).flatMap { [$0] + $0.children }.filter { $0.kind != .plugin }
+            let catalog = ActionCatalog.missing(from: [], manifests: [:], switchedOff: [], languages: languages, hasModel: true)
+            for action in own + catalog where BuiltinSuggest.setting(for: action, languages: languages) == .general {
+                XCTAssertTrue(BuiltinSuggest.hasNoneOnPurpose(action), "\(action.title): neither a condition nor on the list")
+            }
+        }
+    }
+
+    func testEveryActionOfABuiltinPluginIsMarked() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("plugins/builtin")
+        for folder in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) where folder.hasDirectoryPath {
+            let manifest = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: folder.appendingPathComponent("qduo-plugin.json")))
+            for action in manifest[path: "actions"]?.arrayValue ?? [] {
+                XCTAssertNotNil(action.objectValue?["suggest"], "\(folder.lastPathComponent) \(action.objectValue?["id"]?.stringValue ?? "")")
+            }
+        }
     }
 
     func testOwnSettingWins() {
@@ -113,7 +188,7 @@ final class SuggestTests: XCTestCase {
             rules += 1
             XCTAssertEqual(SuggestJudge.problems(rule), [], action.title)
         }
-        XCTAssertGreaterThan(rules, 20)
+        XCTAssertGreaterThan(rules, 15)
     }
 
     func testAPluginsOwnSetting() throws {
@@ -137,12 +212,10 @@ final class SuggestTests: XCTestCase {
         for character in listed { XCTAssertNotEqual(LanguageDetection.toSimplified(String(character)), String(character)) }
     }
 
-    func testPlaces() {
-        let place = BuiltinSuggest.setting(for: DefaultActions.openURL("M", "x", "maps://?q={text}"))
-        for text in ["杭州市西湖区龙井路1号", "上海虹桥火车站", "北京市东城区景山前街4号", "中山路 88 号", "浙江省博物馆", "東京都台東区浅草2-3-1"] {
-            XCTAssertEqual(verdict(place, text), .fits, text)
+    func testWhatOnlyMeaningTellsIsLeftToJev() {
+        for address in ["maps://?q={text}", "https://movie.douban.com/?q={text}", "https://www.imdb.com/find/?q={text}"] {
+            XCTAssertEqual(verdict(BuiltinSuggest.setting(for: DefaultActions.openURL("M", "x", address)), "霸王别姬"), .needsModel, address)
         }
-        for text in ["评论区", "产品思路", "个人中心", "第三章 第二节", "在路上", "社区", "一条街", "设置"] { XCTAssertNotEqual(verdict(place, text), .fits, text) }
     }
 
     func testAddressesWithPunctuationAndFileNames() {
@@ -159,7 +232,7 @@ final class SuggestTests: XCTestCase {
     }
 
     func testWordsAndNames() {
-        let word = BuiltinSuggest.setting(for: DefaultActions.openURL("D", "x", "dict://{text}"))
+        let word = BuiltinSuggest.setting(for: DefaultActions.openURL("D", "x", "dict://{text}"), languages: ["zh-Hans"])
         for text in ["serendipity", "Ubiquitous", "take for granted", "éphémère", "ubiquitous,", "木漏れ日", "눈치"] { XCTAssertEqual(verdict(word, text), .fits, text) }
         for text in ["iPhone", "GitHub", "useState", "OK", "Elizabeth Thompson", "a3f9c2e", "量子纠缠", "report.pdf", "C++", "x", "This is a whole sentence about nothing."] {
             XCTAssertNotEqual(verdict(word, text), .fits, text)
@@ -167,7 +240,7 @@ final class SuggestTests: XCTestCase {
     }
 
     func testSentencesToTranslate() {
-        let translate = BuiltinSuggest.setting(for: DefaultActions.ai("T", "x", DefaultActions.translatePrompt))
+        let translate = BuiltinSuggest.setting(for: DefaultActions.ai("T", "x", DefaultActions.translatePrompt(languages: ["zh-Hans"])))
         for text in ["Could you send me the slides?", "See you tomorrow", "환불은 사흘 정도 걸립니다.", "お疲れ様です", "Le musée est fermé le mardi."] {
             XCTAssertEqual(verdict(translate, text), .fits, text)
         }
@@ -269,7 +342,7 @@ final class SuggestTests: XCTestCase {
         ]
         let rows = SuggestOverview.rows([DefaultActions.transform("json", "x", .jsonPretty), group], manifests: [:], languages: ["zh-Hans"],
                                         isMissing: { $0.id == "missing" })
-        XCTAssertEqual(rows.map(\.section), [.builtin, .ai, .user, .noRule, .general, .missing, .never])
+        XCTAssertEqual(rows.map(\.section), [.builtin, .ai, .user, .jev, .general, .missing, .never])
         XCTAssertEqual(rows.map(\.groupTitle), [""] + Array(repeating: "工具", count: 6))
         XCTAssertTrue(rows[1].isStale)
         let english = await SuggestOverview.recommended(for: "The meeting has been moved to Friday.", in: rows)

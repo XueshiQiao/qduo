@@ -70,3 +70,10 @@ private final class LanguageOverrideBundle: Bundle, @unchecked Sendable {
         return super.localizedString(forKey: key, value: value, table: tableName)
     }
 }
+
+/// The languages this person reads, the first one first: the one they chose for
+/// the app, then this Mac's. A Mac set to English whose owner has the app in
+/// Chinese belongs to a reader of Chinese.
+enum UserLanguages {
+    static var preferred: [String] { (LocalizationOverride.activeCode.map { [$0] } ?? []) + Locale.preferredLanguages }
+}

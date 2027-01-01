@@ -79,8 +79,9 @@ struct SuggestWorked {
         return candidates.filter { $0.verdict == .fits && $0.isSpecific && shown.contains($0.action.id) }.map(\.action.id)
     }
 
-    /// What only a model can tell, by action id.
+    /// What is left for Jev, by action id. Nothing, once code has found an action.
     var questions: [String: String] {
+        guard suggestion.actions.isEmpty else { return [:] }
         var out: [String: String] = [:]
         for candidate in candidates where candidate.verdict == .needsModel {
             if case .fits(let suggest) = BuiltinSuggest.setting(for: candidate.action) { out[candidate.action.id] = suggest.text }
@@ -90,11 +91,12 @@ struct SuggestWorked {
 
     func answered(_ answers: [String: Double]) -> SuggestWorked {
         var new = self
+        let asked = questions
         for (index, candidate) in candidates.enumerated() where candidate.verdict == .needsModel {
             guard let likely = answers[candidate.action.id] else { continue }
             new.candidates[index].verdict = likely >= Self.sure ? .fits : .doesNotFit
             new.candidates[index].isSpecific = true
-            new.candidates[index].reason = String(format: L("suggest.why.jev"), questions[candidate.action.id] ?? "", Int((likely * 100).rounded()))
+            new.candidates[index].reason = String(format: L("suggest.why.jev"), asked[candidate.action.id] ?? "", Int((likely * 100).rounded()))
         }
         new.suggestion = SuggestRanker.suggestion(from: new.candidates, in: context)
         return new

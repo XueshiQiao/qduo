@@ -7,12 +7,10 @@ import PluginModel
 /// on that day the text says so itself.
 ///
 ///     an action of the catalog is recommended when
-///         the text clearly calls for it (`BuiltinSuggest` or its manifest has a
-///             rule, and the rule is about a particular sort of text)
+///         it has a condition (`BuiltinSuggest` or its manifest), and that holds
 ///         and the user has nothing that does the same
 ///         and it is not switched off in the overview
-///     never for what suits any text (a web search): only a habit could tell,
-///         and there is no habit with an action one does not have
+///     never for what suits any text (a web search): it has no condition
 enum ActionCatalog {
 
     static let idPrefix = "qduo.offer."
@@ -27,7 +25,11 @@ enum ActionCatalog {
         let titles = Set(own.map { $0.title.lowercased() })
         let opensLinks = own.contains { $0.kind == .webPreview || ($0.kind == .openURL && URLTemplate.isSelectionOnly($0.url ?? "")) }
         return everything(manifests: manifests, switchedOff: switchedOff, languages: languages).compactMap { action in
-            guard action.kind != .ai || hasModel, !titles.contains(action.title.lowercased()),
+            let title = action.title.lowercased()
+            // An address of one's own for the same site or sort of thing is named
+            // after it: 豆瓣评分, 地图搜索.
+            guard action.kind != .ai || hasModel, !titles.contains(title),
+                  !(action.kind == .openURL && titles.contains { $0.hasPrefix(title) }),
                   !(opensLinks && URLTemplate.isSelectionOnly(action.url ?? "")),
                   marks.insert(action.suggestFingerprint).inserted else { return nil }
             var offered = action
@@ -41,9 +43,7 @@ enum ActionCatalog {
     static func recommendable(_ missing: [PopBarActionConfig], manifests: [String: PluginManifest], languages: [String]) -> [PopBarActionConfig] {
         missing.filter { action in
             guard case .fits(let suggest) = BuiltinSuggest.setting(for: action, manifests: manifests, languages: languages),
-                  let rule = suggest.rule, rule != BuiltinSuggest.Rule.ownWriting else { return false }
-            // To a reader of Traditional every Chinese text is one to convert.
-            if action.op == TextTransform.toSimplified.rawValue { return languages.first.map(isSimplified) ?? false }
+                  !suggest.isEmpty else { return false }
             return true
         }
     }
@@ -65,10 +65,6 @@ enum ActionCatalog {
         }
     }
 
-    private static func isSimplified(_ language: String) -> Bool {
-        language.hasPrefix("zh") && !["Hant", "TW", "HK", "MO"].contains { language.contains($0) }
-    }
-
     private static func symbol(_ icon: PluginManifest.Icon?) -> String {
         if case .symbol(let name)? = icon { return name }
         return "puzzlepiece.extension"
@@ -77,10 +73,21 @@ enum ActionCatalog {
     // MARK: - All of it
 
     private static func everything(manifests: [String: PluginManifest], switchedOff: Set<String>, languages: [String]) -> [PopBarActionConfig] {
-        let templates = ActionTemplates.sections().flatMap(\.actions).flatMap { $0.children.isEmpty ? [$0] : $0.children }
+        let templates = ActionTemplates.sections(languages: languages).flatMap(\.actions).flatMap { $0.children.isEmpty ? [$0] : $0.children }
+            .map { template -> PopBarActionConfig in
+                // The template leaves the language to the editor; here there is none.
+                guard template.kind == .systemTranslate, template.targetLanguage == nil else { return template }
+                var ready = template
+                let home = TranslateDecision.systemPreferredLanguages(from: languages).first ?? "en"
+                ready.targetLanguage = ["zh-Hans": "zh", "zh-Hant": "zh-TW"][home] ?? home
+                return ready
+            }
         let others = [
             DefaultActions.openURL(L("catalog.openLink"), "link", "{text}"),
             DefaultActions.openURL(L("catalog.mail"), "envelope", "mailto:{text}"),
+            languages.first?.hasPrefix("zh") == true
+                ? DefaultActions.openURL("豆瓣", "film", "https://www.douban.com/search?q={text}")
+                : DefaultActions.openURL("IMDb", "film", "https://www.imdb.com/find/?q={text}"),
             PopBarActionConfig(title: L("catalog.openFile"), iconSymbol: "arrow.up.forward.app", kind: .openFile),
             PopBarActionConfig(title: L("catalog.quickLook"), iconSymbol: "eye", kind: .quickLook),
             PopBarActionConfig(title: L("catalog.finder"), iconSymbol: "folder", kind: .revealInFinder),

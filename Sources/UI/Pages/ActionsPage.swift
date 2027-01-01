@@ -200,7 +200,7 @@ struct ActionsPage: View {
             .font(.caption).foregroundStyle(.secondary)
         } else if action.kind != .group,
                   case .fits(let suggest) = BuiltinSuggest.setting(for: action, manifests: plugins.manifestsByID,
-                                                                   languages: PluginLanguage.preferred) {
+                                                                   languages: UserLanguages.preferred) {
             let words = suggest.text.isEmpty ? suggest.rule.map { WhenWording.describe($0, isBrief: true) } ?? "" : suggest.text
             // Without a rule only Jev can tell, and only when it is switched on.
             let name = suggest.rule != nil ? "suggest.row" : engine.canAskJev ? "suggest.row.jev" : "suggest.row.noRule"

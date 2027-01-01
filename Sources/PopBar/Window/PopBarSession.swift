@@ -119,6 +119,10 @@ final class PopBarSession {
     /// What this popup's recommendations came from.
     private var worked: SuggestWorked?
     private var jevTask: Task<Void, Never>?
+    private let approach = PointerApproach()
+    /// When Jev was asked for this popup: how long before the click tells
+    /// whether that is early enough.
+    private var askedAt: TimeInterval?
 
     private func setWorked(_ new: SuggestWorked?) {
         worked = new
@@ -127,22 +131,27 @@ final class PopBarSession {
         panel.model.isPointingAtSuggestions = false
         panel.model.opensSuggestions = new?.suggestion.isClear ?? false
         panel.model.headlineID = new?.suggestion.isClear == true ? new?.suggestion.bestID : nil
-        // Only when the pointer comes to the buttons: most popups are never
+        panel.model.onEngage = nil
+        approach.stop()
+        askedAt = nil
+        guard let new, SuggestEngine.shared.canAskJev, !new.questions.isEmpty else { return }
+        // Only when the pointer sets out for the popup: most popups are never
         // used, and their text is nobody's business.
         panel.model.onEngage = { [weak self] in self?.askJev() }
-        if let new, SuggestEngine.shared.canAskJev, !new.questions.isEmpty {
-            Task { await JevClient.shared.warmUp() }
-        }
+        approach.watch({ [weak self] in self?.panel.frameOnScreen }, then: { [weak self] in self?.askJev() })
+        Task { await JevClient.shared.warmUp() }
     }
 
     /// Once per popup. The answer lights the button, unless it is too late, the
     /// recommendations are already open, or the pointer is on them.
     private func askJev() {
         panel.model.onEngage = nil
+        approach.stop()
         guard let asked = worked, jevTask == nil else { return }
         let text = self.text
         let generation = panelGeneration
         let started = ProcessInfo.processInfo.systemUptime
+        askedAt = started
         jevTask = Task { @MainActor [weak self] in
             guard let answers = await SuggestEngine.shared.askJev(about: text, for: asked), !Task.isCancelled, let self,
                   generation == self.panelGeneration, self.isShowingActions, self.text == text else { return }
@@ -150,7 +159,6 @@ final class PopBarSession {
             guard answered.suggestion != asked.suggestion,
                   ProcessInfo.processInfo.systemUptime - started <= SuggestEngine.patience else { return }
             let model = self.panel.model
-            guard asked.suggestion.actions.isEmpty || !(model.opensSuggestions || model.isPointingAtSuggestions) else { return }
             self.worked = answered
             model.headlineID = answered.suggestion.isClear ? answered.suggestion.bestID : nil
             self.panel.replaceSuggestions(SuggestRing.group(answered.suggestion))
@@ -380,7 +388,8 @@ final class PopBarSession {
                    pluginTrigger: PluginContext.Trigger? = nil) {
         if let worked {
             let place = worked.suggestion.actions.firstIndex { $0.id == action.id }.map { "\($0 + 1)" } ?? "none"
-            Self.log.info("picked from \(action.isSuggested ? "recommended" : "the list"); recommended \(worked.suggestion.actions.count), this one: \(place), opened by itself: \(worked.suggestion.isClear), text \(worked.context.textClass)")
+            Self.log.info("picked from \(action.isSuggested ? "recommended" : "the list"); recommended \(worked.suggestion.actions.count), this one: \(place), opened by itself: \(worked.suggestion.isClear), text \(worked.context.textClass)"
+                + (self.askedAt.map { ", jev asked \(Int((ProcessInfo.processInfo.systemUptime - $0) * 1000)) ms before" } ?? ""))
         }
         if result == nil { steps = [] }
         let text = result ?? self.text

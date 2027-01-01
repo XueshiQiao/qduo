@@ -304,6 +304,7 @@ targets:
       - path: Sources/PopBar/Suggest/SuggestRing.swift
       - path: Sources/PopBar/Suggest/ActionCatalog.swift
       - path: Sources/PopBar/Window/NextSteps.swift
+      - path: Sources/PopBar/Window/PointerApproach.swift
       - path: Sources/PopBar/Selection/PathFinder.swift
       - path: Sources/PopBar/Selection/PathResolver.swift
       - path: Sources/PopBar/Selection/FileOpener.swift

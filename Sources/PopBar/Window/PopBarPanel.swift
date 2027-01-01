@@ -278,6 +278,9 @@ final class PopBarPanel {
 
     /// Whether the capsule is currently showing its action buttons (not a loading
     /// spinner or a result), i.e. safe to refresh the captured selection under it.
+    /// Where it is, while it is on the screen.
+    var frameOnScreen: CGRect? { panel.isVisible ? panel.frame : nil }
+
     var isShowingActions: Bool {
         if case .actions = model.phase { return true }
         return false
@@ -351,9 +354,34 @@ final class PopBarPanel {
             return
         }
         guard !model.style.isWheel, group.hasChildren else { return }
+        if !SuggestPreferences.isLast, growToTheLeft(with: group) { return }
         model.objectWillChange.send()
         model.actions.append(group)
         DispatchQueue.main.async { [weak self] in self?.growToTheRight(isNew: true) }
+    }
+
+    /// Puts `group` in front, where it always is, and the window's left edge out
+    /// by as much: every other button stays where it was on the screen, so one
+    /// that is about to be clicked does not move away. False: no room there.
+    private func growToTheLeft(with group: PopBarActionConfig) -> Bool {
+        guard panel.isVisible else { return false }
+        let old = panel.frame, before = model.actions
+        func lay(_ actions: [PopBarActionConfig]) {
+            model.objectWillChange.send()
+            model.actions = actions
+            // A new root view is laid out when it is measured; a published change
+            // reaches SwiftUI a pass later, and the buttons would jump for a frame.
+            hosting.rootView = PopBarContentView(model: model)
+            hosting.layoutSubtreeIfNeeded()
+        }
+        lay([group] + before)
+        let size = hosting.fittingSize
+        guard old.maxX - size.width >= panel.screen?.visibleFrame.minX ?? -.infinity else { lay(before); return false }
+        repositioning = true
+        panel.setFrame(NSRect(x: old.maxX - size.width, y: old.minY, width: size.width, height: size.height), display: true)
+        repositioning = false
+        lastFitHeight = size.height
+        return true
     }
 
     /// The window as wide as its buttons now are, its left edge where it was.

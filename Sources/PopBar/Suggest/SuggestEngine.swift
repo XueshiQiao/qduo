@@ -144,7 +144,7 @@ final class SuggestEngine: ObservableObject {
     func missing(besides actions: [PopBarActionConfig]) -> [PopBarActionConfig] {
         let manifests = PluginRuntime.shared.model.manifestsByID
         let key = CatalogKey(actions: actions, plugins: manifests.mapValues { $0.version.description }, switchedOff: PluginSettings.switchedOff(),
-                             languages: PluginLanguage.preferred, hasModel: hasModel)
+                             languages: UserLanguages.preferred, hasModel: hasModel)
         if let catalog, catalog.key == key { return catalog.missing }
         let found = ActionCatalog.missing(from: actions, manifests: manifests, switchedOff: key.switchedOff, languages: key.languages,
                                           hasModel: hasModel)
@@ -177,7 +177,7 @@ final class SuggestEngine: ObservableObject {
 
     private func makeRequest(for actions: [PopBarActionConfig]) -> Request {
         return Request(habits: habits, isLast: SuggestPreferences.isLast, offered: offered(besides: actions),
-                       keepsEmpty: PopBarPreferences.style.isWheel, languages: PluginLanguage.preferred)
+                       keepsEmpty: PopBarPreferences.style.isWheel, languages: UserLanguages.preferred)
     }
 
     static func work(_ request: Request, shown: [PopBarActionConfig], offered: [PopBarActionConfig],
@@ -187,7 +187,7 @@ final class SuggestEngine: ObservableObject {
                                                 isForResult: request.isForResult, file: file,
                                                 facts: facts, evaluator: evaluator, deadline: deadline)
             .filter { $0.action.id != request.excludedID }
-        let context = SuggestRanker.Context(textClass: TextClass.name(of: facts), app: facts.appBundleID, habits: request.habits)
+        let context = SuggestRanker.Context(textClass: TextClass.name(of: facts), habits: request.habits)
         return SuggestWorked(suggestion: SuggestRanker.suggestion(from: candidates, in: context), candidates: candidates, context: context)
     }
 
@@ -195,7 +195,7 @@ final class SuggestEngine: ObservableObject {
     /// be asked, or does not answer.
     func askJev(about text: String, for worked: SuggestWorked) async -> [String: Double]? {
         let questions = worked.questions
-        guard canAskJev, !questions.isEmpty else { return nil }
+        guard canAskJev, !questions.isEmpty, !SuggestPrivacy.saysNothing(text) else { return nil }
         guard !SuggestPrivacy.looksSecret(text) else { Self.log.info("jev: kept back, looks like a secret"); return nil }
         let started = ProcessInfo.processInfo.systemUptime
         do {
@@ -210,25 +210,15 @@ final class SuggestEngine: ObservableObject {
     }
 }
 
-/// Reads the habits out of the history, off the main thread. What sort of text
-/// a record was is worked out once and remembered by the record's number.
+/// Reads what was used and how often what came up, off the main thread.
 actor SuggestHabitLoader {
     static let shared = SuggestHabitLoader()
-    private var classes: [Int64: String] = [:]
 
     func load() async -> SuggestHabits {
-        let now = Date()
+        let since = Date().addingTimeInterval(-30 * 86_400)
         let uses = await HistoryStore.shared.recentUses(limit: 3000)
-        let since = now.addingTimeInterval(-30 * 86_400)
         let popups = await HistoryStore.shared.popupCounts(since: since)
         let first = await HistoryStore.shared.firstPopupDay()
-        var found: [Int64: String] = [:]
-        let habits = uses.map { use -> SuggestHabits.Use in
-            let name = classes[use.id] ?? TextClass.name(of: AppSelectionFacts(text: String(use.input.prefix(2000)), appBundleID: nil, linkHint: false))
-            found[use.id] = name
-            return SuggestHabits.Use(actionID: use.actionID, textClass: name, app: use.app, date: use.date, wasSuggested: use.wasSuggested)
-        }
-        classes = found
-        return SuggestHabits(uses: habits, popups: popups, popupsSince: first.map { max($0, since) })
+        return SuggestHabits(uses: uses.map { .init(actionID: $0.actionID, date: $0.date) }, popups: popups, popupsSince: first.map { max($0, since) })
     }
 }

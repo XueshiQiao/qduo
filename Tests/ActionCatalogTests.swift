@@ -59,8 +59,7 @@ final class ActionCatalogTests: XCTestCase {
         XCTAssertEqual(recommended("someone@example.com"), ["mailto"])
         XCTAssertTrue(recommended("https://example.com/a?utm_source=x").contains("cleanURL"))
         XCTAssertTrue(recommended("這個問題還沒有解決，我們明天繼續討論。").contains("toSimplified"))
-        XCTAssertEqual(recommended("The quick brown fox jumps\nover the lazy dog and runs\naway from the house.", hasModel: false), ["joinLines"])
-        XCTAssertTrue(recommended("北京市朝阳区建国路 88 号").contains("maps"))
+        XCTAssertEqual(recommended("The quick brown fox jumps\nover the lazy dog and runs\naway from the house.", hasModel: false), ["systemTranslate", "joinLines"])
     }
 
     func testWhatSuitsAnyTextIsNotRecommended() {

@@ -23,7 +23,7 @@ struct SuggestSection: View {
     @State private var writingFailed: String?
 
     private var inherited: SuggestSetting {
-        BuiltinSuggest.inherited(by: action, manifests: plugins.manifestsByID, languages: PluginLanguage.preferred)
+        BuiltinSuggest.inherited(by: action, manifests: plugins.manifestsByID, languages: UserLanguages.preferred)
     }
 
     var body: some View {

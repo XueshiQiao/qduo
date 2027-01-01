@@ -1024,21 +1024,18 @@
 /* Recommendation conditions (issue #41) */
 "suggest.builtin.path" = "The selection is the path of a file or folder on this Mac.";
 "suggest.builtin.link" = "The selection is a web address.";
-"suggest.builtin.word" = "The selection is one word, or a short phrase, in a language other than Chinese.";
+"suggest.builtin.word" = "The selection is one word, or a short phrase, in a language other than %@.";
 "suggest.builtin.email" = "The selection is an email address.";
 "suggest.builtin.phone" = "The selection is a phone number.";
-"suggest.builtin.place" = "The selection is an address or a place.";
-"suggest.builtin.title" = "The selection is the title of a film, a series or a book.";
+"suggest.builtin.place" = "An address, or the name of a place that can be found on a map.";
+"suggest.builtin.title" = "The title of a film, a series or a book.";
 "suggest.builtin.json" = "The selection is JSON.";
 "suggest.builtin.encoded" = "The selection has percent-encoded characters in it, such as %E4%B8%AD.";
 "suggest.builtin.tracking" = "The selection has a web address with tracking parameters, such as utm_source.";
 "suggest.builtin.traditional" = "The selection is Traditional Chinese.";
-"suggest.builtin.list" = "The selection is three lines or more, in a place you can type into.";
 "suggest.builtin.brokenLines" = "The selection is text broken over several lines.";
 "suggest.builtin.mixed" = "The selection has Chinese right next to letters or digits, in a place you can type into.";
-"suggest.builtin.foreignText" = "The selection is something to read in a language other than %@.";
-"suggest.builtin.foreignSentence" = "The selection is a sentence or more in a language other than Chinese.";
-"suggest.builtin.ownWriting" = "The selection is text you are writing, in a place you can type into.";
+"suggest.builtin.foreignText" = "The selection is text in a language other than %@.";
 "suggest.builtin.longText" = "The selection is a long piece of text.";
 "suggest.builtin.code" = "The selection is program code or a command.";
 "suggest.header" = "Recommend when";
@@ -1050,7 +1047,7 @@
 "suggest.from.builtin" = "Comes with QDuo. Checked on this Mac.";
 "suggest.from.plugin" = "From the plugin. Checked on this Mac.";
 "suggest.automatic.willWrite" = "After you save, your AI model writes a condition from what the action does. What you select is never sent.";
-"suggest.automatic.general" = "No condition: only how often you use the action counts.";
+"suggest.automatic.general" = "No condition, so it is not recommended. It is in the menu as always.";
 "suggest.automatic.never" = "This kind of action is not recommended.";
 "suggest.text" = "When";
 "suggest.text.prompt" = "For example: one or two English words I may not know";
@@ -1060,7 +1057,7 @@
 "suggest.write.general" = "The model found that this action suits almost any text, so there is nothing to write.";
 "suggest.write.unusable" = "The model's answer could not be used. Try again, or pick another model.";
 "suggest.rule.sentence" = "Recommended when %@.";
-"suggest.rule.none" = "No rule yet, so it is not recommended for now. Some things a rule cannot tell, such as whether a text is a film title.";
+"suggest.rule.none" = "No rule, so Jev decides by this sentence. Say what the text IS, such as “the title of a film”.";
 "suggest.rule.edit" = "Rule";
 "suggest.stale.ai" = "The action changed after this was written. Write it again?";
 "suggest.stale.user" = "The action changed after you wrote this. Check that it still fits.";
@@ -1139,8 +1136,8 @@
 "suggest.overview.ai" = "Written by AI: %d";
 "suggest.overview.user" = "Written by you: %d";
 "suggest.overview.builtin" = "Built in: %d";
-"suggest.overview.noRule" = "Told only by meaning: %d";
-"suggest.overview.general" = "For any text: %d";
+"suggest.overview.jev" = "Told by Jev: %d";
+"suggest.overview.general" = "No condition: %d";
 "suggest.overview.never" = "Never recommended: %d";
 "suggest.overview.write" = "Write";
 "suggest.overview.rewrite" = "Rewrite";
@@ -1154,7 +1151,7 @@
 "suggest.overview.answer" = "Would recommend %d";
 "suggest.overview.answer.none" = "Nothing would be recommended";
 "suggest.overview.answer.none.detail" = "No action has a condition that suits this text. For ordinary text that is as it should be.";
-"suggest.overview.answer.many" = "The ring will show three at most, the ones you use most.";
+"suggest.overview.answer.many" = "The ring will show three at most: the narrower the condition, the earlier it comes.";
 "when.regex.brief" = "the text has a certain form";
 
 /* Recommendation conditions (issue #41) */
@@ -1165,18 +1162,18 @@
 
 /* Recommendation conditions (issue #41) */
 "suggest.overview.note" = "The text you paste here is judged on this Mac only.";
-"suggest.overview.noRule.footer" = "There is a sentence but no rule, because a rule cannot tell. Recommended only with Jev switched on.";
-"suggest.overview.general.footer" = "The text says nothing about whether you want these, so only how often you use them counts. If one is really for a certain kind of text, choose Edit and write it.";
+"suggest.overview.jev.footer" = "Code cannot tell these, so Jev is asked. With Jev switched off they are not recommended.";
+"suggest.overview.general.footer" = "They suit any text, or it is up to you, so they are never recommended. If one is really for a certain kind of text, choose Edit and write it.";
 "suggest.group.title" = "For This";
 "suggest.group.empty" = "Nothing to recommend for this text";
 "suggest.page.enabled" = "Show recommendations in the popup";
-"suggest.page.enabled.detail" = "One button that holds up to three actions that suit the selected text. Worked out on this Mac.";
+"suggest.page.enabled.detail" = "One button that holds up to three actions whose condition suits the selected text.";
 "suggest.page.position" = "Position";
 "suggest.page.position.first" = "First";
 "suggest.page.position.last" = "Last";
-"suggest.page.offerOthers" = "Also recommend built-in actions I have not added";
-"suggest.jev.title" = "Ask Jev when a rule cannot tell";
-"suggest.jev.detail" = "For example, whether the text is a film title. When the pointer comes to the buttons, the first 500 characters of the selected text are sent to TypeSafe. What looks like a password, key or card number is never sent.";
+"suggest.page.offerOthers" = "Also recommend actions I have not added";
+"suggest.jev.title" = "Ask Jev when code cannot tell";
+"suggest.jev.detail" = "For example, whether the text is a film title. Asked only when no rule fits and the pointer moves to the popup: the first 500 characters of the selected text are sent to TypeSafe. What looks like a password, key or card number is never sent.";
 "suggest.jev.key" = "Jev API key";
 "suggest.jev.keySaved" = "A key is saved. Enter another to replace it";
 "suggest.jev.save" = "Save";
@@ -1221,7 +1218,11 @@
 "openFile.launch" = "Open %@";
 "suggest.why.rule" = "%@ (told by a rule on this Mac)";
 "suggest.why.jev" = "%@ (told by Jev, %d%% sure)";
-"suggest.why.habit" = "You often use it on this sort of text.";
 
 /* Recommendation conditions (issue #41) */
 "suggest.why.colon" = ": ";
+
+/* Recommendation conditions (issue #41) */
+"suggest.builtin.simplified" = "The selection is Simplified Chinese.";
+"suggest.builtin.chinese" = "The selection is Chinese.";
+"suggest.builtin.mistakes" = "A text with a spelling, typing or grammar mistake in it.";

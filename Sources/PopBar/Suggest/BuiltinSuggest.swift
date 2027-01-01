@@ -9,11 +9,22 @@ import PluginModel
 ///     a plugin action whose manifest has a `suggest`   → that
 ///     what the action is says enough (below)           → this table
 ///     anything else                                    → general
+///
+/// Three things a condition can be, and no more:
+///
+///     none (`general`)  → the action is never recommended: a web search suits
+///                         any text, and whether to polish one is up to the person
+///     a rule            → code tells, and its answer is final
+///     only a sentence   → Jev is asked, and its answer is final
+///
+/// These are for everybody, so no language is written into them: "foreign" is
+/// what is not this person's first language (`UserLanguages`), or the action's
+/// own target.
 enum BuiltinSuggest {
 
     /// `languages`: what a plugin's sentence is picked in.
     static func setting(for action: PopBarActionConfig, manifests: [String: PluginManifest] = [:],
-                        languages: [String] = Locale.preferredLanguages) -> SuggestSetting {
+                        languages: [String] = UserLanguages.preferred) -> SuggestSetting {
         // One that says nothing (a model found the action general) hides nothing.
         let own = SuggestSetting(action.suggest)
         return own == .general ? inherited(by: action, manifests: manifests, languages: languages) : own
@@ -21,7 +32,7 @@ enum BuiltinSuggest {
 
     /// What applies when the action says nothing itself.
     static func inherited(by action: PopBarActionConfig, manifests: [String: PluginManifest] = [:],
-                          languages: [String] = Locale.preferredLanguages) -> SuggestSetting {
+                          languages: [String] = UserLanguages.preferred) -> SuggestSetting {
         guard !action.isUnsupported else { return .never }
         if action.kind == .plugin {
             guard let id = action.plugin, let name = action.pluginAction,
@@ -37,19 +48,19 @@ enum BuiltinSuggest {
             }
             return setting
         }
-        return builtin(action)
+        return builtin(action, languages: languages)
     }
 
-    private static func builtin(_ action: PopBarActionConfig) -> SuggestSetting {
+    private static func builtin(_ action: PopBarActionConfig, languages: [String]) -> SuggestSetting {
         switch action.kind {
         case .pause, .settings, .inspect: return .never
         case .group, .copy, .speak, .shortcut, .script, .keystroke, .plugin: return .general
         case .quickLook, .revealInFinder, .openFile: return fits("path", Rule.path)
         case .webPreview: return fits("link", Rule.webAddress)
-        case .openURL: return openURL(action.url ?? "")
-        case .transform: return transform(action.op.flatMap(TextTransform.init(rawValue:)))
-        case .systemTranslate: return translation(to: action.targetLanguage)
-        case .ai: return prompt(action.prompt)
+        case .openURL: return openURL(action.url ?? "", home: home(languages))
+        case .transform: return transform(action.op.flatMap(TextTransform.init(rawValue:)), languages: languages)
+        case .systemTranslate: return foreign(to: action.targetLanguage.map(TranslateDecision.language(ofTargetID:)) ?? home(languages))
+        case .ai: return prompt(action.prompt, languages: languages)
         }
     }
 
@@ -57,36 +68,65 @@ enum BuiltinSuggest {
         .fits(ActionSuggest(text: L("suggest.builtin.\(name)"), rule: rule, source: .builtin))
     }
 
+    // MARK: - Languages
+
+    /// The first language this person reads, as text is recognised ("zh-Hans", "ja").
+    private static func home(_ languages: [String]) -> String {
+        TranslateDecision.systemPreferredLanguages(from: languages).first ?? "en"
+    }
+
+    /// Both ways of writing Chinese are one language to who reads either.
+    private static func tested(_ language: String) -> String { TranslateDecision.isChinese(language) ? "zh" : language }
+
+    private static func words(_ name: String, not language: String) -> String {
+        let shown = LocalizationOverride.locale.localizedString(forIdentifier: tested(language)) ?? language
+        return String(format: L("suggest.builtin.\(name)"), shown)
+    }
+
+    /// Something to read that is not in `language`.
+    private static func foreign(to language: String) -> SuggestSetting {
+        .fits(ActionSuggest(text: words("foreignText", not: language), rule: Rule.sentence(notIn: tested(language)), source: .builtin))
+    }
+
+    private static func word(notIn home: String) -> SuggestSetting {
+        .fits(ActionSuggest(text: words("word", not: home), rule: Rule.word(notIn: tested(home)), source: .builtin))
+    }
+
     // MARK: - By kind
 
-    private static func openURL(_ template: String) -> SuggestSetting {
+    private static func openURL(_ template: String, home: String) -> SuggestSetting {
         if URLTemplate.isSelectionOnly(template) { return fits("link", Rule.webAddress) }
         switch URLTemplate.writtenScheme(of: template) {
-        case "dict", "eudic": return fits("word", Rule.foreignWord)
+        case "dict", "eudic": return word(notIn: home)
         case "mailto": return fits("email", ["is": "email"])
         case "tel", "facetime", "sms": return fits("phone", ["is": "phone"])
-        case "maps": return fits("place", Rule.place)
+        case "maps": return fits("place", nil)
         default: break
         }
         let host = URL(string: template.components(separatedBy: URLTemplate.placeholder)[0])?.host?.lowercased() ?? ""
         func isHost(_ names: String...) -> Bool { names.contains { host == $0 || host.hasSuffix("." + $0) } }
-        if isHost("movie.douban.com", "imdb.com", "themoviedb.org", "book.douban.com", "goodreads.com") {
-            return fits("title", Rule.markedTitle)
+        if isHost("douban.com", "imdb.com", "themoviedb.org", "goodreads.com") {
+            return fits("title", nil)
         }
         if isHost("merriam-webster.com", "dictionary.cambridge.org", "youdao.com", "dict.cn", "etymonline.com", "vocabulary.com") {
-            return fits("word", Rule.foreignWord)
+            return word(notIn: home)
         }
-        if isHost("maps.google.com", "maps.apple.com", "amap.com", "map.baidu.com") { return fits("place", Rule.place) }
+        if isHost("maps.google.com", "maps.apple.com", "amap.com", "map.baidu.com") { return fits("place", nil) }
         return .general
     }
 
-    private static func transform(_ op: TextTransform?) -> SuggestSetting {
+    private static func transform(_ op: TextTransform?, languages: [String]) -> SuggestSetting {
+        let chinese = TranslateDecision.systemPreferredLanguages(from: languages).first(where: TranslateDecision.isChinese)
         switch op {
+        // Into the way of writing this person uses.
+        case .toSimplified: return chinese == "zh-Hans" ? fits("traditional", Rule.traditional) : .general
+        case .toTraditional: return chinese == "zh-Hant" ? fits("simplified", Rule.simplified) : .general
+        // For who is learning Chinese.
+        case .pinyin: return chinese == nil ? fits("chinese", ["lang": "zh", "script": ["han"]]) : .general
         case .jsonPretty: return fits("json", ["is": "json"])
         case .jsonMinify: return fits("longJSON", ["is": "json", "lines": ["min": 2]])
         case .urlDecode: return fits("encoded", ["regex": #"(?:%[0-9A-Fa-f]{2}){2,}|%[0-9A-Fa-f]{2}.*%[0-9A-Fa-f]{2}"#])
         case .cleanURL: return fits("tracking", Rule.trackedAddress)
-        case .toSimplified: return fits("traditional", Rule.traditional)
         case .uniqueLines: return fits("repeatedLines", Rule.repeatedLines)
         case .joinLines: return fits("brokenLines", Rule.brokenLines)
         case .trim: return fits("outerSpace", Rule.outerSpace)
@@ -94,31 +134,48 @@ enum BuiltinSuggest {
             return fits("mixed", ["editable": true, "regex": #"\p{Han}[A-Za-z0-9]|[A-Za-z0-9]\p{Han}"#])
         case .count: return .never
         case .uppercase, .lowercase, .titleCase, .sentenceCase, .camelCase, .snakeCase, .kebabCase,
-             .sortLines, .reverseLines, .toTraditional, .pinyin, .urlEncode, nil:
+             .sortLines, .reverseLines, .urlEncode, nil:
             return .general
         }
     }
 
-    private static func translation(to target: String?) -> SuggestSetting {
-        guard let target, !target.isEmpty else { return .general }
-        return .fits(ActionSuggest(
-            text: String(format: L("suggest.builtin.foreignText"), LocalizationOverride.locale.localizedString(forIdentifier: target) ?? target),
-            rule: Rule.sentence(notIn: TranslateDecision.language(ofTargetID: target)), source: .builtin))
-    }
-
     /// The prompts QDuo ships, recognised word for word: one the user changed
     /// may do something else.
-    private static func prompt(_ prompt: String) -> SuggestSetting {
+    private static func prompt(_ prompt: String, languages: [String]) -> SuggestSetting {
         typealias Prompts = ActionTemplates.Prompts
+        if let target = DefaultActions.target(ofTranslatePrompt: prompt) { return foreign(to: target) }
         switch prompt {
-        case DefaultActions.translatePrompt: return fits("foreignSentence", Rule.sentence(notIn: "zh"))
-        case DefaultActions.polishPrompt, Prompts.formal, Prompts.casual, Prompts.concise:
-            return fits("ownWriting", Rule.ownWriting)
-        case Prompts.grammar: return fits("ownWriting", Rule.ownWriting)
+        case Prompts.grammar: return fits("mistakes", nil)
         case Prompts.summarize: return fits("longText", Rule.longText)
-        case Prompts.analyze: return fits("foreignSentence", Rule.sentence(notIn: "zh"))
+        case Prompts.analyze(languages: languages), Prompts.analyze(languages: ["zh-Hans"]): return foreign(to: home(languages))
         case Prompts.explainCode: return fits("code", ["is": "code"])
         default: return .general
+        }
+    }
+
+    // MARK: - What has none on purpose
+
+    /// The actions QDuo ships without a condition. A new one that is in neither
+    /// place was forgotten, and a test says so.
+    static func hasNoneOnPurpose(_ action: PopBarActionConfig) -> Bool {
+        switch action.kind {
+        // Any text can be copied, read aloud or handed to a script.
+        case .group, .copy, .speak, .shortcut, .script, .keystroke: return true
+        case .openURL:
+            let hosts = ["google.com", "baidu.com", "bing.com", "duckduckgo.com", "kagi.com", "wikipedia.org", "github.com", "chatgpt.com", "claude.ai"]
+            let host = URL(string: (action.url ?? "").components(separatedBy: URLTemplate.placeholder)[0])?.host ?? ""
+            return URLTemplate.writtenScheme(of: action.url ?? "") == "obsidian" || hosts.contains { host == $0 || host.hasSuffix("." + $0) }
+        case .transform:
+            switch action.op.flatMap(TextTransform.init(rawValue:)) {
+            case .uppercase, .lowercase, .titleCase, .sentenceCase, .camelCase, .snakeCase, .kebabCase, .sortLines, .reverseLines,
+                 .urlEncode, .toSimplified, .toTraditional, .pinyin: return true
+            default: return false
+            }
+        // How to word a text is the writer's choice, not the text's.
+        case .ai:
+            return [DefaultActions.polishPrompt, DefaultActions.explainPrompt, ActionTemplates.Prompts.formal, ActionTemplates.Prompts.casual,
+                    ActionTemplates.Prompts.concise].contains(action.prompt)
+        default: return false
         }
     }
 
@@ -168,14 +225,21 @@ enum BuiltinSuggest {
                     ["regex": "[這個們來時會說為請對過還點裡後東車馬門開關學國語書寫買賣讀話該誰讓變應當業務產質員問間見現視覺觀長張場報紙線級結給經網總統繼續體號處準備幾發動電腦軟機構樣標權歡樂區醫藥單嗎麼與無遠進運達選邊頁題類願飛飯館]"]],
         ]
 
-        /// One word of a language that is not Chinese, or a short phrase. A
+        /// The same the other way round, for who writes Traditional. Only characters
+        /// Traditional never uses; 后 and 里 are in both.
+        static let simplified: JSONValue = [
+            "regex": "[这个们来时会说为请对过还点东车马门开关学国语书写买卖读话该谁让变应业务产质员问间见现视觉观长张场报纸线级结给经网总统继续体号处备动电脑软机构样标权欢乐区医药单吗么与无远进运达选边页题类愿飞饭馆]",
+            "lang": "zh",
+        ]
+
+        /// One word of a language that is not `language`, or a short phrase. A
         /// phrase of Latin words starting with a capital is a name, and capitals
         /// inside a word (iPhone, useState, NASA) are not what a dictionary has.
-        static let foreignWord: JSONValue = [
-            "not": ["any": [["lang": "zh"], notLanguage]],
+        static func word(notIn language: String) -> JSONValue { [
+            "not": ["any": [["lang": .string(language)], notLanguage]],
             "lines": ["max": 1], "length": ["min": 2, "max": 40],
             "regex": #"^[\s"'“‘「『（(]*(?:\p{L}[\p{Ll}\p{Lo}\p{Lm}'’-]+|\p{Ll}[\p{Ll}'’-]*(?:\s\p{L}[\p{Ll}'’-]*){1,3}|[\p{Han}\p{Hiragana}\p{Katakana}ー]{1,10})[\s\p{P}]*$"#,
-        ]
+        ] }
 
         /// Something to read in a language other than `language`.
         static func sentence(notIn language: String) -> JSONValue {
@@ -190,33 +254,12 @@ enum BuiltinSuggest {
             ]
         }
 
-        /// Text in a place that can be typed into, long enough to have a style.
-        static let ownWriting: JSONValue = [
-            "editable": true, "length": ["min": 12], "not": notLanguage,
-        ]
-
         /// Long in Chinese is a few hundred characters, in English a thousand.
         static let longText: JSONValue = [
             "not": ["is": ["json", "code"]],
             "any": [["script": ["han", "kana", "hangul"], "length": ["min": 260]], ["length": ["min": 900]]],
         ]
 
-        /// An address, or the name of a place. `路` and `区` alone say nothing:
-        /// 思路, 评论区. They count with a house number, or after a city.
-        static let place: JSONValue = [
-            "length": ["max": 120], "lines": ["max": 3],
-            "any": [
-                ["is": "address"],
-                ["regex": #"^\s*\p{Han}{2,}(?:路|街|大道|巷|弄|胡同)\s*\d+\s*(?:号|弄)"#],
-                ["regex": #"^\s*\p{Han}{2,}[省市县州]\p{Han}{2,}[区县镇村路街道巷弄号园城]"#],
-                ["regex": #"^\s*\p{Han}{2,8}(?:机场|火车站|高铁站|地铁站|汽车站|[东南西北]站|博物[馆院]|体育[馆场]|图书馆|美术馆|大桥|故居|古镇|大厦|广场|公园|医院|大学)\s*$"#],
-                ["regex": #"^\s*[\p{Han}\p{Katakana}]{1,4}[都道府県][\p{Han}\p{Katakana}\p{Hiragana}]+[\d−‐-]+\s*$"#],
-            ],
-        ]
-
-        /// A title in the marks Chinese and Japanese put around one. Without
-        /// them, telling a title from a phrase takes a model.
-        static let markedTitle: JSONValue = ["regex": #"^\s*[《『「][^《》『』「」]{1,40}[》』」]\s*$"#]
     }
 }
 

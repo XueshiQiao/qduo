@@ -28,7 +28,7 @@ final class SuggestBankTests: XCTestCase {
     }
 
     /// What only meaning tells; a decision model answers these, not a rule.
-    static let needMeaning: Set<String> = ["explainError", "addToCalendar", "searchTitle"]
+    static let needMeaning: Set<String> = ["explainError", "addToCalendar", "searchTitle", "openMap"]
 
     static func catalog() throws -> (actions: [String: PopBarActionConfig], manifests: [String: PluginManifest]) {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -39,7 +39,7 @@ final class SuggestBankTests: XCTestCase {
         preview.id = "preview"
         return ([
             "lookupWord": D.openURL("Dictionary", "book", "dict://{text}"),
-            "translateToChinese": D.ai("Translate", "character.bubble", D.translatePrompt),
+            "translateToChinese": D.ai("Translate", "character.bubble", D.translatePrompt(languages: ["zh-Hans"])),
             "calculate": D.calculatorAction(),
             "formatJSON": D.transform("JSON", "curlybraces", .jsonPretty),
             "explainCode": D.ai("Code", "chevron.left", ActionTemplates.Prompts.explainCode),
@@ -68,7 +68,7 @@ final class SuggestBankTests: XCTestCase {
         for question in try questions(half) {
             let facts = AppSelectionFacts(text: question.text, appBundleID: nil, linkHint: false, isEditable: false)
             let offered = Set(actions.filter { _, action in
-                SuggestJudge.verdict(BuiltinSuggest.setting(for: action, manifests: manifests), facts: facts,
+                SuggestJudge.verdict(BuiltinSuggest.setting(for: action, manifests: manifests, languages: ["zh-Hans"]), facts: facts,
                                      evaluator: evaluator, deadline: clock() + 1) == .fits
             }.keys)
             let fine = Set(question.suits).union(question.acceptable)

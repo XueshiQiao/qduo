@@ -16,7 +16,7 @@ struct SuggestPageSection: View {
     @State private var jevCheck: String?
 
     var body: some View {
-        let rows = SuggestOverview.rows(actions.actions, manifests: plugins.manifestsByID, languages: PluginLanguage.preferred,
+        let rows = SuggestOverview.rows(actions.actions, manifests: plugins.manifestsByID, languages: UserLanguages.preferred,
                                         isMissing: service.needsWriting)
         let missing = rows.filter { $0.section == .missing }
         Section {
@@ -139,7 +139,7 @@ struct SuggestPageSection: View {
 
     /// "AI 写的 13 个，QDuo 自带的 9 个，通用的 6 个": only what there is.
     private func summary(_ rows: [SuggestOverview.Row]) -> String {
-        [SuggestOverview.Section.ai, .user, .builtin, .noRule, .general].compactMap { section in
+        [SuggestOverview.Section.ai, .user, .builtin, .jev, .general].compactMap { section in
             let count = rows.filter { $0.section == section }.count
             return count == 0 ? nil : String(format: L("suggest.overview.\(section.rawValue)"), count)
         }.joined(separator: L("when.list"))

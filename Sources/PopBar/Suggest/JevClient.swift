@@ -49,6 +49,13 @@ actor JevClient {
     /// How likely each condition holds for `text`, 0 to 1, by the same keys.
     func ask(_ text: String, conditions: [String: String], key: String) async throws -> [String: Double] {
         guard !conditions.isEmpty else { return [:] }
+        // Two actions with one condition are one question.
+        let groups = Dictionary(grouping: conditions.keys, by: { conditions[$0]! })
+        if groups.count < conditions.count {
+            let asked = Dictionary(uniqueKeysWithValues: groups.map { ($0.value.min()!, $0.key) })
+            let found = try await ask(text, conditions: asked, key: key)
+            return conditions.reduce(into: [:]) { $0[$1.key] = found[groups[$1.value]!.min()!] }
+        }
         let sent = String(text.prefix(SuggestPrivacy.sentLength))
         let question = sent + "\u{1F}" + conditions.sorted { $0.key < $1.key }.map { $0.key + "\u{1E}" + $0.value }.joined(separator: "\u{1F}")
         if let known = answers.first(where: { $0.key == question }) { return known.value }

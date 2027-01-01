@@ -153,8 +153,10 @@ struct SuggestWriter {
         Reply with ONE JSON object and nothing else:
         {"general": false, "text": "...", "rule": {...} or null, "yes": ["...", "...", "..."], "no": ["...", "...", "..."]}
 
-        general: true when the action suits almost any text (rewrite, search, copy, ask a model), or when you cannot tell \
-        from the name and instructions what text it is for. Then leave the other fields out.
+        general: true when the action suits almost any text (search, copy, explain, ask a model); when it is the person's \
+        choice rather than the text's (polish, change the tone); when it is a matter of degree or opinion (a text worth \
+        discussing, a clear argument), on which two people would disagree; or when you cannot tell from the name and \
+        instructions what text it is for. Then leave the other fields out.
 
         text: one short sentence in \(sentenceLanguage) saying what the selected text is when this action is useful. Name \
         languages explicitly ("English or Japanese", never "a foreign language"). Describe the text, not the action.
@@ -170,8 +172,10 @@ struct SuggestWriter {
           "all": [conditions]   "any": [conditions]   "not": condition
         Short rules are best. Use length and lines to keep a word apart from a paragraph. Exclude what only looks right: \
         an English-word rule should not accept an address or code.
-        Use null when telling needs understanding, not form: whether a text is a film title, a complaint, a plan. Do not \
-        approximate that with keywords, and do not write a rule that any ordinary short text passes.
+        Use null when the text is a definite kind of thing that only its meaning tells: a film title, an appointment, an \
+        error message. A decision model is then asked whether the selected text is what "text" says, so "text" must say \
+        plainly what the text IS. Do not approximate that with keywords, and do not write a rule that any ordinary short \
+        text passes.
 
         Example, for an action that explains English words:
         {"general": false, "text": "One or two English words", "rule": {"lang": "en", "regex": "^[A-Za-z][a-z'-]+( [a-z'-]+)?$", \
