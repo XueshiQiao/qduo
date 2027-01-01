@@ -15,12 +15,16 @@ import AppKit
 ///         ───────────────────────────────────────────────────────────
 ///         optional: install the skill for local agents   Install · Reveal in Finder
 ///     reference examples, two per row; clicking one copies its whole prompt
+///     creating a plugin: a request to go on with, and two examples
 ///
 /// The prompt carries the path to the guide inside the app (the bundled Agent
 /// Skill), the command line and the config file, so nothing has to be
 /// installed first; it ends with "My request:" for the user to type after.
 /// API keys never leave the Keychain — the prompt tells the agent so.
 struct AISetupPage: View {
+
+    /// Opened to create a plugin (the plus on the Plugins page).
+    var framesPlugins = false
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -49,21 +53,30 @@ struct AISetupPage: View {
         NSPasteboard.general.setString(prompt, forType: .string)
     }
 
-    private var examplePairs: [[AgentPrompt.Example]] {
-        let all = AgentPrompt.examples
-        return stride(from: 0, to: all.count, by: 2).map { Array(all[$0..<min($0 + 2, all.count)]) }
+    private static func pairs(_ all: [AgentPrompt.Example]) -> [[AgentPrompt.Example]] {
+        stride(from: 0, to: all.count, by: 2).map { Array(all[$0..<min($0 + 2, all.count)]) }
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                heroCard
-                examplesSection
+        ScrollViewReader { scroller in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    heroCard
+                    examplesSection
+                    pluginsSection
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 18)
+                .padding(.bottom, 32)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .id(Self.contentID)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 18)
-            .padding(.bottom, 32)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .onAppear {
+                guard framesPlugins else { return }
+                // The plugins are last, so the end of the page. Once it has its
+                // size; before that there is nowhere to go.
+                DispatchQueue.main.async { scroller.scrollTo(Self.contentID, anchor: .bottom) }
+            }
         }
         .navigationTitle(L("page.aiSetup"))
         .toolbar {
@@ -292,34 +305,63 @@ struct AISetupPage: View {
 
     private var examplesSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L("aisetup.examples.title"))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Text(L("aisetup.examples.subtitle"))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.tertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 2)
+            sectionHeader(L("aisetup.examples.title"), L("aisetup.examples.subtitle"))
+            exampleRows(Self.pairs(AgentPrompt.examples.filter { !$0.isPlugin }))
+        }
+    }
 
-            VStack(spacing: 10) {
-                ForEach(Array(examplePairs.enumerated()), id: \.offset) { _, row in
-                    HStack(alignment: .top, spacing: 10) {
-                        ForEach(row) { example in
-                            QuietExampleCard(id: example.id,
-                                             title: L("aisetup.ex.\(example.id).title"),
-                                             symbol: example.symbol,
-                                             preview: example.text(language),
-                                             copyLabel: L("aisetup.copy"),
-                                             copiedLabel: L("aisetup.copied"),
-                                             isCopied: copiedID == example.id,
-                                             onCopy: { copyPrompt(request: example.text(language), id: example.id) })
-                        }
-                        if row.count == 1 { Color.clear.frame(maxWidth: .infinity) }
+    /// Where the plus on the Plugins page leads: the start of a request of one's
+    /// own across the whole width, and two finished ones.
+    private var pluginsSection: some View {
+        let plugins = AgentPrompt.examples.filter(\.isPlugin)
+        return VStack(alignment: .leading, spacing: 10) {
+            sectionHeader(L("aisetup.plugins.title"), L("aisetup.plugins.subtitle"))
+            exampleRows(plugins.prefix(1).map { [$0] } + Self.pairs(Array(plugins.dropFirst())))
+        }
+        .padding(framesPlugins ? 12 : 0)
+        .background {
+            if framesPlugins {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.accentColor.opacity(dark ? 0.12 : 0.07))
+                RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 1.5)
+            }
+        }
+        // The cards stay in line with the ones above.
+        .padding(.horizontal, framesPlugins ? -12 : 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("aisetup.plugins")
+    }
+
+    private static let contentID = "content"
+
+    private func sectionHeader(_ title: String, _ subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+            Text(subtitle)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 2)
+    }
+
+    private func exampleRows(_ rows: [[AgentPrompt.Example]]) -> some View {
+        VStack(spacing: 10) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(row) { example in
+                        QuietExampleCard(id: example.id,
+                                         title: L("aisetup.ex.\(example.id).title"),
+                                         symbol: example.symbol,
+                                         preview: example.text(language),
+                                         copyLabel: L("aisetup.copy"),
+                                         copiedLabel: L("aisetup.copied"),
+                                         isCopied: copiedID == example.id,
+                                         onCopy: { copyPrompt(request: example.text(language), id: example.id) })
                     }
-                    .fixedSize(horizontal: false, vertical: true)
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

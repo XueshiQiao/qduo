@@ -1005,8 +1005,8 @@
 "popbar.tag.plugin" = "Plugin";
 "popbar.tag.pluginOff" = "Plugin off";
 "plugins.page.deletedFromRing" = "Removed from the ring. Add it again in Settings › Actions.";
-"aisetup.ex.pluginGitHub.title" = "Plugin: repo at a glance";
-"aisetup.ex.pluginDictionary.title" = "Plugin: look up a word";
+"aisetup.ex.pluginGitHub.title" = "Example: GitHub repository at a glance";
+"aisetup.ex.pluginDictionary.title" = "Example: look up an English word";
 "popbar.action.calculate" = "Calculate";
 "plugins.page.builtIn" = "Built-in";
 
@@ -1224,3 +1224,6 @@
 "plugins.page.agent.detail" = "Copy the instructions, paste them into an AI agent such as Claude Code or Codex, and say what you need. It writes and installs the plugin; QDuo asks you before installing.";
 "plugins.page.agent.copy" = "Copy Instructions";
 "plugins.page.agent.request" = "Add or manage a QDuo plugin for me. What I need: ";
+"aisetup.plugins.title" = "Create a plugin";
+"aisetup.plugins.subtitle" = "Click a card to copy the full instructions, paste them into an AI agent and add what you need. It writes the plugin; QDuo asks you before installing.";
+"aisetup.ex.pluginOwn.title" = "Create your own plugin";

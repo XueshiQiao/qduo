@@ -32,9 +32,19 @@ final class AppState: ObservableObject {
     /// install). Lives here so the page and the About entry row share one state.
     let moreApps: MoreAppsStore
 
+    /// AI Setup was opened to create a plugin: that part is in sight and framed
+    /// until the user leaves the page.
+    @Published private(set) var showsPluginHelp = false
+
+    func openPluginHelp() {
+        selection = .aiSetup
+        showsPluginHelp = true
+    }
+
     @Published var selection: SettingsPage {
         didSet {
             guard oldValue != selection else { return }
+            if selection != .aiSetup { showsPluginHelp = false }
             Analytics.trackPageOpened(selection.rawValue)
         }
     }

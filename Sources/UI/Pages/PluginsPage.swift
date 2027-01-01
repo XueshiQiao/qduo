@@ -13,6 +13,8 @@ import PluginModel
 struct PluginsPage: View {
     @ObservedObject private var model = PluginRuntime.shared.model
     @ObservedObject var actions: ActionStore
+    /// Opens the part of AI Setup about creating plugins.
+    var createPlugin: () -> Void = {}
     /// What the last removal or reload said.
     @State private var status: PageStatus?
     @State private var hasCopied = false
@@ -42,6 +44,14 @@ struct PluginsPage: View {
         }
         .formStyle(.grouped)
         .navigationTitle(L("page.plugins"))
+        .toolbar {
+            ToolbarItem {
+                Button(action: createPlugin) { Image(systemName: "plus") }
+                    .help(L("aisetup.plugins.title"))
+                    .accessibilityLabel(L("aisetup.plugins.title"))
+                    .accessibilityIdentifier("plugins.toolbarAdd")
+            }
+        }
     }
 
     private func copyRequest() {

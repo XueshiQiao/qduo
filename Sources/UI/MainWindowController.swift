@@ -133,13 +133,13 @@ struct MainView: View {
         case .suggest:    SuggestPage(actions: appState.actions, llm: appState.llm)
         case .actions:    ActionsPage(actions: appState.actions, llm: appState.llm,
                                       openAISetup: { appState.selection = .aiSetup })
-        case .plugins:    PluginsPage(actions: appState.actions)
+        case .plugins:    PluginsPage(actions: appState.actions, createPlugin: appState.openPluginHelp)
         case .history:    HistoryPage()
         case .advanced:   AdvancedPage(store: appState.store)
         case .ocr:        OCRPage(store: appState.store)
         case .models:     ModelsPage(llm: appState.llm)
         case .speech:     SpeechSettingsView()
-        case .aiSetup:    AISetupPage()
+        case .aiSetup:    AISetupPage(framesPlugins: appState.showsPluginHelp)
         // All content and behaviour come from the shared MoreAppsKit package;
         // this app supplies only the title and the store.
         case .moreApps:

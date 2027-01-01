@@ -305,6 +305,8 @@ enum SuggestSelfTest {
                to: report + "/settings-section.png")
         render(AnyView(SuggestOverviewView(actions: state.actions, llm: state.llm, onClose: {}, text: "")), to: report + "/overview-list.png")
         render(AnyView(PluginsPage(actions: state.actions).frame(width: 700, height: 620)), to: report + "/plugins-page.png")
+        render(AnyView(AISetupPage(framesPlugins: true).frame(width: 700, height: 620)), to: report + "/ai-setup-plugins.png")
+        render(AnyView(AISetupPage().frame(width: 700, height: 1400)), to: report + "/ai-setup.png")
         render(AnyView(SuggestOverviewView(actions: state.actions, llm: state.llm, onClose: {}, text: "serendipity")), to: report + "/overview-answer.png")
         try? await Task.sleep(nanoseconds: 2_500_000_000)
         return passed

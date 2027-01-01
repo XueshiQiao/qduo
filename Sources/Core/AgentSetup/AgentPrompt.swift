@@ -82,6 +82,9 @@ enum AgentPrompt {
         let en: String
 
         func text(_ language: Language) -> String { language == .zh ? zh : en }
+
+        /// Shown in a part of its own, which the Plugins page leads to.
+        var isPlugin: Bool { id.hasPrefix("plugin") }
     }
 
     static let examples: [Example] = [
@@ -101,6 +104,10 @@ enum AgentPrompt {
                 zh: "把弹出快捷键设成双击 Option；在终端（我装了哪个就用哪个）和 Excel 里选中文字时不要自动弹出。",
                 en: "Set the popup hotkey to a double tap of Option, and stop the popup from appearing automatically when I select text in my terminal app (whichever I have installed) and in Excel."),
         // Plugins: what the existing kinds cannot do, an agent writes as code.
+        // The first is the start of a request, for the user to go on with.
+        Example(id: "pluginOwn", symbol: "plus",
+                zh: "帮我写一个 \(Brand.name) 插件。我需要的功能：",
+                en: "Write a \(Brand.name) plugin for me. What I need: "),
         Example(id: "pluginGitHub", symbol: "puzzlepiece.extension",
                 zh: "写一个 \(Brand.name) 插件：选中 GitHub 仓库地址或 owner/repo（比如 apple/swift）时，圆环上出现「仓库速览」，点了在面板里显示仓库简介、星数、主要语言和最近一次更新时间。用 GitHub 的公开接口，不需要 Key。先用 cli plugin run 测通，再用开发模式交给 \(Brand.name)，我来确认。",
                 en: "Write a \(Brand.name) plugin: when I select a GitHub repository address or owner/repo (such as apple/swift), a \"Repo at a glance\" action appears on the ring and shows the repository's description, stars, main language and last update in the panel. Use GitHub's public API, no key. Test it with cli plugin run first, then hand it to \(Brand.name) in development mode for me to confirm."),

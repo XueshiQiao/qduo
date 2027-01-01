@@ -1004,8 +1004,8 @@
 "popbar.tag.plugin" = "插件";
 "popbar.tag.pluginOff" = "插件已停用";
 "plugins.page.deletedFromRing" = "已从圆环移除，可在 设置 › 动作 中重新添加。";
-"aisetup.ex.pluginGitHub.title" = "写插件：GitHub 仓库速览";
-"aisetup.ex.pluginDictionary.title" = "写插件：查英文单词";
+"aisetup.ex.pluginGitHub.title" = "示例：GitHub 仓库速览";
+"aisetup.ex.pluginDictionary.title" = "示例：查英文单词";
 "popbar.action.calculate" = "计算";
 "plugins.page.builtIn" = "内置";
 
@@ -1223,3 +1223,6 @@
 "plugins.page.agent.detail" = "复制指令，粘贴到 Claude Code、Codex 等 AI Agent，并说明需要的功能。插件由它编写和安装，安装前会请你确认。";
 "plugins.page.agent.copy" = "复制指令";
 "plugins.page.agent.request" = "帮我添加或管理 QDuo 插件。我需要的功能：";
+"aisetup.plugins.title" = "创建插件";
+"aisetup.plugins.subtitle" = "点击卡片复制完整指令，粘贴给 AI Agent 后补充需要的功能。插件由它编写，安装前会请你确认。";
+"aisetup.ex.pluginOwn.title" = "创建自己的插件";
