@@ -14,7 +14,7 @@
 /* 侧边栏页面 */
 "page.general" = "通用";
 "page.actions" = "动作";
-"page.suggest" = "智能推荐";
+"page.suggest" = "智能推荐动作";
 "page.advanced" = "高级";
 "page.ocr" = "截屏取字";
 "page.speech" = "朗读";
@@ -1119,9 +1119,9 @@
 "tidy.no" = "不用";
 
 /* Recommendation conditions (issue #41) */
-"suggest.page.overview" = "所有动作的条件";
+"suggest.page.overview" = "各动作的推荐条件";
 "suggest.page.show" = "查看…";
-"suggest.overview.title" = "所有动作的条件";
+"suggest.overview.title" = "各动作的推荐条件";
 "suggest.overview.try" = "粘贴文字进行测试";
 "suggest.overview.close" = "完成";
 "suggest.overview.missing" = "缺少条件（%d）";
@@ -1154,11 +1154,12 @@
 "suggest.overview.note" = "仅在本机测试，不使用 Jev";
 "suggest.group.title" = "推荐";
 "suggest.group.empty" = "无推荐";
-"suggest.page.enabled" = "显示推荐";
+"suggest.page.enabled" = "根据选中内容推荐动作";
+"suggest.page.enabled.detail" = "自动识别选中的内容，在弹出菜单中推荐合适的动作。例如选中网址时推荐「打开链接」，选中 JSON 时推荐「格式化 JSON」。";
 "suggest.page.position" = "位置";
 "suggest.page.position.first" = "最前面";
 "suggest.page.position.last" = "最后面";
-"suggest.page.offerOthers" = "包含未添加的动作";
+"suggest.page.offerOthers" = "同时推荐未添加的动作";
 "suggest.jev.title" = "使用 Jev";
 "suggest.jev.detail" = "用于识别规则无法判断的内容，如电影名、地点、日程。每次弹出时，选中文字的前 500 字会发送到 TypeSafe；疑似密码、密钥、证件号和卡号的文字不会发送。";
 "suggest.jev.key" = "API Key";

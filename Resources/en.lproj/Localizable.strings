@@ -15,7 +15,7 @@
 /* Sidebar pages */
 "page.general" = "General";
 "page.actions" = "Actions";
-"page.suggest" = "Recommendations";
+"page.suggest" = "Recommended Actions";
 "page.advanced" = "Advanced";
 "page.ocr" = "Screenshot Text";
 "page.speech" = "Speech";
@@ -1120,9 +1120,9 @@
 "tidy.no" = "No";
 
 /* Recommendation conditions (issue #41) */
-"suggest.page.overview" = "Conditions of all actions";
+"suggest.page.overview" = "When each action is recommended";
 "suggest.page.show" = "Show All…";
-"suggest.overview.title" = "Conditions of All Actions";
+"suggest.overview.title" = "When Each Action Is Recommended";
 "suggest.overview.try" = "Paste text to test";
 "suggest.overview.close" = "Done";
 "suggest.overview.missing" = "Missing (%d)";
@@ -1155,11 +1155,12 @@
 "suggest.overview.note" = "Tested on this Mac only, without Jev";
 "suggest.group.title" = "For This";
 "suggest.group.empty" = "No recommendation";
-"suggest.page.enabled" = "Show recommendations";
+"suggest.page.enabled" = "Recommend actions for the selected text";
+"suggest.page.enabled.detail" = "QDuo recognises what is selected and puts the actions that suit it in the popup: “Open Link” for a web address, “Format JSON” for JSON.";
 "suggest.page.position" = "Position";
 "suggest.page.position.first" = "First";
 "suggest.page.position.last" = "Last";
-"suggest.page.offerOthers" = "Include actions not in my list";
+"suggest.page.offerOthers" = "Also recommend actions not in my list";
 "suggest.jev.title" = "Use Jev";
 "suggest.jev.detail" = "Recognises what rules cannot, such as film titles, places and events. Each time the popup opens, the first 500 characters of the selection are sent to TypeSafe. Text that looks like a password, key, ID or card number is not sent.";
 "suggest.jev.key" = "API key";

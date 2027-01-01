@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Settings › Recommendations: what the popup shows, Jev, and the conditions.
-/// Captions only where leaving one out would mislead: what is sent to Jev.
+/// Settings › Recommended Actions: what the popup shows, Jev, and the
+/// conditions. Two captions: what this is, which the name alone did not tell
+/// (user 2027-01-01), and what is sent to Jev.
 struct SuggestPage: View {
 
     @ObservedObject var actions: ActionStore
@@ -34,7 +35,7 @@ struct SuggestPage: View {
     private var popup: some View {
         Section {
             Toggle(isOn: setting(\.isOn)) {
-                iconLabel("sparkles", .purple, L("suggest.page.enabled"))
+                featureLabel("sparkles", .purple, L("suggest.page.enabled"), L("suggest.page.enabled.detail"))
             }
             if SuggestPreferences.isOn {
                 Picker(selection: setting(\.isLast)) {
