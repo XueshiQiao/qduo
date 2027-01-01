@@ -324,12 +324,38 @@ final class PopBarPanel {
         }
     }
 
-    /// Recommendations that came a moment later. Nothing moves: the button is
-    /// there already, and only lights up.
+    /// Recommendations that came a moment later, with the pointer already at the
+    /// buttons, so none of them may move: the button that is there lights up,
+    /// and on a capsule without one it is added at the right end.
     func replaceSuggestions(_ group: PopBarActionConfig) {
-        guard isShowingActions, let index = model.actions.firstIndex(where: \.isSuggestGroup) else { return }
+        guard isShowingActions else { return }
+        if let index = model.actions.firstIndex(where: \.isSuggestGroup) {
+            model.objectWillChange.send()
+            model.actions[index] = group
+            return
+        }
+        guard !model.style.isWheel, group.hasChildren else { return }
         model.objectWillChange.send()
-        model.actions[index] = group
+        model.actions.append(group)
+        DispatchQueue.main.async { [weak self] in self?.growToTheRight() }
+    }
+
+    /// The window as wide as its buttons now are, its left edge where it was.
+    /// With no room on the screen the new button goes again.
+    private func growToTheRight() {
+        guard panel.isVisible, isShowingActions, let content = panel.contentView else { return }
+        content.layoutSubtreeIfNeeded()
+        let size = content.fittingSize
+        let origin = panel.frame.origin
+        if let screen = panel.screen, origin.x + size.width > screen.visibleFrame.maxX {
+            model.objectWillChange.send()
+            model.actions.removeAll(where: \.isSuggestGroup)
+            return
+        }
+        repositioning = true
+        panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        repositioning = false
+        lastFitHeight = size.height
     }
 
     #if DEBUG

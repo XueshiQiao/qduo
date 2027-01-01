@@ -162,7 +162,8 @@ enum SuggestSelfTest {
             shown[text] = (actions, worked)
             let names = worked.suggestion.actions.map { $0.title + ($0.id == worked.suggestion.bestID ? "*" : "") }.joined(separator: " / ")
             print("note \(text.prefix(24)) [\(worked.context.textClass)] → \(names.isEmpty ? "nothing" : names)\(worked.suggestion.isClear ? " (opens)" : ""), \(String(format: "%.1f", taken)) ms\(jev)")
-            if actions.filter(\.isSuggestGroup).count != 1 { print("FAIL no button"); passed = false }
+            let wanted = names.isEmpty && !PopBarPreferences.style.isWheel ? 0 : 1
+            if actions.filter(\.isSuggestGroup).count != wanted { print("FAIL the button"); passed = false }
             if names.isEmpty == wantsAny { print("     unexpected"); if !wantsAny { passed = false } }
         }
         for style in PopBarStyle.allCases {
@@ -172,13 +173,19 @@ enum SuggestSelfTest {
                 model.loadAppearance()
                 model.style = style
                 model.drawsDonutInline = true
-                model.actions = actions
+                model.actions = SuggestRing.placing(worked.suggestion, in: actions, isLast: false, keepsEmpty: style.isWheel, manifests: [:])
                 model.opensSuggestions = worked.suggestion.isClear
                 model.headlineID = worked.suggestion.isClear ? worked.suggestion.bestID : nil
                 render(AnyView(PopBarContentView(model: model).padding(20)), to: report + "/button-\(style.rawValue)-\(name).png")
             }
         }
         render(AnyView(ActionsPage(actions: state.actions, llm: state.llm).frame(width: 700, height: 1500)), to: report + "/actions-page.png")
+        let json = PopBarPanelModel()
+        json.style = .capsule
+        json.resultForm = .json
+        json.streamingText = (try? TextTransform.jsonPretty.apply(#"{"name":"QDuo","price":25,"tags":["mac","tool"]}"#).get()) ?? "failed"
+        json.phase = .result(json.streamingText)
+        render(AnyView(PopBarContentView(model: json).padding(20)), to: report + "/result-json.png")
         render(AnyView(Form { SuggestPageSection(actions: state.actions, llm: state.llm) }.formStyle(.grouped).frame(width: 700, height: 620)),
                to: report + "/settings-section.png")
         render(AnyView(SuggestOverviewView(actions: state.actions, llm: state.llm, onClose: {}, text: "")), to: report + "/overview-list.png")

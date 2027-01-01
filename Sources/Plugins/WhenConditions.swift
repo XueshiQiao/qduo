@@ -58,7 +58,8 @@ final class WhenGate {
             DispatchQueue.main.async {
                 guard let self, self.generation == mine else { return }
                 guard let worked, let request else { return show(shown, nil) }
-                show(SuggestRing.placing(worked.suggestion, in: shown, isLast: request.isLast, manifests: manifests), worked)
+                show(SuggestRing.placing(worked.suggestion, in: shown, isLast: request.isLast, keepsEmpty: request.keepsEmpty,
+                                         manifests: manifests), worked)
             }
         }
     }

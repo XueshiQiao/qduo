@@ -252,6 +252,7 @@ final class PopBarSession {
             generation == session.panelGeneration && action0 == session.actionGeneration
         }
         panel.model.resultIsFinalOutput = false
+        panel.model.resultForm = .markdown
         panel.model.notice = nil
         panel.model.comparison = nil
         panel.model.userScrolledResult = false   // a new result is followed again
@@ -545,6 +546,7 @@ final class PopBarSession {
             panel.model.resultIsFinalOutput = false
             panel.applyPhase(.result(output))
         case .output(let output):
+            panel.model.resultForm = ResultForm(of: action)
             deliver(output, as: action.outputMode, input: input)
         case .openExternal(let url):
             // Dismiss first, as for Finder: the other app comes forward.

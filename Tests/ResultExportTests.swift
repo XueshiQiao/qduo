@@ -58,4 +58,18 @@ final class ResultExportTests: XCTestCase {
         let md = "- 外层\n  - 里层\n- 第二\n\n| a | b |\n|---|---|\n| 1 | 2 |"
         XCTAssertEqual(ResultExport(markdown: md).plain, "- 外层\n  - 里层\n- 第二\n\na\tb\n1\t2")
     }
+
+    // MARK: Text that is not Markdown
+
+    func testTextFromALocalToolIsNotMarkdown() {
+        XCTAssertEqual(ResultForm(of: DefaultActions.transform("x", "x", .jsonPretty)), .json)
+        XCTAssertEqual(ResultForm(of: DefaultActions.transform("x", "x", .sortLines)), .plain)
+        XCTAssertEqual(ResultForm(of: DefaultActions.transform("x", "x", .count)), .markdown)
+        XCTAssertEqual(ResultForm(of: DefaultActions.ai("x", "x", "p")), .markdown)
+    }
+
+    func testACodeBlockKeepsIndentationAndCannotBeEndedFromInside() {
+        XCTAssertEqual(ResultForm.codeBlock("{\n  \"a\": 1\n}", language: "json"), "```json\n{\n  \"a\": 1\n}\n```")
+        XCTAssertTrue(ResultForm.codeBlock("\"```\"", language: "json").hasPrefix("````json\n"))
+    }
 }

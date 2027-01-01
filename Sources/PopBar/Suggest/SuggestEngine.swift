@@ -96,6 +96,8 @@ final class SuggestEngine: ObservableObject {
         let habits: SuggestHabits
         let isLast: Bool
         let offersOthers: Bool
+        /// The button stays with nothing in it (the ring styles).
+        let keepsEmpty: Bool
         let languages: [String]
         /// Every action, also those not shown.
         let all: [PopBarActionConfig]
@@ -105,6 +107,7 @@ final class SuggestEngine: ObservableObject {
     func request(for actions: [PopBarActionConfig]) -> Request? {
         guard SuggestPreferences.isOn else { return nil }
         return Request(habits: habits, isLast: SuggestPreferences.isLast, offersOthers: SuggestPreferences.offersOthers,
+                       keepsEmpty: PopBarPreferences.style.isWheel,
                        languages: PluginLanguage.preferred, all: actions)
     }
 

@@ -14,11 +14,13 @@ enum SuggestRing {
         return group
     }
 
-    /// The first ring with the button in it. It is there with nothing to
-    /// recommend too: a button that comes and goes would move all the others.
-    static func placing(_ suggestion: Suggestion, in actions: [PopBarActionConfig], isLast: Bool,
+    /// The first ring with the button in it. `keepsEmpty`: it is there with
+    /// nothing to recommend too. On a ring, one slice less turns all the others
+    /// to another angle; on the capsule an empty button is only in the way.
+    static func placing(_ suggestion: Suggestion, in actions: [PopBarActionConfig], isLast: Bool, keepsEmpty: Bool,
                         manifests: [String: PluginManifest]) -> [PopBarActionConfig] {
         let rest = actions.filter { $0.id != groupID && !moves($0, manifests: manifests) }
+        if suggestion.actions.isEmpty, !keepsEmpty { return rest }
         return isLast ? rest + [group(suggestion)] : [group(suggestion)] + rest
     }
 

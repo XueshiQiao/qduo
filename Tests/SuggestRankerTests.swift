@@ -94,7 +94,7 @@ final class SuggestRankerTests: XCTestCase {
                                            facts: facts("(12+3)*4"), evaluator: evaluator, deadline: clock() + 2)
         XCTAssertEqual(found.map(\.verdict), [.fits])
         XCTAssertTrue(found[0].isSpecific)
-        XCTAssertEqual(SuggestRing.placing(Suggestion(), in: [sum], isLast: false, manifests: manifests).map(\.id), [SuggestRing.groupID])
+        XCTAssertEqual(SuggestRing.placing(Suggestion(), in: [sum], isLast: false, keepsEmpty: true, manifests: manifests).map(\.id), [SuggestRing.groupID])
     }
 
     // MARK: The button
@@ -129,16 +129,24 @@ final class SuggestRankerTests: XCTestCase {
         let found = worked("serendipity", ring)
         XCTAssertEqual(found.suggestion.actions.map(\.id), ["word"])
         XCTAssertTrue(found.suggestion.isClear)
-        let placed = SuggestRing.placing(found.suggestion, in: ring, isLast: false, manifests: [:])
+        let placed = SuggestRing.placing(found.suggestion, in: ring, isLast: false, keepsEmpty: true, manifests: [:])
         XCTAssertEqual(placed.map(\.id), [SuggestRing.groupID, "outer", "group"])
         XCTAssertEqual(placed[0].children.map(\.id), ["word"])
         XCTAssertEqual(placed[2].children.count, 2, "a copy: the action stays in its group")
     }
 
     func testTheButtonKeepsItsPlaceWithNothingInIt() {
-        let placed = SuggestRing.placing(worked("今天下午开会", ring).suggestion, in: ring, isLast: true, manifests: [:])
+        let placed = SuggestRing.placing(worked("今天下午开会", ring).suggestion, in: ring, isLast: true, keepsEmpty: true, manifests: [:])
         XCTAssertEqual(placed.map(\.id), ["outer", "group", SuggestRing.groupID])
         XCTAssertTrue(placed[2].children.isEmpty)
+    }
+
+    func testOnTheCapsuleAnEmptyButtonIsNotThere() {
+        func ids(_ text: String) -> [String] {
+            SuggestRing.placing(worked(text, ring).suggestion, in: ring, isLast: false, keepsEmpty: false, manifests: [:]).map(\.id)
+        }
+        XCTAssertEqual(ids("今天下午开会"), ["outer", "group"])
+        XCTAssertEqual(ids("serendipity"), [SuggestRing.groupID, "outer", "group"])
     }
 
     func testJevsAnswersAreAdded() {

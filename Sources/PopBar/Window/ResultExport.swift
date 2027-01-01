@@ -131,3 +131,35 @@ private struct PlainWriter {
         }.joined()
     }
 }
+
+/// How a result's text is to be read. Markdown drops the spaces a line starts
+/// with and takes `**` and `#` for marks: right for a model's answer, wrong for
+/// text a local tool made (JSON lost its indentation, 2027-01-01).
+enum ResultForm: Equatable {
+    case markdown
+    /// Exactly as it is.
+    case plain
+    /// Exactly as it is, as code.
+    case json
+
+    init(of action: PopBarActionConfig) {
+        guard action.kind == .transform else { self = .markdown; return }
+        switch action.op.flatMap(TextTransform.init(rawValue:)) {
+        case .jsonPretty, .jsonMinify: self = .json
+        case .count, nil: self = .markdown   // a report about the text, laid out for the panel
+        default: self = .plain
+        }
+    }
+
+    /// `text` as a Markdown code block. The fence is longer than any row of
+    /// backticks in the text, so nothing in it can end the block.
+    static func codeBlock(_ text: String, language: String) -> String {
+        var longest = 0, row = 0
+        for character in text {
+            row = character == "`" ? row + 1 : 0
+            longest = max(longest, row)
+        }
+        let fence = String(repeating: "`", count: max(3, longest + 1))
+        return fence + language + "\n" + text + "\n" + fence
+    }
+}

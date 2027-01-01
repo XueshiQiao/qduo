@@ -139,6 +139,8 @@ final class PopBarPanelModel: ObservableObject {
     /// produced — not an error message, and not an answer still streaming in.
     /// Only that is offered for Replace.
     @Published var resultIsFinalOutput = false
+    /// How the showing result's text is to be read.
+    @Published var resultForm: ResultForm = .markdown
     /// A one-line note under the toolbar, e.g. why a result could not be put back.
     /// Cleared whenever the popup shows something new.
     @Published var notice: String?
@@ -317,7 +319,7 @@ struct PopBarContentView: View {
     /// Whether Copy and Replace treat the result as Markdown and leave its marks
     /// out. Not for a compared result: that is a rewrite of the user's own text
     /// and goes back exactly as written.
-    private var resultIsMarkdown: Bool { model.comparison == nil }
+    private var resultIsMarkdown: Bool { model.comparison == nil && model.resultForm == .markdown }
 
     private func resultPanel(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -379,6 +381,11 @@ struct PopBarContentView: View {
                         }
                         if let comparison = model.comparison, model.compareView == .diff {
                             ComparisonView(comparison: comparison, fontSize: model.resultFontSize)
+                        } else if model.resultForm == .plain, !text.isEmpty {
+                            Text(text)
+                                .font(.system(size: model.resultFontSize))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .textSelection(.enabled)
                         } else if text.isEmpty && model.pluginImage != nil {
                             EmptyView()
                         } else if text.isEmpty {
@@ -396,7 +403,8 @@ struct PopBarContentView: View {
                             // copies the RAW `text`, not this rendered view.
                             // A single line break between two lines of prose is a
                             // new paragraph on screen (ResultParagraphs).
-                            Markdown(ResultParagraphs.splittingLines(text))
+                            Markdown(model.resultForm == .json ? ResultForm.codeBlock(text, language: "json")
+                                                               : ResultParagraphs.splittingLines(text))
                                 .markdownTheme(.result(baseSize: model.resultFontSize))
                                 .markdownCodeSyntaxHighlighter(ResultCodeHighlighter())
                                 // Any other single line break (in a list item,
