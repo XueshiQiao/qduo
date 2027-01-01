@@ -30,6 +30,8 @@ public indirect enum Condition: Equatable, Sendable {
     case app([String])
     /// The selection carries a link (in the text or resolved by QDuo).
     case link(Bool)
+    /// The selection is in a place that can be typed into, so it can be rewritten.
+    case editable(Bool)
     /// A function exported by the plugin's `conditions.js`.
     case js(String)
 
@@ -39,7 +41,7 @@ public indirect enum Condition: Equatable, Sendable {
         case .all(let children), .any(let children): return children.reduce(into: []) { $0.formUnion($1.jsFunctionNames) }
         case .not(let child): return child.jsFunctionNames
         case .js(let name): return [name]
-        case .lang, .script, .isKind, .hasKind, .regex, .length, .lines, .app, .link: return []
+        case .lang, .script, .isKind, .hasKind, .regex, .length, .lines, .app, .link, .editable: return []
         }
     }
 }
@@ -50,6 +52,8 @@ public enum TextScript: String, Sendable, CaseIterable {
 
 public enum TextKind: String, Sendable, CaseIterable {
     case url, email, phone, date, address, path, number
+    /// Told from the text's shape (`TextShape`).
+    case math, json, code
 }
 
 /// Reads a `when` value.
@@ -63,7 +67,7 @@ public enum TextKind: String, Sendable, CaseIterable {
 ///  - `script`: a string, an array, or `{"of": [...], "only": true}`;
 ///  - `regex`: a pattern string, or `{"pattern": "...", "flags": "i"}`;
 ///  - `length`, `lines`: `{"min": n, "max": n}` with at least one bound, both ≥ 0, min ≤ max;
-///  - `link`: a boolean; `js`: a function name.
+///  - `link`, `editable`: a boolean; `js`: a function name.
 public struct ConditionParser: Sendable {
     /// False for ordinary (non-plugin) actions: `js` leaves are an error.
     public var allowJS: Bool
@@ -162,6 +166,9 @@ struct ConditionWalk {
         case "link":
             guard case .bool(let b) = value else { error(path, .wrongType, ["boolean", value.typeName]); return nil }
             return .link(b)
+        case "editable":
+            guard case .bool(let b) = value else { error(path, .wrongType, ["boolean", value.typeName]); return nil }
+            return .editable(b)
         case "js":
             return js(value, path: path)
         default:

@@ -179,6 +179,16 @@ enum ConfigSchema {
           "additionalProperties": true
         },
 
+        "suggest": {
+          "type": "object",
+          "description": "Recommending actions that suit the selection. Each action's own condition is its suggest field.",
+          "properties": {
+            "autoWrite": { "type": "boolean",
+              "description": "When an action is added or changed, have the default model write its suggest from what the action does. The action's name and prompt are sent, never a selection. Default true." }
+          },
+          "additionalProperties": true
+        },
+
         "history": {
           "type": "object",
           "description": "The History page: every action run from the popup, kept on this Mac only (~/Library/Application Support/<baseID>/history.sqlite).",
@@ -319,8 +329,20 @@ enum ConfigSchema {
             "action": { "type": "string",
               "description": "For \\"plugin\\": the id of the action in the plugin's manifest (its actions[].id)." },
             "when": {
-              "description": "When the action shows up in the popup (any kind). Absent = always; for a plugin action, absent = the manifest's own when. A condition: an object of tests (several keys = all of them), or an array (all of them). Tests: all / any (arrays), not (one condition), lang (\\"en\\", [\\"ja\\",\\"zh-Hans\\"]), script (\\"han\\"…, or {\\"of\\": […], \\"only\\": true}), is / has (url, email, phone, date, address, path, number), regex (a pattern, or {\\"pattern\\", \\"flags\\": \\"i\\"}), length / lines ({\\"min\\", \\"max\\"}), app (bundle ids), link (true/false), js (a function in a plugin's conditions.js; plugin actions only). A test that cannot be decided in time counts as unknown, and the action is shown.",
+              "description": "When the action shows up in the popup (any kind). Absent = always; for a plugin action, absent = the manifest's own when. A condition: an object of tests (several keys = all of them), or an array (all of them). Tests: all / any (arrays), not (one condition), lang (\\"en\\", [\\"ja\\",\\"zh-Hans\\"]), script (\\"han\\"…, or {\\"of\\": […], \\"only\\": true}), is / has (url, email, phone, date, address, path, number, math, json, code), regex (a pattern, or {\\"pattern\\", \\"flags\\": \\"i\\"}), length / lines ({\\"min\\", \\"max\\"}), app (bundle ids), link (true/false), editable (true/false: whether the selection is somewhere that can be typed into), js (a function in a plugin's conditions.js; plugin actions only). A test that cannot be decided in time counts as unknown, and the action is shown.",
               "type": ["object", "array"] },
+            "suggest": {
+              "description": "When the action is worth recommending for a selection (any kind). Never hides the action; that is what when does. false = never recommend. An object: text (one sentence saying what the selected text is then, shown in Settings and to be read by people), rule (a condition written like when, without js; leave it out when a rule cannot tell, such as whether a text is a film title), examples ({\\"yes\\": [texts the rule must accept], \\"no\\": [texts it must reject]}), source (\\"ai\\" or \\"user\\": who wrote it) and madeFrom (written by the app; leave it out). Absent = the built-in condition for that kind of action, or none.",
+              "type": ["object", "boolean"],
+              "properties": {
+                "text": { "type": "string" },
+                "rule": { "type": ["object", "array"] },
+                "examples": { "type": "object", "properties": {
+                  "yes": { "type": "array", "items": { "type": "string" } },
+                  "no": { "type": "array", "items": { "type": "string" } } } },
+                "source": { "type": "string" },
+                "madeFrom": { "type": "string" }
+              } },
             "output": { "type": "string", "enum": ["panel", "compare", "replace", "append", "copy"],
               "description": "For ai, transform, shortcut, script, systemTranslate and plugin: where the result goes. panel (default) shows it in the popup, which offers a Replace button; compare shows the selection above the result with the changes marked, then Replace; replace puts it in place of the selection; append puts it after the selection; copy puts it on the clipboard." },
             "targetLanguage": { "type": "string",

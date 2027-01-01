@@ -45,10 +45,12 @@ struct ActionsPage: View {
                         })
                 }
             }
+            TidyHintSection(actions: actions)
             actionsSection
             // Only shown once such an action exists — a setting for a feature you
             // are not using is noise.
             if hasWebPreviewAction { webPreviewSection }
+            SuggestPageSection(actions: actions, llm: llm)
         }
         .formStyle(.grouped)
         .navigationTitle(L("page.actions"))
@@ -76,6 +78,7 @@ struct ActionsPage: View {
                     actions.add(saved)
                     Analytics.trackActionAdded(kind: saved.kind.rawValue, from: editingSource ?? .custom)
                 }
+                SuggestService.shared.actionSaved(saved, store: actions, llm: llm)
                 editingAction = nil
             } onCancel: {
                 editingAction = nil

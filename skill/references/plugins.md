@@ -250,12 +250,13 @@ A tree of tests on the selection. Several keys in one object = all of them.
 ```json
 { "lang": ["en", "ja"] }
 { "is": "url" }                                  // the whole selection is a URL
-{ "has": "email" }                               // contains one; also url, phone, date, address, path, number
+{ "has": "email" }                               // contains one; also url, phone, date, address, path, number, math, json, code
 { "length": { "min": 1, "max": 2000 }, "lines": { "max": 1 } }
 { "script": { "of": ["han"], "only": true } }
 { "regex": { "pattern": "^[A-Z]+-\\d+$", "flags": "i" } }
 { "app": ["com.apple.Safari", "com.google.Chrome"] }
 { "link": true }
+{ "editable": true }                             // the selection is somewhere that can be typed into
 { "any": [ { "is": "url" }, { "app": "com.apple.Safari" } ] }
 { "not": { "lang": "zh" } }
 { "js": "isIssueNumber" }                        // a function in conditions.js
@@ -267,6 +268,10 @@ in a separate process with nothing else available (no fetch, no timers, no
 memory between calls) and must answer within 10 ms. A test that cannot be
 decided in time, or a function that throws, counts as unknown, and **unknown
 shows the action**. Test with `cli plugin run . <action> --when --text …`.
+
+An action may also have `"suggest": { "text": "…" or {"en": "…", "zh-Hans": "…"},
+"rule": <a tree as above, without js> }`: when QDuo may recommend it. `rule` is
+required; `"suggest": false` means never. The user's own `suggest` wins.
 
 A ring action may carry its own `when` (any kind of action may); a plugin
 action without one uses the manifest's.

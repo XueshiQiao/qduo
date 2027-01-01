@@ -42,6 +42,9 @@ public protocol SelectionFacts: AnyObject {
     var lineCount: Int { get }
     var appBundleID: String? { get }
     var hasLink: Bool { get }
+    /// Whether the selection can be rewritten where it is. Nil when unknown (a
+    /// popup not opened from a selection, an app that does not say).
+    var isEditable: Bool? { get }
     /// Whether the text is in `language` (rules: research doc, section 3). Nil when
     /// it cannot be told by `deadline`.
     func isLanguage(_ language: String, deadline: TimeInterval) -> Bool?
@@ -310,6 +313,8 @@ final class EvaluationRun {
             }
         case .link(let wanted):
             return timed { facts.hasLink == wanted ? .yes : .no }
+        case .editable(let wanted):
+            return timed { facts.isEditable.map { $0 == wanted ? .yes : .no } ?? .unknown(.unavailable) }
         case .js(let name):
             return timed { jsAnswer(name) }
         }

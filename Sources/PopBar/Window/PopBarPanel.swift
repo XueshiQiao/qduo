@@ -311,6 +311,17 @@ final class PopBarPanel {
         }
     }
 
+    /// Other actions in a popup that is already open (the selection under it
+    /// grew): the same place and no entrance, only the size follows.
+    func refreshActions(_ actions: [PopBarActionConfig]) {
+        submenu.close()
+        model.actions = actions
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.panel.isVisible, self.isShowingActions else { return }
+            self.fitAndPlace()
+        }
+    }
+
     #if DEBUG
     /// Under the visible popup: the ring's bottom for the wheel styles (the
     /// window is a larger square that leaves room for the submenu ring), the

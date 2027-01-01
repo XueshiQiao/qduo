@@ -93,6 +93,8 @@ final class CLISelectionFacts: SelectionFacts {
     let lineCount: Int
     let appBundleID: String?
     let hasLink: Bool
+    /// The command line has no document to look at.
+    let isEditable: Bool? = nil
     private let dominant: String?
 
     init(options: RunOptions) {
@@ -143,6 +145,8 @@ final class CLISelectionFacts: SelectionFacts {
             return whole ? looksLikePath(Substring(trimmed)) : trimmed.split(whereSeparator: \.isWhitespace).contains(where: looksLikePath)
         case .number:
             return whole ? Double(trimmed.replacingOccurrences(of: ",", with: "")) != nil : trimmed.contains(where: \.isNumber)
+        case .math, .json, .code:
+            return whole ? TextShape.isWhole(kind, trimmed) : TextShape.contains(kind, trimmed)
         }
     }
 

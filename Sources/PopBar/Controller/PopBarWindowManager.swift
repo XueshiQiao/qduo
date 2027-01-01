@@ -79,11 +79,23 @@ final class PopBarWindowManager {
     /// Refresh the transient window's captured selection in place (double→triple-
     /// click growing the same selection). No hide/reposition → no flicker, so the
     /// window's anchor is left untouched (it stays where it was placed).
+    ///
+    /// The text changes at once; then every `when` is worked out again for it. A
+    /// word grown into a line may be a different kind of text, and the ring would
+    /// otherwise keep the actions that suited the word. The ring is only touched
+    /// when the answer differs.
     func refreshTransientSelection(text: String, url: URL?, source: SelectionSource?, element: AXUIElement? = nil,
-                                   origin: HistoryOrigin? = nil, linked: LinkedText? = nil) {
+                                   actions: [PopBarActionConfig], origin: HistoryOrigin? = nil, linked: LinkedText? = nil) {
         guard transient.isShowingActions else { return }
         transient.refreshSelection(text: text, url: url, source: source, element: element, origin: origin,
                                    linked: linked)
+        let session = transient
+        WhenGate.shared.resolve(actions, text: text, appBundleID: origin?.appBundleID,
+                                linkHint: url != nil || !(linked?.urls.isEmpty ?? true),
+                                isEditable: source?.isEditable) { [weak session] shown in
+            guard let session, session.isShowingActions else { return }
+            session.refreshActions(shown)
+        }
     }
 
     /// Show (or recycle) the transient window for a new selection. Works regardless
@@ -103,13 +115,15 @@ final class PopBarWindowManager {
             let placed = PopBarPreferences.style.isWheel ? anchor : self.offsetAwayFromPinned(anchor)
             self.transient.show(text: text, url: url, source: source, element: element, anchor: placed, actions: shown,
                                 origin: origin, linked: linked)
+            PopupCounter.count(text: text, origin: origin)
         }
         guard applyConditions else {
             WhenGate.shared.invalidate()
             return present(actions)
         }
         WhenGate.shared.resolve(actions, text: text, appBundleID: origin?.appBundleID,
-                                linkHint: url != nil || !(linked?.urls.isEmpty ?? true), show: present)
+                                linkHint: url != nil || !(linked?.urls.isEmpty ?? true),
+                                isEditable: source?.isEditable, show: present)
     }
 
     /// Show the transient window for text that came with a request to run one

@@ -46,7 +46,7 @@ final class HistoryStore {
     }
 
     /// The newest schema this build knows. See `migrations`.
-    static let schemaVersion: Int32 = 1
+    static let schemaVersion: Int32 = 2
 
     let url: URL
     private let queue = DispatchQueue(label: "HistoryStore", qos: .utility)
@@ -158,10 +158,56 @@ final class HistoryStore {
                 if n < 500 { break }
             }
             if self.hasFullTextIndex { _ = self.exec("INSERT INTO history_fts(history_fts) VALUES('rebuild')") }
+            _ = self.exec("DELETE FROM popup_count")
             _ = self.exec("VACUUM")
             Self.log.info("history cleared")
             self.notifyChanged()
             self.finish(completion)
+        }
+    }
+
+    // MARK: - Counts
+
+    /// 20270101: a day as people here see it, which is what a count is kept by.
+    static func day(of date: Date) -> Int64 {
+        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+        return Int64((parts.year ?? 0) * 10_000 + (parts.month ?? 0) * 100 + (parts.day ?? 0))
+    }
+
+    /// One more popup over this sort of text in this app.
+    func countPopup(textClass: String, appBundleID: String?, at date: Date) {
+        queue.async {
+            guard self.open(), let stmt = self.prepare("""
+            INSERT INTO popup_count (day, text_class, app_bundle_id, popups) VALUES (?, ?, ?, 1)
+            ON CONFLICT (day, text_class, app_bundle_id) DO UPDATE SET popups = popups + 1
+            """) else { return }
+            defer { sqlite3_finalize(stmt) }
+            self.bind([.int(Self.day(of: date)), .text(textClass), .text(appBundleID ?? "")], to: stmt)
+            if sqlite3_step(stmt) != SQLITE_DONE { self.logError("count popup") }
+        }
+    }
+
+    /// Popups since `date`, by sort of text.
+    func popupCounts(since date: Date) async -> [String: Int] {
+        await counted("SELECT text_class, SUM(popups) FROM popup_count WHERE day >= ? GROUP BY text_class", Self.day(of: date))
+    }
+
+    /// Runs since `date`, by action id.
+    func actionCounts(since date: Date) async -> [String: Int] {
+        await counted("SELECT action_id, COUNT(*) FROM history WHERE created_at >= ? AND action_id IS NOT NULL GROUP BY action_id",
+                      Int64(date.timeIntervalSince1970 * 1000))
+    }
+
+    private func counted(_ sql: String, _ from: Int64) async -> [String: Int] {
+        await onQueue { [self] in
+            guard open(), let stmt = prepare(sql) else { return [:] }
+            defer { sqlite3_finalize(stmt) }
+            bind([.int(from)], to: stmt)
+            var out: [String: Int] = [:]
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                if let name = Self.text(stmt, 0) { out[name] = Int(sqlite3_column_int64(stmt, 1)) }
+            }
+            return out
         }
     }
 
@@ -518,6 +564,18 @@ final class HistoryStore {
                 Self.log.warn("FTS5 trigram index unavailable — continuing without it")
             }
             return true
+        case 2:
+            // How many popups there were, clicked or not (`PopupCounter`). Counts
+            // only: no text, and nothing that leads back to one.
+            return exec("""
+            CREATE TABLE IF NOT EXISTS popup_count (
+              day INTEGER NOT NULL,
+              text_class TEXT NOT NULL,
+              app_bundle_id TEXT NOT NULL DEFAULT '',
+              popups INTEGER NOT NULL DEFAULT 0,
+              PRIMARY KEY (day, text_class, app_bundle_id)
+            ) WITHOUT ROWID
+            """)
         default:
             return false
         }

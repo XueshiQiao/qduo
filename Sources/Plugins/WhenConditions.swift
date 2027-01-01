@@ -23,7 +23,7 @@ final class WhenGate {
     /// Main only. `show` runs on main with the actions to show, unless a newer
     /// call or `invalidate` came first. Without any condition it runs at once.
     func resolve(_ actions: [PopBarActionConfig], text: String, appBundleID: String?, linkHint: Bool,
-                 show: @escaping ([PopBarActionConfig]) -> Void) {
+                 isEditable: Bool? = nil, show: @escaping ([PopBarActionConfig]) -> Void) {
         invalidate()
         let manifests = PluginRuntime.shared.model.manifestsByID
         let actions = PluginRing.shown(actions, manifests: manifests, switchedOff: PluginSettings.switchedOff())
@@ -33,7 +33,7 @@ final class WhenGate {
         let regex = self.regex
         let runtime = PluginRuntime.shared
         queue.async { [weak self] in
-            let facts = AppSelectionFacts(text: text, appBundleID: appBundleID, linkHint: linkHint)
+            let facts = AppSelectionFacts(text: text, appBundleID: appBundleID, linkHint: linkHint, isEditable: isEditable)
             let evaluator = ConditionEvaluator(now: { ProcessInfo.processInfo.systemUptime }, regex: regex)
             let shown = WhenFilter.filter(actions, manifests: manifests, facts: facts, evaluator: evaluator,
                                           runner: { raw in

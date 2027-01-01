@@ -73,6 +73,13 @@ final class ActionStore: ObservableObject {
         save()
     }
 
+    /// Do what a hint on the Actions page offers (`TidyHint`).
+    func follow(_ hint: TidyHint) {
+        guard let updated = hint.applied(to: actions) else { return }
+        actions = updated
+        save()
+    }
+
     // MARK: - CRUD
 
     func add(_ action: PopBarActionConfig) { actions.append(action); save() }

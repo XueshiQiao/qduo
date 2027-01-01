@@ -1,0 +1,228 @@
+import Foundation
+import Conditions
+
+/// Has the user's own model write an action's `suggest` from what the action
+/// does, and checks the answer before anybody sees it.
+///
+///     ask the model for a sentence, a rule and example texts
+///     the rule must parse, and must answer its own examples correctly
+///         it does     → done
+///         it does not → tell the model what was wrong and ask once more
+///         still wrong → the sentence alone, without a rule
+///
+/// Sent: the action's name, kind and prompt. Never a selection, and never
+/// what could hold a secret: a script's text, an address's query values.
+struct SuggestWriter {
+
+    /// System and user message in, the reply out.
+    typealias Ask = (_ system: String, _ user: String) async throws -> String
+
+    enum Outcome: Equatable {
+        case written(ActionSuggest)
+        /// The action suits any text (or none in particular).
+        case general
+    }
+
+    enum Failure: Error, Equatable {
+        /// The model's reply was not what was asked for, twice.
+        case unusableReply
+    }
+
+    let ask: Ask
+    /// The language the sentence is written in, in that language ("简体中文").
+    let sentenceLanguage: String
+
+    /// `sentence`: the user's own words; kept as they are, the model only
+    /// turns them into a rule.
+    func write(for action: PopBarActionConfig, sentence: String? = nil) async throws -> Outcome {
+        let own = sentence?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let question = Self.question(action, sentence: own)
+        let system = Self.instructions(sentenceLanguage: sentenceLanguage)
+        var draft: ActionSuggest?
+        var complaint = ""
+        for _ in 0..<2 {
+            try Task.checkCancellation()
+            let reply = try await ask(system, complaint.isEmpty ? question : question + "\n\n" + complaint)
+            switch Self.read(reply) {
+            case .general where own == nil:
+                return .general
+            case .general:
+                // The user described something, and the model says any text does.
+                return .written(ActionSuggest(text: own ?? "", source: .user, madeFrom: action.suggestFingerprint))
+            case .suggest(var suggest):
+                if let own { suggest.text = own }
+                suggest.source = (own == nil ? ActionSuggest.Source.ai : .user).rawValue
+                suggest.madeFrom = action.suggestFingerprint
+                let problems = await Self.problems(of: suggest)
+                if problems.isEmpty { return .written(suggest) }
+                draft = suggest
+                complaint = Self.complaint(problems, reply: reply)
+            case .unreadable(let why):
+                complaint = Self.complaint([why], reply: reply)
+            }
+        }
+        // A sentence without a rule is still worth having: the user can read
+        // it, and a decision model can be asked it.
+        guard var left = draft, !left.text.isEmpty else { throw Failure.unusableReply }
+        left.rule = nil
+        left.fitting = []
+        left.unfitting = []
+        return .written(left)
+    }
+
+    // MARK: - What is asked
+
+    static func question(_ action: PopBarActionConfig, sentence: String?) -> String {
+        var lines = ["Action name: \(action.title)", "Kind: \(kindWords(action))"]
+        switch action.kind {
+        case .ai: lines.append("Its instructions to the language model:\n\"\"\"\n\(action.prompt.prefix(4000))\n\"\"\"")
+        case .openURL: if let address = addressWithoutValues(action.url ?? "") { lines.append("Opens: \(address)") }
+        case .systemTranslate: lines.append("Translates into: \(action.targetLanguage ?? "?")")
+        case .transform: lines.append("Operation: \(action.op ?? "?")")
+        case .shortcut: lines.append("Shortcut name: \(action.shortcut ?? "")")
+        default: break
+        }
+        if let sentence, !sentence.isEmpty {
+            lines.append("The user says when to recommend it: \"\(sentence)\"\nTurn exactly this into the rule. Do not widen or narrow it.")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private static func kindWords(_ action: PopBarActionConfig) -> String {
+        switch action.kind {
+        case .ai: return "sends the selected text to a language model with its own instructions"
+        case .openURL: return "opens an address with the selected text filled in"
+        case .systemTranslate: return "translates the selected text"
+        case .transform: return "changes the text locally"
+        case .shortcut: return "runs a macOS Shortcut on the selected text"
+        case .script: return "runs the user's own script on the selected text"
+        case .keystroke: return "presses a key combination in the app the text was selected in"
+        case .plugin: return "a plugin's action"
+        default: return action.kind.rawValue
+        }
+    }
+
+    /// An address without what its parameters are set to: a key may be there.
+    static func addressWithoutValues(_ template: String) -> String? {
+        let marked = template.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = marked.components(separatedBy: "?")
+        let head = parts[0].components(separatedBy: "#")[0]
+        // `https://user:secret@host/`
+        guard !head.isEmpty, !head.contains("@") else { return nil }
+        guard parts.count > 1 else { return head }
+        let names = parts[1].components(separatedBy: "#")[0].components(separatedBy: "&").map { pair -> String in
+            let name = pair.components(separatedBy: "=")[0]
+            return pair.hasSuffix("=" + URLTemplate.placeholder) ? pair : name + "=…"
+        }
+        return head + "?" + names.joined(separator: "&")
+    }
+
+    static func instructions(sentenceLanguage: String) -> String {
+        """
+        A macOS utility shows a ring of actions when the user selects text in any app. You decide WHEN ONE ACTION IS \
+        WORTH RECOMMENDING, judging only by the selected text. You describe that as a sentence and, when possible, as a \
+        rule that runs on the user's Mac. The user gets recommendations only when a rule says yes, so recommending for \
+        text the action was not made for is worse than missing one.
+
+        Reply with ONE JSON object and nothing else:
+        {"general": false, "text": "...", "rule": {...} or null, "yes": ["...", "...", "..."], "no": ["...", "...", "..."]}
+
+        general: true when the action suits almost any text (rewrite, search, copy, ask a model), or when you cannot tell \
+        from the name and instructions what text it is for. Then leave the other fields out.
+
+        text: one short sentence in \(sentenceLanguage) saying what the selected text is when this action is useful. Name \
+        languages explicitly ("English or Japanese", never "a foreign language"). Describe the text, not the action.
+
+        rule: a condition on the selected text. An object with several tests means all of them. Tests:
+          "lang": "en" or ["en","ja"]       main language; "zh" covers Simplified and Traditional, "zh-Hans" / "zh-Hant" one of them
+          "script": ["han","kana","hiragana","katakana","hangul","latin","cyrillic"] or {"of":["han"],"only":true}
+          "is": the WHOLE text is one of "url","email","phone","date","address","path","number","math","json","code"
+          "has": the text CONTAINS one of the same kinds
+          "regex": "pattern" or {"pattern":"...","flags":"i"}   ICU syntax; matches anywhere, so anchor with ^ and $ when the whole text is meant
+          "length": {"min":n,"max":n}      characters        "lines": {"min":n,"max":n}
+          "editable": true                 the text is in a place the user can type into: use it when the action rewrites the user's own text
+          "all": [conditions]   "any": [conditions]   "not": condition
+        Short rules are best. Use length and lines to keep a word apart from a paragraph. Exclude what only looks right: \
+        an English-word rule should not accept an address or code.
+        Use null when telling needs understanding, not form: whether a text is a film title, a complaint, a plan. Do not \
+        approximate that with keywords.
+
+        yes: 3 to 5 realistic selections the rule must accept. no: 3 to 5 realistic selections it must reject, close to the \
+        boundary. They are run against your rule. Make them up; no real people, addresses or keys.
+        """
+    }
+
+    private static func complaint(_ problems: [String], reply: String) -> String {
+        """
+        Your previous reply was:
+        \(reply.prefix(3000))
+
+        It was checked and is not usable yet:
+        \(problems.prefix(8).map { "- " + $0 }.joined(separator: "\n"))
+        Reply again with the whole corrected JSON object. If an example was wrong rather than the rule, correct the example.
+        """
+    }
+
+    // MARK: - What comes back
+
+    enum Reply: Equatable {
+        case general
+        case suggest(ActionSuggest)
+        case unreadable(String)
+    }
+
+    static func read(_ reply: String) -> Reply {
+        // Models put the object in a code block, or a word before it.
+        guard let from = reply.firstIndex(of: "{"), let to = reply.lastIndex(of: "}"), from < to,
+              let value = try? JSONDecoder().decode(JSONValue.self, from: Data(reply[from...to].utf8)),
+              let object = value.objectValue else { return .unreadable("the reply was not one JSON object") }
+        if object["general"]?.boolValue == true { return .general }
+        func strings(_ key: String) -> [String] {
+            (object[key]?.arrayValue ?? []).compactMap(\.stringValue).filter { !$0.isEmpty }
+        }
+        let suggest = ActionSuggest(text: (object["text"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
+                                    rule: object["rule"].flatMap { $0.isNull ? nil : $0 },
+                                    fitting: Array(strings("yes").prefix(5)), unfitting: Array(strings("no").prefix(5)))
+        if suggest.text.isEmpty { return .unreadable("\"text\" is missing") }
+        return .suggest(suggest)
+    }
+
+    // MARK: - The check
+
+    /// Tests a model must not use here: an app is the user's habit, not the
+    /// text; a link and a plugin function are not in the text at all.
+    private static let notForModels: Set<String> = ["app", "link", "js"]
+
+    /// What is wrong with the rule, for the model to put right; empty when
+    /// nothing is, or when there is no rule.
+    static func problems(of suggest: ActionSuggest) async -> [String] {
+        guard let rule = suggest.rule else { return [] }
+        let used = tests(in: rule).intersection(notForModels)
+        guard used.isEmpty else { return used.sorted().map { "the test \"\($0)\" may not be used" } }
+        let wrong = SuggestJudge.problems(rule)
+        guard wrong.isEmpty, let condition = SuggestJudge.parsed(rule) else { return wrong }
+        if suggest.fitting.isEmpty || suggest.unfitting.isEmpty { return ["both \"yes\" and \"no\" need examples"] }
+        return await Task.detached {
+            let clock = { ProcessInfo.processInfo.systemUptime }
+            let evaluator = ConditionEvaluator(now: clock, regex: TimedRegexMatcher(now: clock, onFirstTimeout: { _ in }))
+            func answer(_ text: String) -> Tri {
+                let facts = AppSelectionFacts(text: text, appBundleID: nil, linkHint: false, isEditable: true)
+                return evaluator.evaluate(condition, facts: facts, js: nil, deadline: clock() + 0.5)
+            }
+            return suggest.fitting.filter { answer($0) != .yes }.map { "the rule says no to this \"yes\" example: \($0.prefix(200))" }
+                + suggest.unfitting.filter { answer($0) != .no }.map { "the rule says yes to this \"no\" example: \($0.prefix(200))" }
+        }.value
+    }
+
+    private static func tests(in rule: JSONValue) -> Set<String> {
+        switch rule {
+        case .array(let items): return items.reduce(into: []) { $0.formUnion(tests(in: $1)) }
+        case .object(let object):
+            return object.reduce(into: []) { names, entry in
+                names.insert(entry.key)
+                if ["all", "any", "not"].contains(entry.key) { names.formUnion(tests(in: entry.value)) }
+            }
+        default: return []
+        }
+    }
+}

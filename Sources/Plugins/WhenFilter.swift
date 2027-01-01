@@ -10,6 +10,7 @@ final class AppSelectionFacts: SelectionFacts {
     let characterCount: Int
     let lineCount: Int
     let appBundleID: String?
+    let isEditable: Bool?
     private let linkHint: Bool
     private lazy var language: String? = {
         let preferred = Locale.preferredLanguages
@@ -22,8 +23,11 @@ final class AppSelectionFacts: SelectionFacts {
     private lazy var link: Bool = linkHint || Self.detect(.link, in: text, whole: false)
 
     /// `linkHint`: the selection came with links (rich text, a web address).
-    init(text: String, appBundleID: String?, linkHint: Bool) {
+    /// `isEditable`: whether the selection can be rewritten where it is; nil when
+    /// nothing said so either way.
+    init(text: String, appBundleID: String?, linkHint: Bool, isEditable: Bool? = nil) {
         self.text = text
+        self.isEditable = isEditable
         characterCount = text.count
         lineCount = text.isEmpty ? 0 : text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).count
         self.appBundleID = appBundleID
@@ -44,8 +48,16 @@ final class AppSelectionFacts: SelectionFacts {
     func matches(_ kind: TextKind, whole: Bool, deadline: TimeInterval) -> Bool? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         switch kind {
-        case .url: return Self.detect(.link, in: trimmed, whole: whole) { !$0.hasPrefix("mailto:") }
-        case .email: return Self.detect(.link, in: trimmed, whole: whole) { $0.hasPrefix("mailto:") }
+        case .url:
+            guard whole else { return Self.detect(.link, in: trimmed, whole: false) { !$0.hasPrefix("mailto:") } }
+            let bare = URLTemplate.unwrapped(trimmed)
+            return !Self.isFileName(bare)
+                && (Self.detect(.link, in: bare, whole: true) { !$0.hasPrefix("mailto:") }
+                    // `localhost:3000`, which the detector does not know. An IP
+                    // address with no port or path is just a number.
+                    || (bare.contains(where: { $0 == ":" || $0 == "/" }) && URLTemplate.webAddress(in: bare) != nil))
+        case .email:
+            return Self.detect(.link, in: whole ? URLTemplate.unwrapped(trimmed) : trimmed, whole: whole) { $0.hasPrefix("mailto:") }
         case .phone: return Self.detect(.phoneNumber, in: trimmed, whole: whole)
         case .date: return Self.detect(.date, in: trimmed, whole: whole)
         case .address: return Self.detect(.address, in: trimmed, whole: whole)
@@ -55,7 +67,17 @@ final class AppSelectionFacts: SelectionFacts {
                          : trimmed.split(whereSeparator: \.isWhitespace).contains(where: looksLikePath)
         case .number:
             return whole ? Double(trimmed.replacingOccurrences(of: ",", with: "")) != nil : trimmed.contains(where: \.isNumber)
+        case .math, .json, .code:
+            return whole ? TextShape.isWhole(kind, trimmed) : TextShape.contains(kind, trimmed)
         }
+    }
+
+    /// `README.md` and `main.py` are files: their endings are also countries'
+    /// domains, so the system's detector takes them for addresses. An ending
+    /// used mostly by sites (`.app`, `.io`) is left to it.
+    static func isFileName(_ text: String) -> Bool {
+        guard !text.contains("/"), !text.contains(":"), let dot = text.lastIndex(of: ".") else { return false }
+        return ["md", "py", "sh", "zip", "rs", "pl", "mov", "ps", "mm"].contains(text[text.index(after: dot)...].lowercased())
     }
 
     /// "zh" matches zh-Hans and zh-Hant; "zh-Hant" matches only zh-Hant;

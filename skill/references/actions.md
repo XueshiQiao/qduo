@@ -16,10 +16,41 @@ Fields every action may have:
 | `iconImage` | Optional own PNG (128×128) in `~/.config/qduo/icons/`, drawn instead of the symbol. |
 | `children` | Makes it a group (see below). |
 | `urlName` | Lets other apps run it via `qduo://run/<urlName>?text=…`. Only when the user asks. |
+| `when` | Show the action only for some selections. Syntax: `references/plugins.md`. |
+| `suggest` | When the action is worth recommending (below). |
 | `schemaVersion` | Written by the app. Leave it alone; omit it on new actions. |
 
 The app writes a few fields on its own (`schemaVersion`, sometimes an empty
 `prompt` left behind on a non-AI action). Leave them as they are.
+
+## suggest — when an action is worth recommending
+
+QDuo uses it to recommend actions that suit what was selected. It never hides
+an action; `when` does that.
+
+```json
+"suggest": {
+  "text": "选中的是一两个英文单词",
+  "rule": { "lang": "en", "length": { "max": 30 }, "lines": { "max": 1 } },
+  "examples": { "yes": ["serendipity", "take for granted"], "no": ["今天下午开会", "https://example.com"] },
+  "source": "ai"
+}
+```
+
+- `text`: one sentence in the user's language saying what the SELECTED TEXT is
+  when the action is useful. Name languages ("English or Japanese"), never "a
+  foreign language".
+- `rule`: the same syntax as `when` (`references/plugins.md`), without `js`.
+  Leave it out when form cannot tell (a film title, a complaint): the action is
+  then not recommended for now.
+- `examples`: 3–5 texts each. `cli validate` runs them against the rule and warns
+  about each one the rule answers the other way.
+- `"suggest": false` = never recommend.
+- Leave `suggest` out when the action suits any text (polish, search, ask a
+  model), and for opening links and paths, formatting JSON, cleaning or decoding
+  an address, translating with `systemTranslate`: those have a built-in one.
+- When writing a new `ai`, `openURL`, `shortcut` or `script` action made for a
+  particular kind of text, add one.
 
 ## ai — send the text to a model
 

@@ -447,7 +447,7 @@ final class PopBarController {
                     // selection location for the NEXT re-trigger's proximity check.
                     self.lastAnchor = loc
                     self.windows.refreshTransientSelection(text: result.text, url: url, source: source, element: focused,
-                                                           origin: origin, linked: linked)
+                                                           actions: self.actionStore.actions, origin: origin, linked: linked)
                 } else {
                     self.lastAnchor = loc
                     self.windows.showTransient(text: result.text, url: url, source: source, element: focused, anchor: loc,

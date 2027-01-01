@@ -4,7 +4,7 @@ const NAMES = /\b(sqrt|cbrt|abs|asin|acos|atan|sin|cos|tan|ln|log2|log10|log|exp
 module.exports = {
   looksLikeMath(sel) {
     if (sel.length > 500) return false
-    let s = sel.text.normalize("NFKC").trim()
+    let s = sel.text.normalize("NFKC").replace(/[¥$€£₹₩]/g, "").replace(/(\d)_(?=\d{3})/g, "$1").trim()
     const hadFunction = NAMES.test(s)
     NAMES.lastIndex = 0
     s = s.replace(NAMES, " ").replace(/(?<![a-z])e(?![a-z])/gi, " ")

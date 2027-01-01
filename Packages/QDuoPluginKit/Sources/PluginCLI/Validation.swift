@@ -96,6 +96,9 @@ struct FolderCheck {
         let parser = ConditionParser(allowJS: true, knownJSFunctions: known)
         for (i, action) in manifest.actions.enumerated() {
             if let when = action.when { issues += parser.parse(when, path: "actions[\(i)].when").1 }
+            if let rule = action.suggest?.objectValue?["rule"] {
+                issues += ConditionParser(allowJS: false).parse(rule, path: "actions[\(i)].suggest.rule").1
+            }
         }
     }
 

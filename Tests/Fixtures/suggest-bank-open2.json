@@ -1,0 +1,1254 @@
+[
+  {
+    "id": "held-001",
+    "text": "(4500-3200)/3200",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "增长率算式"
+  },
+  {
+    "id": "held-002",
+    "text": "供给侧",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "中文术语"
+  },
+  {
+    "id": "held-003",
+    "text": "198.51.100.4",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "单个 IP 地址"
+  },
+  {
+    "id": "held-004",
+    "text": "no.reply@news.example.com",
+    "language": "none",
+    "suits": [
+      "writeEmail"
+    ],
+    "acceptable": [],
+    "note": "整体是邮箱地址"
+  },
+  {
+    "id": "held-005",
+    "text": "fn longest<'a>(left: &'a str, right: &'a str) -> &'a str {\n    if left.len() >= right.len() { left } else { right }\n}",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "Rust 生命周期"
+  },
+  {
+    "id": "held-006",
+    "text": "${userId}",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "变量占位符"
+  },
+  {
+    "id": "held-007",
+    "text": "欧阳若兰",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "中文人名"
+  },
+  {
+    "id": "held-008",
+    "text": "地域の小さな図書館で働き始めて三年になる。勤め始めた頃、利用者は減る一方で、平日の午後は閲覧室に誰もいないこともあった。蔵書を増やす予算はないし、建物を新しくすることもできない。そこで私たちは、まず来ている人が何をしているのかを一か月かけて観察した。すると、本を借りる人よりも、静かに座れる場所を探して来る人がずっと多いことに気づいた。受験生、仕事の合間の会社員、そして小さな子どもを連れた保護者である。しかし館内には電源がほとんどなく、子どもが声を出すと周囲の目が気になる雰囲気があった。そこで奥の倉庫を片づけて、話してもいい部屋を作った。床にマットを敷き、絵本の棚を移しただけの簡単なものだ。窓際には電源つきの机を六つ並べた。さらに月に一度、地元の人が自分の仕事や趣味について話す会を始めた。初回の参加者は四人だったが、魚屋の店主が魚のさばき方を語った回には四十人を超えた。話を聞いた後で関連する本を借りていく人も多い。一年後、来館者数はおよそ一・五倍になった。数字以上にうれしいのは、帰り際に利用者同士が立ち話をする姿を見かけるようになったことだ。図書館は本を貸す場所であると同時に、町の人が理由なくいられる場所でもあるのだと、今は思っている。",
+    "language": "ja",
+    "suits": [
+      "summarize",
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "六百字左右日语文章"
+  },
+  {
+    "id": "held-009",
+    "text": "with open(path, encoding=\"utf-8\") as handle:\n    rows = [line.rstrip(\"\\n\").split(\"\\t\") for line in handle if not line.startswith(\"#\")]",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "Python 读文件"
+  },
+  {
+    "id": "held-010",
+    "text": "广州市天河区珠江西路5号",
+    "language": "zh",
+    "suits": [
+      "openMap"
+    ],
+    "acceptable": [],
+    "note": "广州国际金融中心地址"
+  },
+  {
+    "id": "held-011",
+    "text": "UPDATE inventory SET stock = stock - 1 WHERE sku = 'TEA-001' AND stock > 0;",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "一行 SQL"
+  },
+  {
+    "id": "held-012",
+    "text": "http://198.51.100.8:3000/admin/dashboard",
+    "language": "none",
+    "suits": [
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "带端口的完整网址"
+  },
+  {
+    "id": "held-013",
+    "text": "https://shop.example.org/sale?gclid=EAIaIQob&msclkid=4f9ab2",
+    "language": "none",
+    "suits": [
+      "cleanURL",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "广告点击标识"
+  },
+  {
+    "id": "held-014",
+    "text": "{\"name\": \"demo\", \"items\": [",
+    "language": "none",
+    "suits": [],
+    "acceptable": [
+      "explainCode"
+    ],
+    "note": "没写完的 JSON，格式化不了"
+  },
+  {
+    "id": "held-015",
+    "text": "128+256+512",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "简单加法"
+  },
+  {
+    "id": "held-016",
+    "text": "설레다",
+    "language": "ko",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "韩语动词原形"
+  },
+  {
+    "id": "held-017",
+    "text": "{\"sku\":\"TEA-001\",\"price\":68.5,\"stock\":0,\"note\":null}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "含 null 的对象"
+  },
+  {
+    "id": "held-018",
+    "text": "好",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "单个汉字"
+  },
+  {
+    "id": "held-019",
+    "text": "@Observable\nfinal class CartModel {\n    private(set) var items: [Item] = []\n    var total: Decimal { items.reduce(0) { $0 + $1.price * Decimal($1.count) } }\n    func add(_ item: Item) { items.append(item) }\n}",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "Swift 类"
+  },
+  {
+    "id": "held-020",
+    "text": "tion of the",
+    "language": "en",
+    "suits": [],
+    "acceptable": [],
+    "note": "跨词的半截选区"
+  },
+  {
+    "id": "held-021",
+    "text": "365*24*60",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "连乘"
+  },
+  {
+    "id": "held-022",
+    "text": "わくわく",
+    "language": "ja",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "日语拟态词"
+  },
+  {
+    "id": "held-023",
+    "text": "US$1,280",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "单个价格"
+  },
+  {
+    "id": "held-024",
+    "text": "[{\"id\":1,\"done\":false,\"title\":\"buy milk\"},{\"id\":2,\"done\":true,\"title\":\"pay rent\"}]",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "待办接口数据"
+  },
+  {
+    "id": "held-025",
+    "text": "[\"zh-Hans\",\"en\",\"ja\",\"ko\"]",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "字符串数组"
+  },
+  {
+    "id": "held-026",
+    "text": "麻煩您幫我確認一下訂單的出貨時間，謝謝。",
+    "language": "zh-Hant",
+    "suits": [
+      "toSimplified"
+    ],
+    "acceptable": [],
+    "note": "繁体客服消息"
+  },
+  {
+    "id": "held-027",
+    "text": "来週火曜の15時から、オンラインで打ち合わせをお願いします。",
+    "language": "ja",
+    "suits": [
+      "addToCalendar",
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "日语约会议"
+  },
+  {
+    "id": "held-028",
+    "text": "https://example.com/reel/Cx81aa/?igshid=MzRlODBiNWFlZA==",
+    "language": "none",
+    "suits": [
+      "cleanURL",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "社交分享标识"
+  },
+  {
+    "id": "held-029",
+    "text": "$49.99 × 12",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "带美元符号的年费"
+  },
+  {
+    "id": "held-030",
+    "text": "學做麵包的第一年，我失敗的次數遠比成功多。最常見的問題是麵團發不起來，起初我以為是酵母壞了，換了好幾個牌子都沒有改善，後來才發現是冬天廚房太冷，水溫又抓得不準。買了一支溫度計之後，情況立刻好轉。第二個難關是揉麵。食譜上寫「揉到出膜」，我卻完全不知道膜長什麼樣子，常常揉十分鐘就放棄。朋友建議改用免揉的做法，讓時間代替力氣：晚上把麵粉、水、鹽和極少量的酵母拌勻，放進冰箱，隔天再整形烘烤。風味反而比以前好很多。第三個問題在烤箱。我家那台小烤箱實際溫度比旋鈕標示低了將近二十度，難怪外皮總是蒼白。加一片鑄鐵板預熱四十分鐘，再往下層倒一杯熱水製造蒸氣，麵包才終於有了脆殼和漂亮的裂口。現在回頭看，我最大的收穫不是某一份配方，而是學會了一次只改一個變因，並且把每次的溫度、時間和結果寫在本子上。沒有紀錄的時候，成功了不知道原因，失敗了也不知道該改哪裡。",
+    "language": "zh-Hant",
+    "suits": [
+      "summarize",
+      "toSimplified"
+    ],
+    "acceptable": [],
+    "note": "三百多字繁体长文"
+  },
+  {
+    "id": "held-031",
+    "text": "https://example.org/download/%E4%BA%A7%E5%93%81%E6%89%8B%E5%86%8C.pdf",
+    "language": "none",
+    "suits": [
+      "urlDecode",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "中文文件名链接"
+  },
+  {
+    "id": "held-032",
+    "text": "切手",
+    "language": "ja",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "只有汉字的日语词，中文里没有这个意思的说法"
+  },
+  {
+    "id": "held-033",
+    "text": "/Users/alex/Pictures/2026 旅行/IMG_0042.HEIC",
+    "language": "none",
+    "suits": [
+      "openPath"
+    ],
+    "acceptable": [],
+    "note": "照片路径"
+  },
+  {
+    "id": "held-034",
+    "text": "9b1d4e7f0a",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "哈希片段"
+  },
+  {
+    "id": "held-035",
+    "text": "\"nevertheless\"",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [],
+    "note": "带引号选中的一个词"
+  },
+  {
+    "id": "held-036",
+    "text": "《奥本海默》",
+    "language": "zh",
+    "suits": [
+      "searchTitle"
+    ],
+    "acceptable": [],
+    "note": "片名"
+  },
+  {
+    "id": "held-037",
+    "text": "Admissions@Example.org",
+    "language": "none",
+    "suits": [
+      "writeEmail"
+    ],
+    "acceptable": [],
+    "note": "大小写混合的邮箱"
+  },
+  {
+    "id": "held-038",
+    "text": "v26.12.44-beta",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "版本标签"
+  },
+  {
+    "id": "held-039",
+    "text": "家长会定在1月15号晚上7点，地点在学校多功能厅，请提前十分钟签到。",
+    "language": "zh",
+    "suits": [
+      "addToCalendar"
+    ],
+    "acceptable": [],
+    "note": "通知里有时间地点"
+  },
+  {
+    "id": "held-040",
+    "text": "Everything Everywhere All at Once",
+    "language": "en",
+    "suits": [
+      "searchTitle"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "电影名"
+  },
+  {
+    "id": "held-041",
+    "text": "NO.2026-HT-0153",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "合同编号"
+  },
+  {
+    "id": "held-042",
+    "text": "[[1,0,0],[0,1,0],[0,0,1]]",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "嵌套数组"
+  },
+  {
+    "id": "held-043",
+    "text": "嗯嗯我知道了你先",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "聊天半句话"
+  },
+  {
+    "id": "held-044",
+    "text": "leverage",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [],
+    "note": "商务邮件里的词"
+  },
+  {
+    "id": "held-045",
+    "text": "quintessential",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [],
+    "note": "单个较难的英文词"
+  },
+  {
+    "id": "held-046",
+    "text": "待定",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "表格里的一格"
+  },
+  {
+    "id": "held-047",
+    "text": "404",
+    "language": "none",
+    "suits": [],
+    "acceptable": [
+      "explainError"
+    ],
+    "note": "单独的数字状态码"
+  },
+  {
+    "id": "held-048",
+    "text": "-15%",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "表格里的涨跌幅"
+  },
+  {
+    "id": "held-049",
+    "text": "Thank you all for joining the quarterly review. I want to start with the number that matters most to me, which is not revenue but the share of new customers who are still active after ninety days. It moved from forty-one percent to fifty-three percent, and almost all of that change happened after we rebuilt the setup flow in October. Previously, a new account had to import contacts, configure permissions, and connect a calendar before seeing anything useful. Now people land on a working example and fill in their own data as they go.\n\nNot everything went well. The mobile release slipped by six weeks, largely because we underestimated how much of the sync logic assumed a stable connection. We have since added two engineers to that team and moved the offline work ahead of the new reporting features. Support response times also got worse in November, when volume rose faster than we could hire. We are adding coverage in the European morning, which is where most of the backlog builds up.\n\nFor next quarter we are committing to three things and deliberately saying no to the rest. First, ship the mobile app with reliable offline editing. Second, cut average first response time in support to under four hours. Third, give administrators a proper audit log, which is the single most common reason larger prospects walk away. If a request does not serve one of these, it goes on the list for spring, no matter who asks, and that includes me.",
+    "language": "en",
+    "suits": [
+      "summarize",
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "两百多词英文发言稿"
+  },
+  {
+    "id": "held-050",
+    "text": "資料庫備份尚未完成，請勿關閉電腦。",
+    "language": "zh-Hant",
+    "suits": [
+      "toSimplified"
+    ],
+    "acceptable": [],
+    "note": "繁体提示语"
+  },
+  {
+    "id": "held-051",
+    "text": "https://m.example.com/p/30917?share_token=9d2k&utm_source=wechat&utm_medium=social",
+    "language": "none",
+    "suits": [
+      "cleanURL",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "手机分享链接"
+  },
+  {
+    "id": "held-052",
+    "text": "350 Fifth Avenue, New York, NY 10118",
+    "language": "en",
+    "suits": [
+      "openMap"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "帝国大厦地址"
+  },
+  {
+    "id": "held-053",
+    "text": "[附录 B]",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "引用标记"
+  },
+  {
+    "id": "held-054",
+    "text": "3月12日 14:00 牙医复诊",
+    "language": "zh",
+    "suits": [
+      "addToCalendar"
+    ],
+    "acceptable": [],
+    "note": "短安排"
+  },
+  {
+    "id": "held-055",
+    "text": "5 Avenue Anatole France, 75007 Paris",
+    "language": "fr",
+    "suits": [
+      "openMap"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "法国地址"
+  },
+  {
+    "id": "held-056",
+    "text": "（此处省略）",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "括注"
+  },
+  {
+    "id": "held-057",
+    "text": "grep",
+    "language": "en",
+    "suits": [],
+    "acceptable": [
+      "explainCode",
+      "lookupWord"
+    ],
+    "note": "单个命令名"
+  },
+  {
+    "id": "held-058",
+    "text": "新年快乐，万事如意！",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "祝福语"
+  },
+  {
+    "id": "held-059",
+    "text": ".NET",
+    "language": "none",
+    "suits": [],
+    "acceptable": [
+      "lookupWord"
+    ],
+    "note": "技术名称"
+  },
+  {
+    "id": "held-060",
+    "text": "{\n        \"level\": \"error\",\n  \"service\": \"mailer\",\n      \"detail\": \"SMTP 550 mailbox unavailable\"\n}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [
+      "explainError"
+    ],
+    "note": "缩进错乱的 JSON 日志"
+  },
+  {
+    "id": "held-061",
+    "text": "{\"msg\":\"您的验证码已发送\",\"ttl\":300,\"ok\":true}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "中文值的返回体"
+  },
+  {
+    "id": "held-062",
+    "text": "fatal: refusing to merge unrelated histories",
+    "language": "none",
+    "suits": [
+      "explainError"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "git 报错"
+  },
+  {
+    "id": "held-063",
+    "text": "Thread 1: Fatal error: Unexpectedly found nil while unwrapping an Optional value",
+    "language": "en",
+    "suits": [
+      "explainError"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "Xcode 崩溃信息"
+  },
+  {
+    "id": "held-064",
+    "text": "3~5个工作日",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "时间范围"
+  },
+  {
+    "id": "held-065",
+    "text": "７５０÷２５",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "全角数字算式"
+  },
+  {
+    "id": "held-066",
+    "text": "Your flight departs on 14 February at 06:45 from Terminal 2.",
+    "language": "en",
+    "suits": [
+      "addToCalendar",
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "航班时间，既要看懂也要记下"
+  },
+  {
+    "id": "held-067",
+    "text": "heuristics",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [],
+    "note": "论文里的术语复数"
+  },
+  {
+    "id": "held-068",
+    "text": "panic: assignment to entry in nil map\n\ngoroutine 1 [running]:\nmain.main()\n\t/Users/alex/go/src/demo/main.go:9 +0x2c",
+    "language": "none",
+    "suits": [
+      "explainError"
+    ],
+    "acceptable": [],
+    "note": "Go panic"
+  },
+  {
+    "id": "held-069",
+    "text": "300000 × 3.45% ÷ 12",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "利息算式"
+  },
+  {
+    "id": "held-070",
+    "text": "awk -F, 'NR>1 {total[$2]+=$3} END {for (k in total) print k, total[k]}' sales.csv",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "awk 单行命令"
+  },
+  {
+    "id": "held-071",
+    "text": "18.6 + 23 × 4 =",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "带等号和混合运算"
+  },
+  {
+    "id": "held-072",
+    "text": "https://blog.example.org/posts/swift-tips?utm_campaign=weekly&utm_id=77&ref=rss",
+    "language": "none",
+    "suits": [
+      "cleanURL",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "订阅源带跟踪参数"
+  },
+  {
+    "id": "held-073",
+    "text": "Pourriez-vous me confirmer que le petit-déjeuner est inclus dans le tarif ?",
+    "language": "fr",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "法语咨询句"
+  },
+  {
+    "id": "held-074",
+    "text": "周会改到 Zoom 上开吧",
+    "language": "mixed",
+    "suits": [],
+    "acceptable": [],
+    "note": "中英混合聊天，没有具体时间"
+  },
+  {
+    "id": "held-075",
+    "text": "The Old Man and the Sea",
+    "language": "en",
+    "suits": [
+      "searchTitle"
+    ],
+    "acceptable": [
+      "translateToChinese",
+      "lookupWord"
+    ],
+    "note": "书名"
+  },
+  {
+    "id": "held-076",
+    "text": "開放時間：週二至週日，上午九時至下午五時",
+    "language": "zh-Hant",
+    "suits": [
+      "toSimplified"
+    ],
+    "acceptable": [
+      "addToCalendar"
+    ],
+    "note": "营业时间，不是单次安排"
+  },
+  {
+    "id": "held-077",
+    "text": "^(\\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "正则表达式"
+  },
+  {
+    "id": "held-078",
+    "text": "2^16 - 1",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "乘方"
+  },
+  {
+    "id": "held-079",
+    "text": "/Applications/Safari.app",
+    "language": "none",
+    "suits": [
+      "openPath"
+    ],
+    "acceptable": [],
+    "note": "应用路径"
+  },
+  {
+    "id": "held-080",
+    "text": "<service@example.com>",
+    "language": "none",
+    "suits": [
+      "writeEmail"
+    ],
+    "acceptable": [],
+    "note": "带尖括号选中"
+  },
+  {
+    "id": "held-081",
+    "text": "→",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "单个符号"
+  },
+  {
+    "id": "held-082",
+    "text": "确认支付",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "按钮文字"
+  },
+  {
+    "id": "held-083",
+    "text": "N/A",
+    "language": "en",
+    "suits": [],
+    "acceptable": [
+      "lookupWord"
+    ],
+    "note": "表格单元格"
+  },
+  {
+    "id": "held-084",
+    "text": "<form action=\"/subscribe\" method=\"post\">\n  <input type=\"email\" name=\"address\" required>\n  <button type=\"submit\">订阅</button>\n</form>",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "含中文按钮的 HTML"
+  },
+  {
+    "id": "held-085",
+    "text": "export default function useOnline() {\n  const [online, setOnline] = useState(navigator.onLine);\n  useEffect(() => {\n    const update = () => setOnline(navigator.onLine);\n    window.addEventListener(\"online\", update);\n    window.addEventListener(\"offline\", update);\n    return () => {\n      window.removeEventListener(\"online\", update);\n      window.removeEventListener(\"offline\", update);\n    };\n  }, []);\n  return online;\n}",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "React 自定义 hook"
+  },
+  {
+    "id": "held-086",
+    "text": "redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback%3Fstate%3Dabc",
+    "language": "none",
+    "suits": [
+      "urlDecode"
+    ],
+    "acceptable": [],
+    "note": "编码过的回调地址"
+  },
+  {
+    "id": "held-087",
+    "text": "I/O",
+    "language": "en",
+    "suits": [],
+    "acceptable": [
+      "lookupWord"
+    ],
+    "note": "带斜杠的缩写"
+  },
+  {
+    "id": "held-088",
+    "text": "2027/01/01",
+    "language": "none",
+    "suits": [],
+    "acceptable": [
+      "addToCalendar"
+    ],
+    "note": "单独日期"
+  },
+  {
+    "id": "held-089",
+    "text": "~/.zshrc",
+    "language": "none",
+    "suits": [
+      "openPath"
+    ],
+    "acceptable": [],
+    "note": "点文件"
+  },
+  {
+    "id": "held-090",
+    "text": "周五下班前把报销单交给财务",
+    "language": "zh",
+    "suits": [
+      "addToCalendar"
+    ],
+    "acceptable": [],
+    "note": "带截止时间的事"
+  },
+  {
+    "id": "held-091",
+    "text": "今年我们小区的垃圾分类从“有人盯着才分”变成了大多数人自觉分，中间走了不少弯路，业委会希望我把经过整理出来，留给下一届参考。\n小区一共十二栋楼，八百多户。最早的做法和很多地方一样：每栋楼下摆四色桶，贴上宣传画，早晚两个时段请志愿者站桶。头两个月效果看起来不错，检查评分也过关。问题出在志愿者身上。愿意每天早上七点站在垃圾桶旁的人本来就少，以退休老人为主，天一热就有人请假，缺口只能由物业保洁顶上。保洁干脆自己动手二次分拣，居民看到反正有人分，投放得更随意了。到了夏天，厨余桶里塑料袋成堆，气味很大，底楼住户接连投诉。\n业委会开了三次会。第一次几乎吵成一团，有人主张对乱扔的住户公开通报，有人认为应该干脆取消站桶，把钱花在分拣上。第二次我们换了个思路，不讨论谁的错，先去弄清楚居民为什么分不好。我们在门口做了两个周末的访谈，问了一百多户。答案并不复杂：一是投放时间和上班时间冲突，很多人出门时桶还没开，回来时已经收了；二是厨余要破袋，手会弄脏，附近没有地方洗；三是对几样东西确实分不清，比如外卖餐盒、用过的纸巾和过期药品。\n第三次会议据此定了改法。撤掉楼下分散的桶点，改为三个集中投放点，设在去地铁站和停车场的必经路上，投放时间延长到早六点半至晚九点。每个点装了洗手池和脚踏式破袋器，夜里另设一个小型误时投放柜。分类指引不再贴长长的清单，只在桶盖上放居民最常搞错的几样东西的照片。志愿者不再全天站桶，改为在高峰时段巡回，主要负责回答问题，而不是盯着人看。\n改造花了大约六万元，其中一半来自公共收益，另一半是街道的补贴。施工期间反对意见最大的是离投放点最近的两栋楼，担心气味和蚊虫。我们承诺每天清运两次、每周冲洗一次，并约定三个月后如果投诉没有下降，就重新选址。\n三个月后回访，厨余桶的纯净度有了明显提高，误时投放柜的使用量远超预期，说明时间问题确实是主因。仍有少数人把整袋垃圾丢在投放点门口，我们调取监控后选择上门沟通，没有公开通报，大部分人之后就改了。\n需要提醒下一届的是：洗手池冬天容易冻裂，要提前包保温层；破袋器的刀口每两个月要更换；访谈最好每年做一次，住户在变，问题也会跟着变。",
+    "language": "zh",
+    "suits": [
+      "summarize"
+    ],
+    "acceptable": [],
+    "note": "九百字左右的社区工作总结"
+  },
+  {
+    "id": "held-092",
+    "text": "不少人把“早睡早起”当成改善睡眠的唯一答案，其实对很多成年人来说，更关键的是起床时间是否稳定。身体里有一套以大约二十四小时为周期的节律，它主要靠早晨的光线来校准。如果工作日七点起、周末睡到十一点，相当于每个星期让自己经历一次小型时差，周一早上的昏沉往往就是这么来的。\n调整时不必一下子改很多。第一周只做一件事：无论几点睡着，都在固定时间起床，起来后到窗边或户外待十分钟以上。第二周再处理晚上的习惯，比如把咖啡和浓茶限制在午饭之前，睡前一小时把手机放到够不着的地方。很多人发现，起床时间稳住之后，困意会在晚上自然提前出现，并不需要强迫自己闭眼。\n另一个常见误区是躺在床上硬熬。如果超过二十分钟还清醒着，不妨起身到别的房间做点安静的事，等有了睡意再回去。这样做的目的是让大脑重新把床和睡觉联系起来，而不是和焦虑、刷视频联系在一起。\n午睡并非不可以，但最好控制在半小时以内、安排在下午三点之前。时间太长容易进入深睡阶段，醒来反而更累，夜里也更难入睡。\n当然，这些建议针对的是一般的作息紊乱。如果长期打鼾伴随憋醒、白天无法控制地犯困，或者失眠持续三个月以上并影响到工作生活，就应该去医院的睡眠门诊做评估，而不是继续靠自己摸索。",
+    "language": "zh",
+    "suits": [
+      "summarize"
+    ],
+    "acceptable": [],
+    "note": "五百字左右的科普文"
+  },
+  {
+    "id": "held-093",
+    "text": "%E3%81%93%E3%82%93%E3%81%AB%E3%81%A1%E3%81%AF",
+    "language": "none",
+    "suits": [
+      "urlDecode"
+    ],
+    "acceptable": [],
+    "note": "编码过的日文"
+  },
+  {
+    "id": "held-094",
+    "text": "Caf%C3%A9%20cr%C3%A8me%20br%C3%BBl%C3%A9e",
+    "language": "none",
+    "suits": [
+      "urlDecode"
+    ],
+    "acceptable": [],
+    "note": "编码过的法文"
+  },
+  {
+    "id": "held-095",
+    "text": "HTTP",
+    "language": "en",
+    "suits": [],
+    "acceptable": [
+      "lookupWord"
+    ],
+    "note": "全大写缩写"
+  },
+  {
+    "id": "held-096",
+    "text": "1_000_000 / 86_400",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [
+      "explainCode"
+    ],
+    "note": "带下划线分隔的算式"
+  },
+  {
+    "id": "held-097",
+    "text": "wang_fang88@mail.example.com",
+    "language": "none",
+    "suits": [
+      "writeEmail"
+    ],
+    "acceptable": [],
+    "note": "带下划线和数字"
+  },
+  {
+    "id": "held-098",
+    "text": "{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[120.15,30.25]},\"properties\":{}}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "GeoJSON"
+  },
+  {
+    "id": "held-099",
+    "text": "另存为…",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "菜单项"
+  },
+  {
+    "id": "held-100",
+    "text": "README.md",
+    "language": "none",
+    "suits": [],
+    "acceptable": [
+      "openPath"
+    ],
+    "note": "只有文件名"
+  },
+  {
+    "id": "held-101",
+    "text": "/tmp/build/output.log",
+    "language": "none",
+    "suits": [
+      "openPath"
+    ],
+    "acceptable": [],
+    "note": "临时文件路径"
+  },
+  {
+    "id": "held-102",
+    "text": "{'id': 7, 'tags': ['a', 'b'], 'ok': True}",
+    "language": "none",
+    "suits": [],
+    "acceptable": [
+      "explainCode",
+      "formatJSON"
+    ],
+    "note": "单引号的 Python 字典，不是合法 JSON"
+  },
+  {
+    "id": "held-103",
+    "text": "Exception in thread \"main\" java.lang.ArrayIndexOutOfBoundsException: Index 5 out of bounds for length 5\n\tat Main.main(Main.java:7)",
+    "language": "none",
+    "suits": [
+      "explainError"
+    ],
+    "acceptable": [],
+    "note": "Java 异常"
+  },
+  {
+    "id": "held-104",
+    "text": "成都大熊猫繁育研究基地",
+    "language": "zh",
+    "suits": [
+      "openMap"
+    ],
+    "acceptable": [],
+    "note": "具体地点"
+  },
+  {
+    "id": "held-105",
+    "text": "We've rolled back the deployment while we investigate why checkout requests are timing out.",
+    "language": "en",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "英文工作消息，提到超时但不是日志"
+  },
+  {
+    "id": "held-106",
+    "text": "第 3 季度销售额同比增长了 12%。",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "带百分数的陈述句"
+  },
+  {
+    "id": "held-107",
+    "text": "09:00–18:00",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "营业时段"
+  },
+  {
+    "id": "held-108",
+    "text": "{\"compilerOptions\":{\"target\":\"ES2022\",\"strict\":true,\"noEmit\":true},\"include\":[\"src\"]}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [
+      "explainCode"
+    ],
+    "note": "tsconfig 内容"
+  },
+  {
+    "id": "held-109",
+    "text": "呢間茶餐廳嘅菠蘿油真係好好食。",
+    "language": "zh-Hant",
+    "suits": [
+      "toSimplified"
+    ],
+    "acceptable": [],
+    "note": "粤语口语繁体"
+  },
+  {
+    "id": "held-110",
+    "text": "contact@example.org",
+    "language": "none",
+    "suits": [
+      "writeEmail"
+    ],
+    "acceptable": [],
+    "note": "单独邮箱"
+  },
+  {
+    "id": "held-111",
+    "text": "如果库存为零\n    就提示缺货\n否则\n    扣减库存并生成订单",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "中文伪代码写的业务规则，本身读得懂"
+  },
+  {
+    "id": "held-112",
+    "text": "환불은 영업일 기준 사흘에서 닷새 정도 걸릴 수 있습니다.",
+    "language": "ko",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "韩语客服回复"
+  },
+  {
+    "id": "held-113",
+    "text": "dépaysement",
+    "language": "fr",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "法语名词"
+  },
+  {
+    "id": "held-114",
+    "text": "in lieu of",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "书面短语"
+  },
+  {
+    "id": "held-115",
+    "text": "q=%E6%9C%BA%E7%A5%A8+%E7%89%B9%E4%BB%B7&sort=price",
+    "language": "none",
+    "suits": [
+      "urlDecode"
+    ],
+    "acceptable": [],
+    "note": "查询串"
+  },
+  {
+    "id": "held-116",
+    "text": "www.example.com/pricing?utm_source=poster",
+    "language": "none",
+    "suits": [
+      "cleanURL",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "没带协议头但整体是网址"
+  },
+  {
+    "id": "held-117",
+    "text": "他在信里写道：“慢慢来，比较快。”",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "正文里的一段中文引语"
+  },
+  {
+    "id": "held-118",
+    "text": "西安市雁塔区雁塔南路大雁塔北广场",
+    "language": "zh",
+    "suits": [
+      "openMap"
+    ],
+    "acceptable": [],
+    "note": "中文地点描述"
+  },
+  {
+    "id": "held-119",
+    "text": "雨が降りそうなので、傘を持って行ったほうがいいですよ。",
+    "language": "ja",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "日语口语句子"
+  },
+  {
+    "id": "held-120",
+    "text": "services:\n  web:\n    image: nginx:1.27\n    ports:\n      - \"8080:80\"\n    volumes:\n      - ./site:/usr/share/nginx/html:ro",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "YAML 编排配置"
+  },
+  {
+    "id": "held-121",
+    "text": "《请回答1988》",
+    "language": "zh",
+    "suits": [
+      "searchTitle"
+    ],
+    "acceptable": [],
+    "note": "带数字的剧名"
+  },
+  {
+    "id": "held-122",
+    "text": "Dr. Michael Okafor",
+    "language": "en",
+    "suits": [],
+    "acceptable": [],
+    "note": "英文人名带称谓"
+  },
+  {
+    "id": "held-123",
+    "text": "《三体》",
+    "language": "zh",
+    "suits": [
+      "searchTitle"
+    ],
+    "acceptable": [],
+    "note": "书名"
+  },
+  {
+    "id": "held-124",
+    "text": "curl: (7) Failed to connect to 198.51.100.23 port 443 after 75003 ms: Couldn't connect to server",
+    "language": "none",
+    "suits": [
+      "explainError"
+    ],
+    "acceptable": [],
+    "note": "curl 连接失败"
+  },
+  {
+    "id": "held-125",
+    "text": "Please do not leave your belongings unattended; items left behind may be removed without notice.",
+    "language": "en",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "英文公共告示"
+  },
+  {
+    "id": "held-126",
+    "text": "~/Projects/site/src/components/Header.tsx",
+    "language": "none",
+    "suits": [
+      "openPath"
+    ],
+    "acceptable": [],
+    "note": "源码文件路径，不是代码"
+  }
+]

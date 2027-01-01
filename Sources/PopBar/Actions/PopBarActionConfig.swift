@@ -172,6 +172,11 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
     /// plugin manifest's `when` (docs/plugin-system.html, section 9). nil = always.
     /// For a plugin action, nil means the manifest's own `when` applies.
     var when: JSONValue?
+    /// When the action is worth recommending (any kind): an object, or false for
+    /// never. Read it through `BuiltinSuggest.setting(for:)`, which knows what
+    /// applies when it is absent. Kept raw, so a form this build does not know
+    /// is written back unchanged.
+    var suggest: JSONValue?
 
     /// Where this action's produced text goes. `count` is a report about the
     /// selection, never a stand-in for it, so it always goes to the panel.
@@ -269,7 +274,7 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         case url, openIn, op, shortcut, script, keys, output, reader, targetLanguage, secondLanguage, engine
         case marksGroup = "group"
         case urlName
-        case plugin, when
+        case plugin, when, suggest
         case pluginAction = "action"
     }
     private static let knownKeys = Set(CodingKeys.allCases.map(\.stringValue))
@@ -305,6 +310,7 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         plugin = try? c.decodeIfPresent(String.self, forKey: .plugin)
         pluginAction = try? c.decodeIfPresent(String.self, forKey: .pluginAction)
         when = try? c.decodeIfPresent(JSONValue.self, forKey: .when)
+        suggest = try? c.decodeIfPresent(JSONValue.self, forKey: .suggest)
         // Flatten anything deeper than one level (see `children`). Decoding is
         // deliberately lenient here for the same reason every other field is: a
         // malformed children array must not throw away the whole action list.
@@ -370,6 +376,7 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         try c.encodeIfPresent(plugin, forKey: key(.plugin))
         try c.encodeIfPresent(pluginAction, forKey: key(.pluginAction))
         try c.encodeIfPresent(when, forKey: key(.when))
+        try c.encodeIfPresent(suggest, forKey: key(.suggest))
         // Only written when there is something to write, so an action that never
         // had children does not grow an empty array.
         if !children.isEmpty { try c.encode(children, forKey: key(.children)) }

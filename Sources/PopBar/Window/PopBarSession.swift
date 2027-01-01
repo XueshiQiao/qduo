@@ -100,6 +100,13 @@ final class PopBarSession {
         panel.model.readVia = source?.via
     }
 
+    /// The actions for a selection that grew under an open popup. The same ones
+    /// most of the time, and then nothing is redrawn.
+    func refreshActions(_ actions: [PopBarActionConfig]) {
+        guard panel.model.actions != actions else { return }
+        panel.refreshActions(actions)
+    }
+
     /// Show (or recycle) this window's capsule in its `.actions` phase, anchored at
     /// `anchor`, acting on `text`. Bumps the panel generation and cancels any prior
     /// in-flight action in THIS window so its stale tokens can't bleed into the new

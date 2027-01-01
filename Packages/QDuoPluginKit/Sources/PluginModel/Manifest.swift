@@ -39,6 +39,9 @@ public struct PluginManifest: Equatable, Sendable {
         public var icon: Icon?
         /// The raw `when` tree; `Conditions.Condition.parse` reads it.
         public var when: JSONValue?
+        /// When QDuo may recommend the action: `{"text": …, "rule": …}`, or false
+        /// for never. The rule is a `when` tree without `js`.
+        public var suggest: JSONValue?
         public var timeoutSeconds: Int?
         public var longRunning: Bool
         /// Reached only from a button the plugin put under a result
@@ -513,14 +516,29 @@ struct ManifestWalk {
             }
             var when = a["when"]
             if when == .null { when = nil }
-            _ = warnUnknown(a, known: ["id", "title", "icon", "when", "timeoutSeconds", "longRunning", "buttonOnly"],
+            let suggest = readSuggest(a["suggest"], at: "\(path).suggest")
+            _ = warnUnknown(a, known: ["id", "title", "icon", "when", "suggest", "timeoutSeconds", "longRunning", "buttonOnly"],
                             prefix: "\(path).")
             if !Array(issues[before...]).hasErrors, let id, let title {
-                out.append(.init(id: id, title: title, icon: icon, when: when, timeoutSeconds: timeout,
+                out.append(.init(id: id, title: title, icon: icon, when: when, suggest: suggest, timeoutSeconds: timeout,
                                  longRunning: longRunning, buttonOnly: buttonOnly))
             }
         }
         return (out, !items.isEmpty || v.arrayValue == nil)
+    }
+
+    /// `false`, or an object with a sentence and a rule. The rule itself is
+    /// checked where `when` is.
+    mutating func readSuggest(_ value: JSONValue?, at path: String) -> JSONValue? {
+        guard let value, value != .null else { return nil }
+        if value == .bool(false) { return value }
+        guard case .object(let o) = value else { error(path, .wrongType, ["object or false", value.typeName]); return nil }
+        _ = warnUnknown(o, known: ["text", "rule", "examples"], prefix: "\(path).")
+        _ = text(o, "text", at: "\(path).text", required: false)
+        // A plugin may not have the selection sent to a decision model, so a
+        // sentence alone would never recommend anything.
+        if o["rule"] == nil { error("\(path).rule", .missingField) }
+        return value
     }
 
     mutating func readIcon(_ text: String, at path: String) -> PluginManifest.Icon? {

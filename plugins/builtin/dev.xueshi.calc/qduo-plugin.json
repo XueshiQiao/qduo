@@ -5,7 +5,7 @@
     "en": "Calculator",
     "zh-Hans": "计算器"
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": {
     "en": "Calculate the selected expression and show the result.",
     "zh-Hans": "计算选中的算式，直接显示结果。"
@@ -25,6 +25,15 @@
       "icon": "symbol:function",
       "when": {
         "js": "looksLikeMath"
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection is an expression that can be calculated.",
+          "zh-Hans": "选中的是一个能算出结果的算式。"
+        },
+        "rule": {
+          "is": "math"
+        }
       },
       "timeoutSeconds": 5
     }

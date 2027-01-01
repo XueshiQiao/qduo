@@ -107,6 +107,10 @@ struct SelectionSource {
     let element: AXUIElement?
     /// The selected range at trigger time, in the element's own units.
     let range: CFRange?
+    /// Whether the place the text is in takes typing, as the app says. Nil when
+    /// there is no element to ask. Chrome's text fields say it of their value and
+    /// native ones of their selection, so either counts.
+    var isEditable: Bool? = nil
 
     static let ocr = SelectionSource(origin: .ocr, via: nil, pid: nil, element: nil, range: nil)
 
@@ -117,7 +121,13 @@ struct SelectionSource {
     /// Read the selected range of `element`. Off the main thread is fine.
     static func capture(element: AXUIElement?, pid: pid_t?, via: SelectionStrategyID? = nil) -> SelectionSource {
         SelectionSource(origin: .selection, via: via, pid: pid, element: element,
-                        range: element.flatMap(selectedRange(of:)))
+                        range: element.flatMap(selectedRange(of:)),
+                        isEditable: element.map { takes(kAXSelectedTextAttribute, $0) || takes(kAXValueAttribute, $0) })
+    }
+
+    private static func takes(_ attribute: String, _ element: AXUIElement) -> Bool {
+        var settable: DarwinBoolean = false
+        return AXUIElementIsAttributeSettable(element, attribute as CFString, &settable) == .success && settable.boolValue
     }
 
     static func selectedRange(of element: AXUIElement) -> CFRange? {

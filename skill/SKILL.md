@@ -224,8 +224,13 @@ The two hotkeys must differ.
 for it — see the rules).
 
 **When an action shows**: any action may have `when`, a condition on the
-selection (language, script, URL/email/…, length, lines, regex, app, links),
-e.g. `"when": { "is": "url" }`; see `references/plugins.md`.
+selection (language, script, URL/email/math/JSON/code…, length, lines, regex,
+app, links), e.g. `"when": { "is": "url" }`; see `references/plugins.md`.
+
+**When an action is worth recommending**: `suggest`, a sentence and a rule about
+the selection, e.g. `"suggest": { "text": "One or two English words", "rule":
+{ "lang": "en", "length": { "max": 30 } } }`. It never hides the action. Most
+built-in kinds have one by themselves; see `references/actions.md`.
 
 **Not possible**: more than two rings (groups inside groups), and actions
 that run on a schedule. Every action works on text: a selection, text read off

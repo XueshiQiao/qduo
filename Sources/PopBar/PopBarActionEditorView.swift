@@ -124,6 +124,11 @@ struct ActionEditorView: View {
                     Section { modelOverrideControls }
                 }
 
+                // A group is a place, not something to recommend; it can still
+                // be hidden.
+                if draft.kind != .group { SuggestSection(action: $draft, llm: llm) }
+                WhenSection(action: $draft)
+
                 // Always the last thing on the page, whatever is above it: few
                 // people need it. A group that only holds actions has nothing
                 // for a URL to run.
@@ -454,15 +459,6 @@ struct ActionEditorView: View {
             pluginSection
         default:
             EmptyView()
-        }
-        if let when = draft.when {
-            Section {
-                Text(when.prettyText).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-            } header: {
-                Text(L("popbar.editor.when"))
-            } footer: {
-                Text(L("popbar.editor.when.hint")).fixedSize(horizontal: false, vertical: true)
-            }
         }
     }
 

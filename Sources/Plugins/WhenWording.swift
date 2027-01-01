@@ -77,6 +77,8 @@ enum WhenWording {
             return String(format: L("when.app"), list(value).map(appName).joined(separator: L("when.list")))
         case "link":
             return L(value.boolValue == false ? "when.link.no" : "when.link.yes")
+        case "editable":
+            return L(value.boolValue == false ? "when.editable.no" : "when.editable.yes")
         case "js":
             return String(format: L("when.js"), value.stringValue ?? "?")
         default:
