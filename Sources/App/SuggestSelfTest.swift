@@ -131,6 +131,57 @@ enum SuggestSelfTest {
 
     // MARK: - The button on the ring and the bar
 
+    /// A recommendation that comes while the bar is open: it grows out of the left
+    /// end, and not one pixel of the other buttons moves.
+    private static func late(state: AppState, report: String) async -> Bool {
+        let session = PopBarSession(llm: state.llm)
+        let panel = session.panel
+        let actions = state.actions.actions.filter { !$0.isSuggestGroup }
+        let screen = NSScreen.main?.visibleFrame ?? .zero
+        func picture() -> NSBitmapImageRep? {
+            guard let view = NSApp.windows.first(where: { $0.isVisible && $0.frame == panel.frameOnScreen })?.contentView,
+                  let drawn = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+            view.layoutSubtreeIfNeeded()
+            view.cacheDisplay(in: view.bounds, to: drawn)
+            return drawn
+        }
+        panel.model.style = .capsule
+        session.show(text: "霸王别姬", url: nil, source: nil, anchor: CGPoint(x: screen.midX, y: screen.midY), actions: actions)
+        panel.model.style = .capsule
+        panel.refreshActions(actions)
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        guard let old = panel.frameOnScreen, let before = picture() else { print("FAIL the bar did not open"); return false }
+        var group = PopBarActionConfig(title: "推荐", iconSymbol: "sparkles", kind: .group)
+        group.id = SuggestRing.group(Suggestion()).id
+        group.children = [DefaultActions.openURL("豆瓣评分", "film", "https://www.douban.com/search?q={text}")]
+        panel.replaceSuggestions(group)
+        // At once, not a pass later: a frame in between would be seen as a jump.
+        let new = panel.frameOnScreen ?? .zero
+        let after = picture()
+        var moved = 0, compared = 0
+        if let after {
+            let shift = after.pixelsWide - before.pixelsWide
+            // Without the left end, whose rounded corner is the new button's now.
+            for x in stride(from: 60, to: before.pixelsWide, by: 3) { for y in stride(from: 0, to: min(before.pixelsHigh, after.pixelsHigh), by: 3) {
+                guard let a = before.colorAt(x: x, y: y) else { continue }
+                compared += 1
+                // A button is not a whole number of pixels wide: half of one is rounding.
+                let isThere = (-1...1).contains { near in
+                    guard let b = after.colorAt(x: x + shift + near, y: y) else { return false }
+                    return abs(a.redComponent - b.redComponent) + abs(a.alphaComponent - b.alphaComponent) <= 0.15
+                }
+                if !isThere { moved += 1 }
+            } }
+            for (name, drawn) in [("before", before), ("after", after)] {
+                try? drawn.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: report + "/late-\(name).png"))
+            }
+        }
+        session.teardown()
+        let isRight = new.maxX == old.maxX && new.minX < old.minX && new.minY == old.minY && compared > 500 && moved * 100 < compared
+        print("\(isRight ? "PASS" : "FAIL") a late recommendation moves no button: \(Int(old.minX))…\(Int(old.maxX)) → \(Int(new.minX))…\(Int(new.maxX)), \(moved) of \(compared) points differ")
+        return isRight
+    }
+
     /// Made-up selections, and the kind of action that should come up for each;
     /// nil = nothing. What comes up is printed by name.
     private static let selections: [(String, Bool)] = [
@@ -176,6 +227,7 @@ enum SuggestSelfTest {
             if names.isEmpty == wantsAny { print("     unexpected"); if !wantsAny { passed = false } }
         }
         if await !walk(state: state, report: report) { passed = false }
+        if await !late(state: state, report: report) { passed = false }
         for style in PopBarStyle.allCases {
             for (name, text) in [("word", "serendipity"), ("nothing", "好的，我看一下"), ("file", "~/.config/qduo/config.json"), ("code", "let total = prices.reduce(0, +)\nprint(total)")] {
                 guard let (actions, worked) = shown[text] else { continue }

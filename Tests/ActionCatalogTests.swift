@@ -44,6 +44,13 @@ final class ActionCatalogTests: XCTestCase {
         XCTAssertEqual(Self.manifests.count, 5)
     }
 
+    /// Forgotten once: eight actions nobody had asked for were on the ring.
+    func testNoPluginThatComesWithQDuoPutsItselfOnTheRing() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("plugins/builtin")
+        let shipped = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { !$0.hasPrefix(".") }
+        XCTAssertEqual(Set(shipped).subtracting([DefaultActions.calculatorPlugin]), PluginRing.comesWithQDuo)
+    }
+
     func testTheConversions() {
         for (text, wanted) in [
             ("#FF8800", "color"), ("rgba(255, 136, 0, 0.5)", "color"), ("12\n30.5\n7", "sum"), ("$12.00\n$8.50\n", "sum"),
