@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="description" content="对照 QDuo 四种外观的一级菜单和二级圆弧，切换不同数量的子动作。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QDuo · 两级圆环菜单</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f8;color:#1a1d26;font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1380px;margin:auto;padding:0 clamp(16px,4vw,60px) 20px}
+header,.brand,.switch,button,.bottom,.settings,.caption,.hint{display:flex;align-items:center}
+header{justify-content:space-between;gap:14px;min-height:90px}
+.brand{font-size:21px;letter-spacing:-.8px;font-weight:680;gap:10px}
+.brand svg{width:35px;box-shadow:0 1px 3px #0058c729;border-radius:10px}
+button{font:inherit;line-height:1;color:inherit;border:0;background:none;cursor:pointer;justify-content:center;gap:7px;height:35px;padding:0 14px;border-radius:10px;white-space:nowrap;font-size:13px;font-weight:500}
+button svg,.hint svg{width:17px;height:17px;flex:none}
+button:hover{color:#0366db;background:#ffffff8a}
+button:focus-visible{outline:3px solid #1485ff}
+.switch{padding:3px;gap:2px;background:#e7e9ed;color:#565b68;border-radius:13px}
+.switch [aria-pressed=true]{background:white;color:#181e28;box-shadow:0 1px 3px #18203b21,0 0 0 .5px #22222208}
+.switch [aria-pressed=true] svg{color:#0676f5}
+.settings{gap:6px}
+.settings button{background:#fff;border:1px solid #161b2814;height:36px;padding:0 12px}
+.settings [aria-pressed=true]{background:#e0ecfe;color:#075dbc;border-color:#1369ff28}
+.scene{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;border-radius:25px;background:#cfcbf1;box-shadow:0 7px 24px #342c6110;--ink:#f6f7ff;--skin:#222330;--edge:#ffffff3b;--divide:#f5f8ff40;--lit:#c2b7ff;--on:#252039;--glass:#1d2335d9;--strip:#232633f2}
+.scene.day{--ink:#22283b;--skin:#fafbff;--edge:#ffffffda;--divide:#30294938;--lit:#1676f6;--on:white;--glass:#f3f6ffdc;--strip:#fbfbffef}
+.scene:not(.article)::before{content:"";position:absolute;background:#fff9db;border-radius:50%;width:min(6%,74px);aspect-ratio:1;left:41.76%;top:52%;transform:translate(-50%,-50%);z-index:-1}
+.scene.orbs.article .reading>div{transform:translateY(84px)}
+.scene.orbs.article .wheel{transform:translateY(-12%)}
+.scene.article .frost{fill:var(--strip)}
+.wall{z-index:-2;position:absolute;inset:0;width:100%;height:100%}
+.preview{position:relative;display:grid;place-items:center;min-width:0;height:clamp(462px,66svh,670px);padding:42px 6px 4px;overflow:hidden}
+.preview+.preview{border-left:1px solid #ffffff63}
+.caption{position:absolute;top:23px;gap:9px;left:26px;color:#25243b;font-weight:600;font-size:14px;letter-spacing:.3px}
+.caption small{font-size:11px;font-weight:600;letter-spacing:.4px;opacity:.6;font-variant-numeric:tabular-nums}
+.caption small:after{content:"";display:inline-block;width:20px;height:1px;vertical-align:middle;background:currentColor;margin-left:9px}
+.wheel{width:min(100%,clamp(410px,58svh,566px));aspect-ratio:1;display:block;user-select:none;overflow:visible;color:var(--ink);-webkit-tap-highlight-color:transparent}
+.surface{stroke:var(--edge);stroke-width:.8;fill:var(--skin)}
+.frost{fill:var(--glass)}
+.slice{outline:none;cursor:pointer}
+.slice .hit{fill:transparent;stroke:transparent;stroke-width:.6}
+.slice .paint{pointer-events:none}
+.slice.chosen .hit,.slice:focus-visible .hit,.slice:active .hit{fill:var(--lit);stroke:var(--edge)}
+.slice.chosen,.slice:focus-visible,.slice:active{color:var(--on)}
+@media(hover:hover){.slice:hover .hit{fill:var(--lit);stroke:var(--edge)}.slice:hover{color:var(--on)}}
+.wheel text{fill:currentColor;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-weight:550;font-size:11px;pointer-events:none}
+
+.wheel .word{font-size:11.5px}
+.wheel .center{pointer-events:none}
+.bottom{justify-content:space-between;gap:18px;padding:24px 3px 19px}
+h1{font-size:21px;font-weight:650;margin:0 0 4px;letter-spacing:-.5px}
+p{margin:0;color:#636876;line-height:1.7}
+.hint{color:#686f7c;font-size:12px;gap:7px;border-top:1px solid #161b2914;padding:14px 3px}
+.hint svg{width:15px}
+#groups{flex:none}
+#groups button{gap:6px}
+#groups b{font-size:11px;font-weight:500;opacity:.7}
+.reading{display:none;position:absolute;inset:0;z-index:-1;justify-content:center;align-items:center;text-align:center;overflow:hidden;white-space:nowrap;font:17px/2.35 "Songti SC",serif;color:#80828e;background:#faf9f6;padding-top:38px}
+.reading mark{color:#212536;background:#b6d6ff;padding:2px 0}
+.scene.article .reading{display:flex}
+.scene.article .preview+.preview{border-color:#d9d9dc}
+.article .caption{padding:6px 12px;left:14px;top:14px;border-radius:12px;background:#faf9f6ed}
+.article .reading>div{mask-image:linear-gradient(transparent,#000 19%,#000 81%,transparent)}
+@media(max-width:940px){
+ header{flex-wrap:wrap;justify-content:space-between;padding:16px 0}
+ #styles{order:3;width:100%}#styles button{flex:1}
+ .bottom{align-items:flex-start;flex-direction:column-reverse;gap:14px;padding:16px 0}
+ #groups{width:100%}#groups button{flex:1}
+ .preview{height:clamp(402px,51vw,490px)}
+}
+@media(max-width:710px){
+ main{padding:0 10px 12px}.brand{font-size:18px;gap:7px}.brand svg{width:30px}
+ .scene{grid-template-columns:1fr;border-radius:18px}
+ .preview{height:clamp(320px,91vw,420px);padding:26px 3px 0}
+ .preview+.preview{border-left:0;border-top:1px solid #ffffff70}
+ .caption,.article .caption{font-size:12px;left:14px;top:10px;padding:0}
+ .reading{padding-top:26px;font-size:15px}
+ .wheel{width:min(100%,clamp(294px,84vw,394px))}
+ .scene:not(.article)::before{width:11%;top:40%;left:83%}
+ .scene.orbs.article .preview:first-of-type .wheel{transform:translateY(-62%)}
+ .scene.orbs.article .reading>div{transform:translateY(68px)}
+ .preview:first-of-type{height:clamp(265px,74vw,354px)}
+ .preview:first-of-type .wheel{position:absolute;top:calc(50% + 13px);transform:translateY(-50%)}
+ header{gap:10px;padding:11px 0}
+ button,.settings button{padding:0 8px;font-size:12px;gap:4px}
+ #styles button{flex-direction:column;gap:4px;height:49px;padding:0 2px;font-size:11px}
+ #styles button svg{width:20px;height:20px}
+ .bottom{padding:12px 3px}.hint{line-height:1.7}
+}
+</style>
+<main>
+<header>
+ <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="brand" x2=".3" y2="1"><stop stop-color="#206bfc"/><stop offset="1" stop-color="#00ccf3"/></linearGradient></defs><rect width="40" height="40" rx="10" fill="url(#brand)"/><g fill="none" stroke="white" stroke-width="3.15"><circle cx="19" cy="19" r="10.2"/><path d="M32 26Q30 30 26 32" stroke-linecap="round"/></g></svg>QDuo</div>
+ <nav id="styles" class="switch" aria-label="菜单外观"></nav>
+ <div class="settings"><button id="paper" aria-pressed="false"></button><button id="light" aria-pressed="false"></button></div>
+</header>
+<div class="scene">
+ <svg class="wall" viewBox="0 0 1360 650" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+   <linearGradient id="sky" x1=".05" y1="0" x2=".25" y2="1">
+    <stop stop-color="#99b8ed"/><stop offset=".32" stop-color="#e1cbea"/><stop offset=".58" stop-color="#ffc2b8"/><stop offset=".75" stop-color="#ffd5b4"/><stop offset="1" stop-color="#e08e9b"/>
+   </linearGradient>
+   <radialGradient id="sunlight"><stop stop-color="#ffeac2"/><stop offset=".36" stop-color="#ffd4ae" stop-opacity=".87"/><stop offset="1" stop-color="#ffe3dc" stop-opacity="0"/></radialGradient>
+   <linearGradient id="range" x2=".2" y2="1"><stop stop-color="#ad86bc"/><stop offset="1" stop-color="#ffc3ae"/></linearGradient>
+   <linearGradient id="ridge" x2=".6" y2="1"><stop stop-color="#8c73b5"/><stop offset="1" stop-color="#ed99a9"/></linearGradient>
+   <linearGradient id="valley" x2=".5" y2="1"><stop stop-color="#645ba2"/><stop offset="1" stop-color="#ae80bd"/></linearGradient>
+   <linearGradient id="close" x1="0" x2="1" y2=".6"><stop stop-color="#363e83"/><stop offset=".5" stop-color="#6d5caa"/><stop offset="1" stop-color="#4c539d"/></linearGradient>
+   <linearGradient id="shore" x1=".1" x2=".9" y2=".7"><stop stop-color="#18285a"/><stop offset="1" stop-color="#424483"/></linearGradient>
+   <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="3" stitchTiles="stitch"/></filter>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1360v650H0z"/>
+  <ellipse cx="520" cy="385" rx="705" ry="364" fill="url(#sunlight)"/>
+
+  <path fill="url(#range)" opacity=".75" d="M0 279C165 283 242 376 376 381S600 419 761 355S916 357 1036 318S1185 227 1360 191V650H0Z"/>
+  <path fill="url(#ridge)" d="M0 234C155 237 195 356 340 374S560 472 764 411S952 327 1096 356S1230 355 1360 303V650H0Z"/>
+  <path fill="url(#valley)" d="M0 338C146 368 180 461 415 471S576 548 842 430S1089 452 1360 278V650H0Z"/>
+  <path fill="url(#close)" d="M0 353C190 473 293 427 494 548S790 490 924 494S1189 530 1360 409V650H0Z"/>
+  <path fill="url(#shore)" d="M0 433C138 522 283 502 431 584S724 635 905 564S1125 555 1360 464V650H0Z"/>
+  <path fill="#152451" d="M610 650C792 579 970 662 1162 564Q1277 502 1360 523V650Z"/>
+  <path d="M0 0H1360V650H0z" filter="url(#grain)" opacity=".075" style="mix-blend-mode:soft-light"/>
+ </svg>
+ <section class="preview" aria-label="一级菜单"><div class="caption"><small>01</small>一级菜单</div></section>
+ <section class="preview" aria-label="二级菜单"><div class="caption"><small>02</small><span id="subheading"></span></div></section>
+</div>
+<div class="bottom">
+ <div><h1></h1><p id="explanation"></p></div>
+ <div class="switch" id="groups" role="group" aria-label="展开分组"></div>
+</div>
+<div class="hint" role="status"></div>
+</main>
+<script>
+const iconPaths = {
+  复制:'M9 8h10q2 0 2 2v10q0 2-2 2H9q-2 0-2-2V10q0-2 2-2ZM4 16q-1 0-1-2V4q0-2 2-2h10q2 0 2 2v1',
+  翻译:'M3 3h13q2 0 2 2v9q0 2-2 2h-5l-4 4v-4H4q-2 0-2-2V5q0-2 2-2M7 13l3-7 3 7m-5-2h4m9-3v9q0 2-2 2h-1v3l-4-3h-2',
+  润色:'m3 18 11-11 3 3L6 21H3Zm8-8 3 3m5-11v5m-2.5-2.5h5M6 4v5M3.5 6.5h5M18 15v6m-3-3h6',
+  解释:'M9 17c0-4-4-4.2-4-9a7 7 0 0 1 14 0c0 4.8-4 5-4 9ZM9 20h6m-5 2.5h4',
+  朗读:'M2 9h4l5-4v14l-5-4H2Zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14',
+  搜索:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l6 6',
+  工具:'M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2ZM2 10h20',
+  '问 AI':'M10 4C9 10 8 11 2 12c6 1 7 2 8 9 1-7 2-8 8-9-6-1-7-2-8-8ZM19 1v7m-3.5-3.5h7M18 16v6m-3-3h6',
+  网页:'M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0Zm-6-4-2.5 5.5L8 16l2.5-5.5Z',
+  设置:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+  简体:'M12 2v20M3 6h18v10H3Z',
+  英文:'M3 20 10 3h2l7 17M6 14h10',
+  日文:'M5 3h14v18H5ZM5 12h14',
+  对照:'M3 4h18v16H3ZM12 4v16M6 9h3m-3 4h3m6-4h3m-3 4h3',
+  精简:'M3 4h18M3 9h11M3 14h15M3 19h8',
+  正式:'M3 7h18v13H3ZM8 7V4h8v3M3 12q9 4 18 0m-9 1v3',
+  自然:'M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0ZM8 14q4 5 8 0M9 8v2m6-2v2',
+  纠错:'M3 13l5 5L21 5',
+  自定义:'M12 3v18M3 12h18',
+  正文:'M3 5h18M3 10h14M3 15h18M3 20h10',
+  壁纸:'M2 4h20v16H2ZM2 17l7-7 5 5 3-3 5 5M17 8h.01',
+  浅色:'M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4',
+  深色:'M21 14A9.5 9.5 0 0 1 10 3a9.6 9.6 0 1 0 11 11Z',
+  提示:'M5 2v18l5-5 4 7 3-1.5-4-7.5h7Z',
+  分瓣:'M12 2v5m0 10v5m10-10h-5M7 12H2m3-7 3.5 3.5m7 7L19 19M5 19l3.5-3.5m7-7L19 5M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0ZM17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0Z',
+  双弧:'M3 8q9-11 18 0M3 16q9 11 18 0M3 12h18',
+  浮珠:'M5 12a2 2 0 1 0-4 0 2 2 0 1 0 4 0Zm9-8a2 2 0 1 0-4 0 2 2 0 1 0 4 0Zm9 8a2 2 0 1 0-4 0 2 2 0 1 0 4 0Zm-9 8a2 2 0 1 0-4 0 2 2 0 1 0 4 0ZM6 6l1-1m10 0 1 1M6 18l1 1m10 0 1-1',
+  玻璃:'M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0ZM17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0ZM22 16q-1 4-6 6'
+};
+const designs = [
+  ['分瓣','分瓣圆环','沿用 Pie Menu 的圆角扇区。动作名放在圆心，外圈用同样的分瓣标出子动作。'],
+  ['双弧','上下双弧','选中的一行从中间穿过。三个分组分布在上下两侧，展开的外弧也给正文留出空间。'],
+  ['浮珠','悬浮半环','五个独立按钮排在选区上方。选中分组后，子动作沿着外圈排成第二道弧。'],
+  ['玻璃','玻璃圆环','保留连续的玻璃面。分组外沿的短弧指向二级菜单，动作名称始终可见。']
+];
+const groups = {工具:['网页','设置','问 AI'],翻译:['简体','英文','日文','对照'],润色:['精简','正式','自然','纠错','自定义']};
+const fullNames = {网页:'网页预览',简体:'译成简体中文',英文:'译成英文',日文:'译成日文',对照:'双语对照',自定义:'自定义要求'};
+const actionNames = ['翻译','润色','解释','工具','搜索','朗读','复制'];
+const getNode = selector => document.querySelector(selector);
+const [firstPanel,secondPanel] = document.querySelectorAll('.preview');
+const initialParams = new URLSearchParams(location.search);
+let styleIndex = [0,1,2,3].find(itemIndex=>String(itemIndex)===initialParams.get('style')) ?? 0;
+let activeGroup = Object.keys(groups).find(groupName=>groupName===initialParams.get('group')) || '工具';
+let lightMode = initialParams.has('light');
+let articleMode = initialParams.has('text');
+const radiansPerDegree = Math.PI/180;
+const polarPoint = (angleDeg,radiusSize) => [Math.sin(angleDeg*radiansPerDegree)*radiusSize,-Math.cos(angleDeg*radiansPerDegree)*radiusSize];
+function iconMark(iconName,iconSize=18) {
+  return '<svg aria-hidden="true" width="'+iconSize+'" height="'+iconSize+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+iconPaths[iconName]+'"/></svg>';
+}
+// 沿内外两道圆弧画扇区，用相切的圆角连接两端。
+function sectorPath(midAngle,spanAngle,innerRadius,outerRadius,roundSize) {
+  if(spanAngle>=360){
+    return [outerRadius,innerRadius].map(circleRadius=>'M0 '+(-circleRadius)+'a'+circleRadius+' '+circleRadius+' 0 1 0 0 '+(2*circleRadius)+'a'+circleRadius+' '+circleRadius+' 0 1 0 0 '+(-2*circleRadius)+'Z').join('');
+  }
+  const startAngle=midAngle-spanAngle/2,endAngle=midAngle+spanAngle/2;
+  const sineHalf=Math.sin(Math.min(spanAngle,180)*radiansPerDegree/2);
+  const cornerSize=Math.min(roundSize,(outerRadius-innerRadius)/2-.01,innerRadius*sineHalf/Math.max(.001,1-sineHalf)*.99,outerRadius*sineHalf/(1+sineHalf)*.99);
+  const innerCut=Math.asin(cornerSize/(innerRadius+cornerSize))/radiansPerDegree;
+  const outerCut=Math.asin(cornerSize/(outerRadius-cornerSize))/radiansPerDegree;
+  const innerEnd=(innerRadius+cornerSize)*Math.cos(innerCut*radiansPerDegree);
+  const outerEnd=(outerRadius-cornerSize)*Math.cos(outerCut*radiansPerDegree);
+  const toCorner=(angleDeg,atRadius)=>'A'+cornerSize+' '+cornerSize+' 0 0 1 '+polarPoint(angleDeg,atRadius);
+  const toEdge=(angleDeg,atRadius,cutAngle,clockwise)=>'A'+atRadius+' '+atRadius+' 0 '+Number(spanAngle-2*cutAngle>180)+' '+clockwise+' '+polarPoint(angleDeg,atRadius);
+  return 'M'+polarPoint(startAngle+outerCut,outerRadius)+toEdge(endAngle-outerCut,outerRadius,outerCut,1)+
+    toCorner(endAngle,outerEnd)+'L'+polarPoint(endAngle,innerEnd)+toCorner(endAngle-innerCut,innerRadius)+
+    toEdge(startAngle+innerCut,innerRadius,innerCut,0)+toCorner(startAngle,innerEnd)+'L'+polarPoint(startAngle,outerEnd)+toCorner(startAngle+outerCut,outerRadius)+'Z';
+}
+function mainItems(){
+  if(styleIndex===2) return ['复制','翻译','工具','润色','搜索'].map((itemName,itemIndex)=>[itemName,36*(itemIndex-2)]);
+  const splitAngles=[197.33,0,128,162.67,232,51,-51];
+  return actionNames.map((itemName,itemIndex)=>[itemName,styleIndex===1?splitAngles[itemIndex]:180+(itemIndex-3)*360/7]);
+}
+function menuSvg(expanded){
+  const isPie=styleIndex===0,isSplit=styleIndex===1,isOrb=styleIndex===2,isGlass=styleIndex===3;
+  const menuItems=mainItems(),parentAngle=menuItems.find(([itemName])=>itemName===activeGroup)[1];
+  const mainRadius=isPie?81:isSplit?93:isOrb?97:84;
+  const outerRadius=isPie?116:isSplit?123:isOrb?123:114;
+  const childRadius=outerRadius+6+26;
+  const childNames=groups[activeGroup],childStep=60/childRadius/radiansPerDegree;
+  const svgId=expanded?'outer':'inner';
+  const centerY=isOrb?58:0;
+  const plateList=[],buttonList=[],marksList=[];
+  const addPlate=(pathData,transparent=false)=>{
+    plateList.push('<path class="surface '+(transparent?'frost':'')+'" fill-rule="evenodd" d="'+pathData+'"/><path fill="url(#sheen'+svgId+')" fill-rule="evenodd" d="'+pathData+'"/>');
+  };
+  const circlePath=(posX,posY,ballSize)=>'M'+(posX-ballSize)+' '+posY+'a'+ballSize+' '+ballSize+' 0 1 1 '+(2*ballSize)+' 0a'+ballSize+' '+ballSize+' 0 1 1 '+(-2*ballSize)+' 0';
+  const arcStroke=(middleDeg,halfSpan,atRadius,lineColor,strokeSize)=>'<path fill="none" stroke="'+lineColor+'" stroke-width="'+strokeSize+'" stroke-linecap="round" d="M'+polarPoint(middleDeg-halfSpan,atRadius)+'A'+atRadius+' '+atRadius+' 0 0 1 '+polarPoint(middleDeg+halfSpan,atRadius)+'"/>';
+  function addButton(itemName,angleDeg,itemRadius,hitPath,hasLabel,isChild=false){
+    const [posX,posY]=polarPoint(angleDeg,itemRadius);
+    const selected=expanded&&!isChild&&itemName===activeGroup;
+    const iconSize=isChild?17:isPie?24:isOrb?21:19;
+    const iconTop=hasLabel?-iconSize/2-8:-iconSize/2;
+    const itemLabel=fullNames[itemName]||itemName;
+    const isParent=Object.hasOwn(groups,itemName);
+    buttonList.push('<g role="button" tabindex="0" aria-label="'+itemLabel+(isParent?'分组':'')+'" data-name="'+itemName+'" class="slice '+(isChild?'child ':'')+(selected?'chosen':'')+'">'+
+      '<path class="hit" d="'+hitPath+'"/><g class="paint" transform="translate('+posX+' '+posY+')">'+
+      '<g transform="translate('+(-iconSize/2)+' '+iconTop+')">'+iconMark(itemName,iconSize)+'</g>'+
+      (hasLabel?'<text text-anchor="middle" y="'+(isChild?13.5:14.5)+'">'+itemName+'</text>':'')+'</g></g>');
+    if(isParent){
+      const markerRadius=outerRadius-(isOrb?6:isSplit?9:5);
+      marksList.push(arcStroke(angleDeg,selected?5:1.2,markerRadius,selected?'var(--on)':'currentColor',selected?2.8:2.3));
+    }
+  }
+  if(isGlass) addPlate(sectorPath(0,360,54,114,0),true);
+  if(isSplit) [0,180].forEach(midAngle=>addPlate(sectorPath(midAngle,144,63,123,29),true));
+  if(isOrb){
+    for(const gapAngle of [-54,-18,18,54]) plateList.push(arcStroke(gapAngle,2.6,mainRadius,'var(--edge)',2));
+  }
+  for(const [itemName,angleDeg] of menuItems){
+    let hitPath;
+    if(isPie){
+      hitPath=sectorPath(angleDeg,360/7-2.7,44,116,9);
+      addPlate(hitPath);
+    }else if(isOrb){
+      hitPath=circlePath(...polarPoint(angleDeg,mainRadius),26);
+      addPlate(hitPath,true);
+    }else if(isSplit){
+      hitPath=circlePath(...polarPoint(angleDeg,mainRadius),26);
+    }else{
+      hitPath=sectorPath(angleDeg,360/7-2,56,112,11);
+    }
+    addButton(itemName,angleDeg,mainRadius,hitPath,!isPie&&!isOrb);
+  }
+  // 二级沿用 QDuo 的布局，每项占 60 点弧长，整段对准父动作的中心。
+  if(expanded){
+    if(!isPie&&!isOrb) addPlate(sectorPath(parentAngle,childStep*childNames.length,childRadius-26,childRadius+26,isSplit?24:14),true);
+    childNames.forEach((itemName,itemIndex)=>{
+      const angleDeg=parentAngle+(itemIndex-(childNames.length-1)/2)*childStep;
+      let hitPath;
+      if(isOrb){
+        hitPath=circlePath(...polarPoint(angleDeg,childRadius),26);
+        addPlate(hitPath);
+      }else if(isPie){
+        hitPath=sectorPath(angleDeg,childStep-1.6,childRadius-26,childRadius+26,9);
+        addPlate(hitPath);
+      }else{
+        hitPath=sectorPath(angleDeg,childStep-.5,childRadius-24,childRadius+24,9);
+        if(itemIndex>0) marksList.push('<path stroke="var(--divide)" stroke-width=".8" d="M'+polarPoint(angleDeg-childStep/2,childRadius-16)+'L'+polarPoint(angleDeg-childStep/2,childRadius+16)+'"/>');
+      }
+      addButton(itemName,angleDeg,childRadius,hitPath,true,true);
+    });
+  }
+  return '<svg class="wheel" viewBox="-195 -195 390 390" role="group" aria-label="'+(expanded?'已展开'+activeGroup:'主环')+'"><defs>'+
+    '<linearGradient id="sheen'+svgId+'" x1="0" y1="0" x2=".25" y2="1"><stop stop-color="#fff" stop-opacity="'+(isPie ? .05 : .22)+'"/><stop offset=".57" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#8881dc" stop-opacity=".08"/></linearGradient>'+
+    '<filter id="shade'+svgId+'" x="-50%" y="-60%" width="200%" height="240%"><feDropShadow dx="0" dy="7" stdDeviation="8" flood-color="#241738" flood-opacity=".21"/><feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1a1538" flood-opacity=".2"/></filter></defs>'+
+    '<g transform="translate(0 '+centerY+')"><g filter="url(#shade'+svgId+')">'+plateList.join('')+'</g>'+buttonList.join('')+
+    '<g pointer-events="none">'+marksList.join('')+'</g><g class="center" transform="translate(0 '+(isOrb?-45:0)+')"></g></g></svg>';
+}
+const readingLines = ['清晨的风从窗缝里吹进来，天色还很淡。','屋顶一层一层，远处的山刚露出轮廓。','路边的梧桐没有动，街上也没有人。','第一班车驶过桥面，声音慢慢远了。','天光来得很慢，先落在屋顶，再落到水面。','我倚着栏杆，看河面浮起一片微光。','沿着岸边往前走，脚步声格外清楚。','拐过这个弯，街角的小店刚刚开门。','空气里飘来一阵烘面包的香气。'];
+for(const panelNode of [firstPanel,secondPanel]){
+  panelNode.insertAdjacentHTML('afterbegin','<div class="reading" aria-hidden="true"><div>'+readingLines.map((lineText,lineIndex)=>lineIndex===4?'<mark>'+lineText+'</mark>':lineText).join('<br>')+'</div></div>');
+}
+const guideText='悬停或点按带短线的分组，查看二级菜单。右上角可切换正文与壁纸。';
+function showTip(tipText){
+  getNode('.hint').innerHTML=iconMark('提示')+tipText;
+}
+function centerName(panelNode,itemName){
+  const centerNode=panelNode.querySelector('.center');
+  const itemLabel=fullNames[itemName]||itemName;
+  const labelWidth=16+12*itemLabel.length;
+  if(!itemLabel){
+    centerNode.innerHTML=articleMode||styleIndex===2?'':'<path d="M-6-10V8l5-4 4 8 4-2-4-8h7Z" stroke="white" stroke-width="1.5" stroke-linejoin="round" fill="#191923"/>';
+  }else{
+    centerNode.innerHTML='<rect x="'+(-labelWidth/2)+'" y="-11" rx="11" width="'+labelWidth+'" height="22" fill="var(--strip)"/><text class="word" y="4.2" text-anchor="middle">'+itemLabel+'</text>';
+  }
+}
+function restoreCenter(panelNode){
+  centerName(panelNode,panelNode===secondPanel&&(styleIndex===0||styleIndex===2)?activeGroup:'');
+}
+function updateGroup(groupName){
+  activeGroup=groupName;
+  getNode('#subheading').textContent='二级菜单 · '+activeGroup;
+  document.querySelectorAll('#groups button').forEach(groupButton=>groupButton.setAttribute('aria-pressed',groupButton.dataset.group===activeGroup));
+  const previousWheel=secondPanel.querySelector('.wheel');
+  const focusName=previousWheel?.contains(document.activeElement)?document.activeElement.dataset.name:null;
+  previousWheel?.remove();
+  secondPanel.insertAdjacentHTML('beforeend',menuSvg(true));
+  restoreCenter(secondPanel);
+  if(focusName) secondPanel.querySelector('[data-name="'+focusName+'"]')?.focus({preventScroll:true});
+  showTip(guideText);
+}
+function showDesign(nextIndex){
+  styleIndex=nextIndex;
+  getNode('.scene').classList.toggle('orbs',styleIndex===2);
+  const [styleName,titleText,styleNote]=designs[styleIndex];
+  getNode('h1').textContent=titleText;
+  getNode('#explanation').textContent=styleNote;
+  document.querySelectorAll('#styles button').forEach(styleButton=>styleButton.setAttribute('aria-pressed',styleButton.dataset.style===styleName));
+  firstPanel.querySelector('.wheel')?.remove();
+  firstPanel.insertAdjacentHTML('beforeend',menuSvg(false));
+  restoreCenter(firstPanel);
+  updateGroup(activeGroup);
+}
+function updateBackdrop(){
+  getNode('.scene').classList.toggle('day',lightMode);
+  getNode('.scene').classList.toggle('article',articleMode);
+  for(const [selectorId,enabled,labelName] of [['#paper',articleMode,articleMode?'壁纸':'正文'],['#light',lightMode,lightMode?'深色':'浅色']]){
+    const toggleButton=getNode(selectorId);
+    toggleButton.setAttribute('aria-pressed',enabled);
+    toggleButton.innerHTML=iconMark(labelName)+labelName;
+  }
+  if(firstPanel.querySelector('.wheel')) [firstPanel,secondPanel].forEach(restoreCenter);
+}
+designs.forEach(([styleName,titleText],itemIndex)=>{
+  const styleButton=document.createElement('button');
+  styleButton.innerHTML=iconMark(styleName)+titleText;
+  styleButton.dataset.style=styleName;
+  styleButton.onclick=()=>showDesign(itemIndex);
+  getNode('#styles').append(styleButton);
+});
+for(const [groupName,childrenList] of Object.entries(groups)){
+  const groupButton=document.createElement('button');
+  groupButton.innerHTML=iconMark(groupName)+groupName+'<b>'+childrenList.length+'</b>';
+  groupButton.dataset.group=groupName;
+  groupButton.onclick=()=>updateGroup(groupName);
+  getNode('#groups').append(groupButton);
+}
+getNode('#paper').onclick=()=>{articleMode=!articleMode;updateBackdrop()};
+getNode('#light').onclick=()=>{lightMode=!lightMode;updateBackdrop()};
+let hoverTimer;
+function chooseItem(panelNode,itemName){
+  clearTimeout(hoverTimer);
+  if(Object.hasOwn(groups,itemName)){
+    if(activeGroup!==itemName) updateGroup(itemName);
+    restoreCenter(panelNode);
+  }else{
+    centerName(panelNode,itemName);
+    showTip('已选中「'+(fullNames[itemName]||itemName)+'」。这里只预览菜单，不执行动作。');
+  }
+}
+for(const panelNode of [firstPanel,secondPanel]){
+  panelNode.addEventListener('pointerover',eventData=>{
+    const itemNode=eventData.target.closest('.slice');
+    if(!itemNode||eventData.pointerType==='touch') return;
+    const itemName=itemNode.dataset.name;
+    clearTimeout(hoverTimer);
+    if(styleIndex===0||styleIndex===2||(itemNode.classList.contains('child')&&!articleMode)) centerName(panelNode,itemName);
+    if(Object.hasOwn(groups,itemName)&&itemName!==activeGroup){
+      hoverTimer=setTimeout(()=>updateGroup(itemName),150);
+    }
+  });
+  panelNode.addEventListener('pointerout',eventData=>{
+    if(eventData.target.closest('.slice')){
+      clearTimeout(hoverTimer);
+      restoreCenter(panelNode);
+    }
+  });
+  panelNode.addEventListener('click',eventData=>{
+    const itemNode=eventData.target.closest('.slice');
+    if(itemNode) chooseItem(panelNode,itemNode.dataset.name);
+  });
+  panelNode.addEventListener('keydown',eventData=>{
+    if(eventData.target.closest('.slice')&&['Enter',' '].includes(eventData.key)){
+      eventData.preventDefault();
+      chooseItem(panelNode,eventData.target.dataset.name);
+    }
+  });
+}
+updateBackdrop();
+showDesign(styleIndex);
+</script>
+</html>
