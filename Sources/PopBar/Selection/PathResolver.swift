@@ -20,6 +20,13 @@ enum PathResolver {
     struct Target {
         let url: URL
         let isDirectory: Bool
+        var place: Place?
+    }
+
+    /// Where in a file: `main.swift:12:5`, as compilers and grep write it.
+    struct Place: Equatable {
+        let line: Int
+        let column: Int?
     }
 
     /// Longest selection we'll even look at. `PATH_MAX` is 1024 on Darwin, so
@@ -29,11 +36,11 @@ enum PathResolver {
 
     /// The selection as an existing local file/folder, or nil.
     static func resolve(_ text: String) -> Target? {
-        for path in candidates(text) {
+        for (path, place) in candidates(text) {
             var isDirectory: ObjCBool = false
             guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else { continue }
             return Target(url: URL(fileURLWithPath: path, isDirectory: isDirectory.boolValue),
-                          isDirectory: isDirectory.boolValue)
+                          isDirectory: isDirectory.boolValue, place: isDirectory.boolValue ? nil : place)
         }
         return nil
     }
@@ -47,12 +54,17 @@ enum PathResolver {
     /// character in a macOS filename. Trying the literal reading first and the
     /// unescaped one only as a fallback means a real `a\ b` file still wins, and a
     /// path copied out of Terminal still resolves.
-    private static func candidates(_ text: String) -> [String] {
+    private static func candidates(_ text: String) -> [(path: String, place: Place?)] {
         guard let base = normalize(text) else { return [] }
-        var out = [base]
+        var out: [(String, Place?)] = [(base, nil)]
         if base.contains("\\") {
             let unescaped = unescapeShellPath(base)
-            if unescaped != base { out.append(standardize(unescaped)) }
+            if unescaped != base { out.append((standardize(unescaped), nil)) }
+        }
+        // `main.swift:12:5`, as compilers and grep write it.
+        if let number = base.range(of: #"(?::\d+){1,2}:?$"#, options: .regularExpression) {
+            let numbers = base[number].split(separator: ":").compactMap { Int($0) }
+            out.append((String(base[..<number.lowerBound]), numbers.first.map { Place(line: $0, column: numbers.dropFirst().first) }))
         }
         return out
     }

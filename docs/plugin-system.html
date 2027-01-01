@@ -238,7 +238,7 @@ com.example.claude-handoff/     ← 进程插件
 <tr><td><code>links</code></td><td>选中内容里的链接，以及 QDuo 已经识别出的「这段文字对应的网址」。</td><td><code>context: ["links"]</code></td></tr>
 <tr><td><code>app</code></td><td>来源 App 的 bundle id 和名字、窗口标题。</td><td><code>context: ["app"]</code></td></tr>
 <tr><td><code>browser</code></td><td>来源是浏览器时，当前网页的地址和标题。</td><td><code>context: ["browser"]</code></td></tr>
-<tr><td><code>paths</code></td><td>选中的文字是本机文件路径时，解析好的完整路径。</td><td><code>context: ["paths"]</code></td></tr>
+<tr><td><code>paths</code></td><td>选中的文字就是一个本机文件路径，或者里面夹着几个时，解析好的完整路径（最多 20 个，只有磁盘上真的存在的）。</td><td><code>context: ["paths"]</code></td></tr>
 <tr><td><code>screenshot</code></td><td>框选识别触发时，框选区域的截图（PNG，base64）。长边超过 2048 像素先缩小，编码后最多 8 MB。</td><td><code>context: ["screenshot"]</code></td></tr>
 </table>
 <p>只给插件它声明过的字段。上下文的整理（截图缩小和编码、富文本读取）都在后台队列上做。</p>

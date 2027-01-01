@@ -105,6 +105,13 @@ enum ConfigChangeNames {
             "ocr.autoCopy": Name(section: "page.ocr", label: "popbar.ocr.autocopy.label", value: .toggle),
             "ocr.hotKey": Name(section: "page.ocr", label: "popbar.ocr.hotkey.label", value: .hotKey),
 
+            "suggest.enabled": Name(section: "page.suggest", label: "suggest.page.enabled", value: .toggle),
+            "suggest.position": Name(section: "page.suggest", label: "suggest.page.position", value: .choice(prefix: "suggest.page.position")),
+            "suggest.offerOthers": Name(section: "page.suggest", label: "suggest.page.offerOthers", value: .toggle),
+            "suggest.next": Name(section: "page.suggest", label: "suggest.page.next", value: .toggle),
+            "suggest.muted": Name(section: "page.suggest", label: "suggest.overview.mute"),
+            "suggest.jev": Name(section: "page.suggest", label: "suggest.jev.title", value: .toggle),
+            "suggest.autoWrite": Name(section: "page.suggest", label: "suggest.page.autoWrite", value: .toggle),
             "history.enabled": Name(section: "page.history", label: "history.settings.enable", value: .toggle),
             "history.retentionDays": Name(section: "page.history", label: "history.settings.retention", value: .days),
             "history.recordCopy": Name(section: "page.history", label: "history.settings.recordCopy", value: .toggle),
@@ -157,6 +164,7 @@ enum ConfigChangeNames {
         "plugin": Name(label: "popbar.editor.plugin"),
         "action": Name(label: "popbar.editor.pluginAction"),
         "when": Name(label: "popbar.editor.when"),
+        "suggest": Name(label: "suggest.header"),
     ]
 
     /// The fields of a speech reader, as the reader editor labels them.
@@ -177,7 +185,7 @@ enum ConfigChangeNames {
     /// would only make the list longer.
     static let fieldsShownWhenAdded = ["kind", "prompt", "script", "url", "openIn", "op", "shortcut", "keys",
                                        "engine", "targetLanguage", "secondLanguage", "reader", "output",
-                                       "modelOverride", "urlName", "plugin", "action", "when",
+                                       "modelOverride", "urlName", "plugin", "action", "when", "suggest",
                                        // a reader's
                                        "model", "voice", "region", "baseURL", "endpoint"]
 

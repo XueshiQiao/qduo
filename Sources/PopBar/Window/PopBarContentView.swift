@@ -49,6 +49,11 @@ final class PopBarPanelModel: ObservableObject {
     /// Buttons to show (set by the controller from the user's ActionStore).
     var actions: [PopBarActionConfig] = []
 
+    /// The recommendations are out when the popup appears (ring styles).
+    var opensSuggestions = false
+    /// The pointer is on the "Recommended" button or what it holds.
+    var isPointingAtSuggestions = false
+
     /// Live bridge from the wheel to the panel's AppKit hit-test, so the clickable
     /// region grows while a submenu ring is unfolded. Owned here because both the
     /// SwiftUI wheel (writer) and the hosting view (reader) can reach the model.
@@ -130,6 +135,20 @@ final class PopBarPanelModel: ObservableObject {
     /// produced — not an error message, and not an answer still streaming in.
     /// Only that is offered for Replace.
     @Published var resultIsFinalOutput = false
+    /// What to do with the showing result next, and whether there is an earlier
+    /// one to go back to (`PopBarSession`, "Going on from a result").
+    @Published var next: NextOffer?
+    @Published var canGoBack = false
+    var onNext: ((PopBarActionConfig) -> Void)?
+    /// Another of several addresses or paths was chosen.
+    var onNextChoice: ((String) -> Void)?
+    /// The pointer came to the row.
+    var onNextEngage: (() -> Void)?
+    var onBack: (() -> Void)?
+    /// The content changed its height other than by its text.
+    var onRefit: (() -> Void)?
+    /// How the showing result's text is to be read.
+    @Published var resultForm: ResultForm = .markdown
     /// A one-line note under the toolbar, e.g. why a result could not be put back.
     /// Cleared whenever the popup shows something new.
     @Published var notice: String?
@@ -196,7 +215,9 @@ struct PopBarContentView: View {
     private let resultWidth: CGFloat = 450
     private let resultFixedHeight: CGFloat = 130
 
-    var body: some View {
+    var body: some View { popup.withoutFocusRing() }
+
+    private var popup: some View {
         Group {
             if case .actions = model.phase, model.style.isWheel {
                 // Both wheel styles bring their own circular backdrop, so they skip the
@@ -210,6 +231,8 @@ struct PopBarContentView: View {
                                  appearSpeed: model.wheelAppearSpeed,
                                  appearToken: model.appearToken,
                                  drawsDonutInline: model.drawsDonutInline,
+                                 opensSuggestions: model.opensSuggestions,
+                                 onPointAtSuggestions: { model.isPointingAtSuggestions = $0 },
                                  hitRegion: model.wheelHitRegion,
                                  onExitRing: { model.onExitRing?() }) { action in
                     model.onAction?(action)
@@ -304,7 +327,7 @@ struct PopBarContentView: View {
     /// Whether Copy and Replace treat the result as Markdown and leave its marks
     /// out. Not for a compared result: that is a rewrite of the user's own text
     /// and goes back exactly as written.
-    private var resultIsMarkdown: Bool { model.comparison == nil }
+    private var resultIsMarkdown: Bool { model.comparison == nil && model.resultForm == .markdown }
 
     private func resultPanel(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -313,6 +336,7 @@ struct PopBarContentView: View {
                 ChromeButton(symbol: model.isPinned ? "pin.fill" : "pin",
                              help: L(model.isPinned ? "popbar.unpin" : "popbar.pin"),
                              active: model.isPinned) { model.onTogglePin?() }
+                if model.canGoBack { ChromeButton(symbol: "arrow.uturn.backward", help: L("next.back")) { model.onBack?() } }
                 if model.comparison != nil {
                     Picker("", selection: Binding(
                         get: { model.compareView },
@@ -366,6 +390,11 @@ struct PopBarContentView: View {
                         }
                         if let comparison = model.comparison, model.compareView == .diff {
                             ComparisonView(comparison: comparison, fontSize: model.resultFontSize)
+                        } else if model.resultForm == .plain, !text.isEmpty {
+                            Text(text)
+                                .font(.system(size: model.resultFontSize))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .textSelection(.enabled)
                         } else if text.isEmpty && model.pluginImage != nil {
                             EmptyView()
                         } else if text.isEmpty {
@@ -383,7 +412,8 @@ struct PopBarContentView: View {
                             // copies the RAW `text`, not this rendered view.
                             // A single line break between two lines of prose is a
                             // new paragraph on screen (ResultParagraphs).
-                            Markdown(ResultParagraphs.splittingLines(text))
+                            Markdown(model.resultForm == .json ? ResultForm.codeBlock(text, language: "json")
+                                                               : ResultParagraphs.splittingLines(text))
                                 .markdownTheme(.result(baseSize: model.resultFontSize))
                                 .markdownCodeSyntaxHighlighter(ResultCodeHighlighter())
                                 // Any other single line break (in a list item,
@@ -451,6 +481,7 @@ struct PopBarContentView: View {
             if !model.pluginButtons.isEmpty {
                 PluginButtonsRow(buttons: model.pluginButtons).frame(width: resultWidth)
             }
+            if let next = model.next { NextStepsRow(model: model, offer: next, width: resultWidth) }
         }
         .padding(ResultTextStyle.insets)
     }
@@ -576,6 +607,9 @@ private struct CapsuleActionButton: View {
     @State private var frame: CGRect = .zero
 
     private var isGroup: Bool { action.hasChildren }
+    /// "Recommended" with something in it is lit, and pale with nothing.
+    private var isLit: Bool { action.hasSuggestion }
+    private var isIdle: Bool { action.isSuggestGroup && !action.hasSuggestion }
 
     /// The tile grows with its contents. At the default sizes (15 / 9) it is the
     /// 52 × 40 tile the bar always had.
@@ -604,7 +638,7 @@ private struct CapsuleActionButton: View {
                     .frame(height: iconSlot)
                 HStack(spacing: 2) {
                     Text(action.title)
-                        .font(.system(size: labelSize, weight: hovering ? .semibold : .medium))
+                        .font(.system(size: labelSize, weight: hovering || isLit ? .semibold : .medium))
                         .lineLimit(1)
                     // Marks a group: it opens a dropdown rather than running.
                     if isGroup {
@@ -614,8 +648,14 @@ private struct CapsuleActionButton: View {
                     }
                 }
             }
-            .foregroundStyle(LiquidInk.glyph(hot: hovering, dark: darkMode.isDark))
-            .frame(width: tileWidth, height: tileHeight)
+            .foregroundStyle(LiquidInk.glyph(hot: (hovering && !isIdle) || isLit, dark: darkMode.isDark))
+            .opacity(isIdle ? 0.35 : 1)
+            .padding(.horizontal, isLit ? 6 : 0)
+            // "Recommended" may carry the name of any action, so it is as wide as
+            // that name. It is always bold, so pointing at it does not widen it.
+            .frame(minWidth: tileWidth, maxWidth: isLit ? max(tileWidth, 170) : tileWidth)
+            .fixedSize(horizontal: isLit, vertical: false)
+            .frame(height: tileHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -630,8 +670,13 @@ private struct CapsuleActionButton: View {
                     if hovering, isGroup, newFrame != .zero { model.onGroupHover?(action, newFrame) }
                 }
         })
+        // Recommendations that arrive while the pointer waits on the button.
+        .onChange(of: action.hasChildren) { has in
+            if has, hovering, action.isSuggestGroup { model.onGroupHover?(action, frame) }
+        }
         .onHover { inside in
             hovering = inside
+            if action.hasSuggestion { model.isPointingAtSuggestions = inside }
             if isGroup {
                 if inside { model.onGroupHover?(action, frame) } else { model.onGroupHoverEnd?(action.id) }
             } else if inside {
@@ -640,7 +685,7 @@ private struct CapsuleActionButton: View {
         }
         // A group's name is on the button already, and a tooltip would sit on
         // top of its dropdown.
-        .help(isGroup ? "" : action.title)
+        .help(isGroup ? "" : isIdle ? L("suggest.group.empty") : action.title + (action.suggestReason.map { L("suggest.why.colon") + $0 } ?? ""))
     }
 }
 

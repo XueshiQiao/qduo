@@ -179,6 +179,28 @@ enum ConfigSchema {
           "additionalProperties": true
         },
 
+        "suggest": {
+          "type": "object",
+          "description": "Recommending actions that suit the selection. Each action's own condition is its suggest field.",
+          "properties": {
+            "enabled": { "type": "boolean",
+              "description": "Show the Recommended button, which holds up to three actions that suit the selection, on the ring and the capsule. Worked out on this Mac. Default true." },
+            "position": { "type": "string", "enum": ["first", "last"],
+              "description": "Where that button is among the others. Default first." },
+            "next": { "type": "boolean",
+              "description": "Under a result, show the actions that suit it, to run them on it. Default true." },
+            "offerOthers": { "type": "boolean",
+              "description": "Also recommend what is not in the list: QDuo's own actions and those of installed plugins, when the text clearly calls for them (JSON, Base64, spaces around the text). Default true." },
+            "muted": { "type": "array", "items": { "type": "string" },
+              "description": "Of those, the ones never to recommend, by id. Written by Settings." },
+            "jev": { "type": "boolean",
+              "description": "Ask TypeSafe's Jev about conditions that are only a sentence (a film title). Asked every time the popup opens; sends the first 500 characters of the selection, never what looks like a password, key or card number. Needs a key, which is kept in the Keychain. Default false." },
+            "autoWrite": { "type": "boolean",
+              "description": "When an action is added or changed, have the default model write its suggest from what the action does. The action's name and prompt are sent, never a selection. Default true." }
+          },
+          "additionalProperties": true
+        },
+
         "history": {
           "type": "object",
           "description": "The History page: every action run from the popup, kept on this Mac only (~/Library/Application Support/<baseID>/history.sqlite).",
@@ -292,9 +314,9 @@ enum ConfigSchema {
             "iconImage": { "type": "string", "description": "Your own picture instead of the symbol: a PNG, 128x128. A bare file name is looked up in the icons folder beside this file; a value with a slash is a path (~ allowed). Drawn as a template, like the symbol: only its shape is kept and it takes the theme's colours. When it sits on an opaque plate (an app-icon-style square, a shape on white), the plate's colour, read from its edge, is taken off first. The shape is fitted to about the size of a symbol. When the file cannot be read, iconSymbol is drawn." },
             "kind": {
               "type": "string",
-              "enum": ["ai", "copy", "webPreview", "quickLook", "revealInFinder", "openURL", "speak",
+              "enum": ["ai", "copy", "webPreview", "quickLook", "revealInFinder", "openFile", "addEvent", "qrCode", "openURL", "speak",
                        "transform", "shortcut", "script", "keystroke", "systemTranslate", "pause", "inspect", "settings", "group", "plugin"],
-              "description": "What the action does. ai = send the selection to a model. openURL = open url with {text} filled in. speak = read it aloud. transform = a local text operation (op). shortcut = run a Shortcut. script = run a shell command. keystroke = press one key combination (keys) in the app the text was selected in. systemTranslate = translate into targetLanguage with a translation engine, no API key or prompt: macOS's own on-device translator (macOS 15+), or Bilibili's free online one when engine is \\"bilibili\\". secondLanguage says what happens when the text is already in that language. pause = pause the popup, like the menu bar's Pause (resume from the menu bar or settings). inspect = show the selection's accessibility element and its path (a debugging aid). settings = open the app's settings window. group = hold children. plugin = run an action of an installed plugin (plugin, action). The rest act on links and paths."
+              "description": "What the action does. ai = send the selection to a model. openURL = open url with {text} filled in. openFile = open the selected file in the app macOS opens it with; a script that would run is shown in Finder instead; path:12 opens at that line in editors that can. addEvent = hand the appointment in the text to the calendar app, which asks before it is added. qrCode = show the selected address as a QR code. speak = read it aloud. transform = a local text operation (op). shortcut = run a Shortcut. script = run a shell command. keystroke = press one key combination (keys) in the app the text was selected in. systemTranslate = translate into targetLanguage with a translation engine, no API key or prompt: macOS's own on-device translator (macOS 15+), or Bilibili's free online one when engine is \\"bilibili\\". secondLanguage says what happens when the text is already in that language. pause = pause the popup, like the menu bar's Pause (resume from the menu bar or settings). inspect = show the selection's accessibility element and its path (a debugging aid). settings = open the app's settings window. group = hold children. plugin = run an action of an installed plugin (plugin, action). The rest act on links and paths."
             },
             "prompt": { "type": "string",
               "description": "For \\"ai\\": the instruction sent with the selection." },
@@ -319,8 +341,20 @@ enum ConfigSchema {
             "action": { "type": "string",
               "description": "For \\"plugin\\": the id of the action in the plugin's manifest (its actions[].id)." },
             "when": {
-              "description": "When the action shows up in the popup (any kind). Absent = always; for a plugin action, absent = the manifest's own when. A condition: an object of tests (several keys = all of them), or an array (all of them). Tests: all / any (arrays), not (one condition), lang (\\"en\\", [\\"ja\\",\\"zh-Hans\\"]), script (\\"han\\"…, or {\\"of\\": […], \\"only\\": true}), is / has (url, email, phone, date, address, path, number), regex (a pattern, or {\\"pattern\\", \\"flags\\": \\"i\\"}), length / lines ({\\"min\\", \\"max\\"}), app (bundle ids), link (true/false), js (a function in a plugin's conditions.js; plugin actions only). A test that cannot be decided in time counts as unknown, and the action is shown.",
+              "description": "When the action shows up in the popup (any kind). Absent = always; for a plugin action, absent = the manifest's own when. A condition: an object of tests (several keys = all of them), or an array (all of them). Tests: all / any (arrays), not (one condition), lang (\\"en\\", [\\"ja\\",\\"zh-Hans\\"]), script (\\"han\\"…, or {\\"of\\": […], \\"only\\": true}), is / has (url, email, phone, date, address, path, number, math, json, code), regex (a pattern, or {\\"pattern\\", \\"flags\\": \\"i\\"}), length / lines ({\\"min\\", \\"max\\"}), app (bundle ids), link (true/false), editable (true/false: whether the selection is somewhere that can be typed into), js (a function in a plugin's conditions.js; plugin actions only). A test that cannot be decided in time counts as unknown, and the action is shown.",
               "type": ["object", "array"] },
+            "suggest": {
+              "description": "When the action is worth recommending for a selection (any kind). Never hides the action; that is what when does. false = never recommend. An object: text (one sentence saying what the selected text is then, shown in Settings and to be read by people), rule (a condition written like when, without js; its answer is final; without one Jev is asked whether the text is what text says, such as the title of a film), examples ({\\"yes\\": [texts the rule must accept], \\"no\\": [texts it must reject]}), source (\\"ai\\" or \\"user\\": who wrote it) and madeFrom (written by the app; leave it out). Absent = the built-in condition for that kind of action, or none.",
+              "type": ["object", "boolean"],
+              "properties": {
+                "text": { "type": "string" },
+                "rule": { "type": ["object", "array"] },
+                "examples": { "type": "object", "properties": {
+                  "yes": { "type": "array", "items": { "type": "string" } },
+                  "no": { "type": "array", "items": { "type": "string" } } } },
+                "source": { "type": "string" },
+                "madeFrom": { "type": "string" }
+              } },
             "output": { "type": "string", "enum": ["panel", "compare", "replace", "append", "copy"],
               "description": "For ai, transform, shortcut, script, systemTranslate and plugin: where the result goes. panel (default) shows it in the popup, which offers a Replace button; compare shows the selection above the result with the changes marked, then Replace; replace puts it in place of the selection; append puts it after the selection; copy puts it on the clipboard." },
             "targetLanguage": { "type": "string",

@@ -93,7 +93,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             PluginSelfTest.run(state: state, examples: CommandLine.arguments[i + 1], report: CommandLine.arguments[i + 2])
             return
         }
+        // scripts/suggest-selftest.py: the same, for conditions written by AI.
+        if let i = CommandLine.arguments.firstIndex(of: "--suggest-selftest"), i + 1 < CommandLine.arguments.count {
+            SuggestSelfTest.run(state: state, report: CommandLine.arguments[i + 1])
+            return
+        }
         #endif
+        SuggestEngine.shared.start(llm: state.llm)
         // Start the popup BEFORE any window exists: its whole job is to work while
         // you are in some other app. On a first launch the system's Accessibility
         // dialog waits: the guide explains the permission, then asks for it.

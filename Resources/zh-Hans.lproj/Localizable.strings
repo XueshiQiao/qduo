@@ -14,6 +14,7 @@
 /* 侧边栏页面 */
 "page.general" = "通用";
 "page.actions" = "动作";
+"page.suggest" = "智能推荐动作";
 "page.advanced" = "高级";
 "page.ocr" = "截屏取字";
 "page.speech" = "朗读";
@@ -286,7 +287,7 @@
 "popbar.editor.keys.unrecognized" = "这个键不能用，请换一个键。保存按钮现在是灰的，就是因为这个原因。";
 "popbar.replace.result" = "用这段结果替换选中的文字";
 "popbar.replace.lost" = "选区已经变了或失去了焦点，所以没有替换。结果已复制到剪贴板。";
-"popbar.replace.unavailable" = "这段文字没法替换（它不在本 app 能写入的输入框里）。结果已复制到剪贴板。";
+"popbar.replace.unavailable" = "这段文字不能在原处改，所以结果已经复制好了，去要用的地方粘贴就行。";
 "popbar.compare.view.diff" = "对比";
 "popbar.compare.view.result" = "结果";
 "popbar.compare.original" = "原文";
@@ -918,11 +919,10 @@
 "plugins.confirm.source" = "来源";
 "plugins.confirm.permissions" = "它可以：";
 "plugins.confirm.new" = "新增";
-"popbar.editor.when.hint" = "在配置文件里修改（`when`）。选中的文字满足这个条件时才显示这个动作；来不及判断时照常显示。";
+"popbar.editor.when.hint" = "不满足时，这个动作就不在圆环上。来不及判断时照常显示。";
 "popbar.editor.plugin.choose" = "选择插件";
 "popbar.editor.plugin.missing" = "这个插件没有安装。先安装，或者选别的插件。";
 "popbar.editor.plugin.hint" = "插件在 设置 › 插件 里安装。这个动作具体做什么由插件决定。";
-"plugins.page.intro" = "插件给 QDuo 加动作和翻译引擎。每个插件在自己单独的进程里运行，只有你同意过的权限。";
 "plugins.page.chooseMessage" = "选择插件文件夹或 .qduoplugin 文件。QDuo 会复制一份自己保管。";
 "plugins.page.empty" = "还没有安装插件。点「添加插件」：可以安装一个文件夹或 .qduoplugin 文件（QDuo 复制一份自己保管），也可以以开发模式使用一个文件夹（QDuo 直接用这个文件夹，你改了文件会自动重新加载）。也可以让 AI agent 帮你写一个：让它先读 QDuo 的 skill。";
 "plugins.page.development" = "开发中";
@@ -932,7 +932,7 @@
 "plugins.page.onRing" = "已在圆环上";
 "plugins.page.addToRing" = "加到圆环上";
 "plugins.page.showLog" = "查看日志";
-"plugins.page.noLog" = "这个插件还没有写过日志。";
+"plugins.page.noLog" = "暂无日志";
 "plugins.page.uninstall" = "卸载…";
 "plugins.page.switchOnAgain" = "重新启用";
 "plugins.page.review" = "重新确认…";
@@ -955,7 +955,7 @@
 "plugins.long.stop" = "%@开始，点这里停止";
 "plugins.long.stopShort" = "点这里停止";
 "plugins.confirm.permissions.process" = "除了文字，QDuo 还会交给它：";
-"plugins.page.add" = "添加插件";
+"plugins.page.add" = "添加…";
 "plugins.page.add.install" = "从文件夹或文件安装…";
 "plugins.page.add.install.prompt" = "安装";
 "plugins.page.add.dev" = "以开发模式使用文件夹…";
@@ -1006,16 +1006,225 @@
 "plugins.page.removeFromRing" = "移除";
 "plugins.page.alwaysShown" = "选中任何文字都会出现。";
 "plugins.page.header.add" = "添加插件";
-"plugins.page.footer.add" = "安装：QDuo 复制一份检查过的自己保管。开发模式：QDuo 直接用这个文件夹，你保存文件后自动重新加载。";
 "plugins.page.settings" = "设置";
 "plugins.page.id" = "Id";
 "plugins.page.buttonOnly" = "只给结果面板下面的按钮用，放在圆环上不会出现。";
 "when.anyOf" = "，或者";
 "popbar.tag.plugin" = "插件";
 "popbar.tag.pluginOff" = "插件已停用";
-"plugins.page.deletedFromRing" = "你在圆环上删掉了它，所以不会自动加回去。要再用，在 设置 › 动作 里添加一个「插件」类型的动作。";
-"plugins.page.footer.switch" = "插件打开后，它的动作会自动出现在圆环上；可以在 设置 › 动作 里调整位置、放进分组。插件关掉后，这些动作从圆环上消失，位置保留。";
+"plugins.page.deletedFromRing" = "已从圆环移除，可在 设置 › 动作 中重新添加。";
 "aisetup.ex.pluginGitHub.title" = "写插件：GitHub 仓库速览";
 "aisetup.ex.pluginDictionary.title" = "写插件：查英文单词";
 "popbar.action.calculate" = "计算";
-"plugins.page.builtIn" = "QDuo 自带";
+"plugins.page.builtIn" = "内置";
+
+/* Recommendation conditions (issue #41) */
+"suggest.builtin.path" = "选中文字为本机文件或文件夹的路径";
+"suggest.builtin.link" = "选中文字为网址";
+"suggest.builtin.word" = "选中文字为非%@的单词或词组";
+"suggest.builtin.email" = "选中文字为邮箱地址";
+"suggest.builtin.phone" = "选中文字为电话号码";
+"suggest.builtin.place" = "选中文字为地址或地点名称";
+"suggest.builtin.title" = "选中文字为电影、剧集或书籍名称";
+"suggest.builtin.json" = "选中文字为 JSON";
+"suggest.builtin.encoded" = "选中文字包含 URL 编码，如 %E4%B8%AD";
+"suggest.builtin.tracking" = "选中文字包含带跟踪参数的网址";
+"suggest.builtin.traditional" = "选中文字为繁体中文";
+"suggest.builtin.brokenLines" = "选中文字包含句中换行";
+"suggest.builtin.mixed" = "选中文字可编辑，且中文与英文、数字之间缺少空格";
+"suggest.builtin.foreignText" = "选中文字为非%@";
+"suggest.builtin.longText" = "选中文字为长文本";
+"suggest.builtin.code" = "选中文字为代码或命令";
+"suggest.header" = "推荐条件";
+"suggest.footer" = "仅影响推荐，不影响动作是否显示。";
+"suggest.mode" = "适用条件";
+"suggest.mode.automatic" = "自动";
+"suggest.mode.own" = "自定义";
+"suggest.mode.never" = "从不推荐";
+"suggest.automatic.willWrite" = "保存后由 AI 生成";
+"suggest.automatic.general" = "无条件，不会推荐";
+"suggest.automatic.never" = "不会推荐";
+"suggest.text" = "条件";
+"suggest.text.prompt" = "例如：选中文字为英文单词";
+"suggest.write.both" = "AI 生成";
+"suggest.write.rule" = "AI 生成规则";
+"suggest.write.needsModel" = "请先在「AI 模型」页配置模型。";
+"suggest.write.general" = "该动作适用于几乎所有文字，未生成条件。";
+"suggest.write.unusable" = "未能生成有效规则，条件未更改。请重试或更换模型。";
+"suggest.rule.sentence" = "规则：%@";
+"suggest.rule.none" = "由 Jev 判断";
+"suggest.rule.edit" = "规则";
+"suggest.stale.ai" = "动作已修改，条件可能不再准确。";
+"suggest.stale.user" = "动作已修改，条件可能不再准确。";
+"suggest.try.yes" = "会推荐";
+"suggest.try.no" = "不会推荐";
+"suggest.page.autoWrite" = "添加或修改动作时自动生成条件";
+"suggest.page.waiting" = "%d 个动作缺少条件";
+"suggest.page.writeAll" = "AI 生成";
+"suggest.page.stop" = "停止";
+"suggest.page.progress" = "正在生成 %d / %d";
+"suggest.page.needsModel" = "请先在「AI 模型」页配置模型。";
+"rule.match" = "满足";
+"rule.match.all" = "全部条件";
+"rule.match.any" = "任意一条";
+"rule.add" = "添加条件";
+"rule.remove" = "删除";
+"rule.choose" = "请选择";
+"rule.asText" = "用 JSON 编辑";
+"rule.asList" = "用列表编辑";
+"rule.text.hint" = "写法和配置文件里一样。";
+"rule.text.notJSON" = "还不是完整的 JSON。";
+"rule.holds" = "是";
+"rule.holdsNot" = "不是";
+"rule.atLeast" = "至少";
+"rule.atMost" = "最多";
+"rule.unit.chars" = "个字";
+"rule.unit.lines" = "行";
+"rule.test.lang" = "语言";
+"rule.test.is" = "整段内容";
+"rule.test.has" = "包含";
+"rule.test.length" = "长度";
+"rule.test.lines" = "行数";
+"rule.test.script" = "用到的文字";
+"rule.test.editable" = "能不能改写";
+"rule.test.app" = "App";
+"rule.test.link" = "链接";
+"rule.test.regex" = "正则表达式";
+"rule.script.only" = "只有这些";
+"rule.link.yes" = "选中的内容带链接";
+"rule.link.no" = "选中的内容不带链接";
+"rule.editable.yes" = "选中的地方可以改写";
+"rule.editable.no" = "选中的地方不能改写";
+"rule.regex.ignoreCase" = "不分大小写";
+"rule.regex.invalid" = "这不是一个正确的正则表达式。";
+"rule.try" = "试一试";
+"rule.try.prompt" = "粘一段文字进来";
+"rule.try.unknown" = "判断不了";
+"when.toggle" = "只在满足条件时出现";
+"when.try.yes" = "会出现";
+"when.try.no" = "不会出现";
+"when.editable.yes" = "选中的地方可以改写";
+"when.editable.no" = "选中的地方不能改写";
+"when.kind.math" = "算式";
+"when.kind.json" = "JSON";
+"when.kind.code" = "代码";
+"popbar.editor.when.hint.plugin" = "关着的时候由插件决定。来不及判断时照常显示。";
+
+/* Recommendation conditions (issue #41) */
+"tidy.header" = "可以挪一挪";
+"tidy.used" = "「%1$@」最近 %2$d 天用了 %3$d 次，现在藏在「%4$@」分组里。";
+"tidy.swap.detail" = "「%1$@」在第一圈，只用了 %2$d 次。";
+"tidy.swap" = "换过来";
+"tidy.move" = "放到第一圈";
+"tidy.no" = "不用";
+
+/* Recommendation conditions (issue #41) */
+"suggest.page.overview" = "各动作的推荐条件";
+"suggest.page.show" = "查看…";
+"suggest.overview.title" = "各动作的推荐条件";
+"suggest.overview.try" = "粘贴文字进行测试";
+"suggest.overview.close" = "完成";
+"suggest.overview.missing" = "缺少条件（%d）";
+"suggest.overview.ai" = "AI 生成（%d）";
+"suggest.overview.user" = "自定义（%d）";
+"suggest.overview.builtin" = "内置（%d）";
+"suggest.overview.jev" = "Jev 判断（%d）";
+"suggest.overview.general" = "无条件（%d）";
+"suggest.overview.never" = "从不推荐（%d）";
+"suggest.overview.write" = "生成";
+"suggest.overview.rewrite" = "重新生成";
+"suggest.overview.edit" = "编辑";
+"suggest.overview.writeMissing" = "生成缺少的条件（%d）";
+"suggest.overview.rewriteAll" = "全部重新生成";
+"suggest.overview.rewriteAll.help" = "自定义条件不受影响。";
+"suggest.overview.queued" = "等待中";
+"suggest.overview.writing" = "正在生成…";
+"suggest.overview.done" = "已生成";
+"suggest.overview.answer" = "推荐（%d）";
+"suggest.overview.answer.none" = "无推荐";
+"when.regex.brief" = "文字符合特定的格式";
+
+/* Recommendation conditions (issue #41) */
+"suggest.page.done" = "已生成 %d 个，%d 个无条件";
+"suggest.page.failed" = "%d 个失败：%@";
+"suggest.row" = "自动识别：%@";
+"suggest.row.writing" = "正在生成条件…";
+
+/* Recommendation conditions (issue #41) */
+"suggest.overview.note" = "仅在本机测试，不使用 Jev";
+"suggest.group.title" = "推荐";
+"suggest.group.empty" = "无推荐";
+"suggest.page.enabled" = "根据选中内容推荐动作";
+"suggest.page.enabled.detail" = "自动识别选中的内容，在弹出菜单中推荐合适的动作。例如选中网址时推荐「打开链接」，选中 JSON 时推荐「格式化 JSON」。";
+"suggest.page.position" = "位置";
+"suggest.page.position.first" = "最前面";
+"suggest.page.position.last" = "最后面";
+"suggest.page.offerOthers" = "同时推荐未添加的动作";
+"suggest.jev.title" = "使用 Jev";
+"suggest.jev.detail" = "用于识别规则无法判断的内容，如电影名、地点、日程。每次弹出时，选中文字的前 500 字会发送到 TypeSafe；疑似密码、密钥、证件号和卡号的文字不会发送。";
+"suggest.jev.key" = "API Key";
+"suggest.jev.keySaved" = "已保存，输入新 Key 可替换";
+"suggest.jev.save" = "保存";
+"suggest.jev.check" = "测试";
+"suggest.jev.checking" = "正在测试…";
+"suggest.jev.works" = "连接正常，%d 毫秒";
+"suggest.jev.badKey" = "Key 无效";
+"suggest.jev.status" = "Jev 返回错误 %d";
+"suggest.jev.unreadable" = "无法解析 Jev 的返回内容";
+
+/* Recommendation conditions (issue #41) */
+"suggest.row.jev" = "Jev 识别：%@";
+"suggest.row.noRule" = "需启用 Jev：%@";
+
+/* Recommendation conditions (issue #41) */
+"next.title" = "接下来";
+"next.all" = "全部动作";
+"next.more" = "更多";
+"next.back" = "回到上一个结果";
+"next.previous" = "上一个";
+"next.following" = "下一个";
+"history.after" = "接着「%@」的结果";
+"suggest.page.next" = "结果面板显示「接下来」";
+"catalog.openLink" = "打开链接";
+"catalog.mail" = "写邮件";
+"catalog.quickLook" = "快速查看";
+"catalog.finder" = "在 Finder 中显示";
+"suggest.builtin.longJSON" = "选中文字为多行 JSON";
+"suggest.builtin.repeatedLines" = "选中文字包含重复行";
+"suggest.builtin.outerSpace" = "选中文字首尾包含空白";
+"suggest.overview.others" = "未添加的动作（%d）";
+"suggest.overview.add" = "添加";
+"suggest.overview.mute" = "不推荐";
+"suggest.overview.unmute" = "恢复推荐";
+
+/* Recommendation conditions (issue #41) */
+"popbar.editor.kind.openFile" = "打开文件（默认 App）";
+"catalog.openFile" = "打开文件";
+"openFile.with" = "用 %@ 打开";
+"openFile.launch" = "打开 %@";
+"suggest.why.rule" = "%@（规则判断）";
+"suggest.why.jev" = "%@（Jev 判断，%d%%）";
+
+/* Recommendation conditions (issue #41) */
+"suggest.why.colon" = "：";
+
+/* Recommendation conditions (issue #41) */
+"suggest.builtin.simplified" = "选中文字为简体中文";
+"suggest.builtin.chinese" = "选中文字为中文";
+"suggest.builtin.mistakes" = "选中文字包含拼写或语法错误";
+
+/* Recommendation conditions (issue #41) */
+"openFile.atLine" = "用 %@ 打开第 %d 行";
+"popbar.error.noDate" = "选中的文字里没找到日期或时间。";
+"popbar.error.qrCode" = "太长了，放不进一个二维码。";
+"popbar.editor.kind.addEvent" = "加到日历";
+"popbar.editor.kind.qrCode" = "生成二维码";
+"catalog.addEvent" = "加到日历";
+"catalog.qrCode" = "二维码";
+"catalog.parcel" = "查快递";
+"catalog.flight" = "查航班";
+"template.explainError" = "解释报错";
+"suggest.builtin.appointment" = "选中文字为包含日期或时间的日程";
+"suggest.builtin.parcel" = "选中文字为快递单号";
+"suggest.builtin.flight" = "选中文字为航班号";
+"suggest.builtin.error" = "选中文字为报错信息";

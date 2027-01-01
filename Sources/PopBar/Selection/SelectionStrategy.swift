@@ -107,17 +107,44 @@ struct SelectionSource {
     let element: AXUIElement?
     /// The selected range at trigger time, in the element's own units.
     let range: CFRange?
+    /// Whether the place the text is in takes typing, as the app says. Nil when
+    /// there is no element to ask. Chrome's text fields say it of their value and
+    /// native ones of their selection, so either counts.
+    var isEditable: Bool? = nil
 
     static let ocr = SelectionSource(origin: .ocr, via: nil, pid: nil, element: nil, range: nil)
 
+    /// The text is on something that is only read, such as a web page. Pasting
+    /// there does nothing at all, and nobody is told. `isEditable` alone does not
+    /// say it: terminals and some editors take typing and deny it.
+    var isOnlyRead = false
+
     var canReplace: Bool {
-        origin == .selection && pid != nil && element != nil && (range?.length ?? 0) > 0
+        origin == .selection && pid != nil && element != nil && (range?.length ?? 0) > 0 && !isOnlyRead
+    }
+
+    static func isOnlyRead(isEditable: Bool?, role: String?) -> Bool {
+        guard isEditable == false, let role else { return false }
+        return ["AXWebArea", "AXGroup", "AXStaticText", "AXHeading", "AXLink", "AXImage", "AXButton", "AXList", "AXTable", "AXRow", "AXCell"].contains(role)
     }
 
     /// Read the selected range of `element`. Off the main thread is fine.
     static func capture(element: AXUIElement?, pid: pid_t?, via: SelectionStrategyID? = nil) -> SelectionSource {
-        SelectionSource(origin: .selection, via: via, pid: pid, element: element,
-                        range: element.flatMap(selectedRange(of:)))
+        let isEditable = element.map { takes(kAXSelectedTextAttribute, $0) || takes(kAXValueAttribute, $0) }
+        return SelectionSource(origin: .selection, via: via, pid: pid, element: element,
+                               range: element.flatMap(selectedRange(of:)), isEditable: isEditable,
+                               isOnlyRead: isOnlyRead(isEditable: isEditable, role: element.flatMap(role(of:))))
+    }
+
+    private static func role(of element: AXUIElement) -> String? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &value) == .success else { return nil }
+        return value as? String
+    }
+
+    private static func takes(_ attribute: String, _ element: AXUIElement) -> Bool {
+        var settable: DarwinBoolean = false
+        return AXUIElementIsAttributeSettable(element, attribute as CFString, &settable) == .success && settable.boolValue
     }
 
     static func selectedRange(of element: AXUIElement) -> CFRange? {

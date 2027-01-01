@@ -140,7 +140,7 @@ final class CLIEdgeCaseTests: XCTestCase {
         let f = CLISelectionFacts(options: o)
         XCTAssertEqual(f.scripts(deadline: 0), [.latin, .cyrillic, .hiragana, .katakana, .hangul, .han])
         XCTAssertTrue(f.hasLink)
-        for kind in TextKind.allCases where kind != .address && kind != .email {
+        for kind in TextKind.allCases where ![.address, .email, .math, .json, .code].contains(kind) {
             XCTAssertEqual(f.matches(kind, whole: false, deadline: 0), true, "\(kind)")
             XCTAssertEqual(f.matches(kind, whole: true, deadline: 0), false, "\(kind)")
         }
@@ -148,6 +148,10 @@ final class CLIEdgeCaseTests: XCTestCase {
         XCTAssertEqual(CLISelectionFacts(options: o).matches(.email, whole: true, deadline: 0), true)
         o.text = "~/notes.txt"
         XCTAssertEqual(CLISelectionFacts(options: o).matches(.path, whole: true, deadline: 0), true)
+        o.text = "see\n12 * 3"
+        XCTAssertEqual(CLISelectionFacts(options: o).matches(.math, whole: false, deadline: 0), true)
+        XCTAssertEqual(CLISelectionFacts(options: o).matches(.math, whole: true, deadline: 0), false)
+        XCTAssertNil(CLISelectionFacts(options: o).isEditable)
         o.text = "1,234.5"
         XCTAssertEqual(CLISelectionFacts(options: o).matches(.number, whole: true, deadline: 0), true)
         o.text = "1 Infinite Loop, Cupertino, CA 95014"
@@ -389,10 +393,13 @@ final class CLIEdgeCaseTests: XCTestCase {
         fs.addFile("/work/p/c.js", "module.exports = { known: s => true }")
         fs.addFile("/work/p/qduo-plugin.json", JSONValue.object([
             "id": "com.example.p", "name": "P", "version": "1.0.0", "runtime": "js", "main": "main.js", "apiVersion": 1,
-            "conditions": "c.js", "actions": [["id": "go", "title": "Go", "when": ["js": "unknown"]]],
+            "conditions": "c.js", "actions": [["id": "go", "title": "Go", "when": ["js": "unknown"],
+                                                "suggest": ["rule": ["js": "known"]]]],
             "services": ["translators": [["id": "t", "title": "T", "languages": ["en"]]]]]).serialized())
         XCTAssertEqual(exec(["validate", "/work/p"]), .validationFailed)
         XCTAssertTrue(output.contains("no function \"unknown\""), output)
+        // A plugin's function is not run to recommend, whether it exists or not.
+        XCTAssertTrue(output.contains("actions[0].suggest.rule.js"), output)
         XCTAssertTrue(output.contains("translator \"t\""), output)
     }
 

@@ -77,6 +77,9 @@ struct ActionEditorView: View {
                         Text(L("popbar.editor.kind.ai")).tag(PopBarActionConfig.Kind.ai)
                         Text(L("popbar.editor.kind.copy")).tag(PopBarActionConfig.Kind.copy)
                         Text(L("popbar.editor.kind.webpreview")).tag(PopBarActionConfig.Kind.webPreview)
+                        Text(L("popbar.editor.kind.openFile")).tag(PopBarActionConfig.Kind.openFile)
+                        Text(L("popbar.editor.kind.addEvent")).tag(PopBarActionConfig.Kind.addEvent)
+                        Text(L("popbar.editor.kind.qrCode")).tag(PopBarActionConfig.Kind.qrCode)
                         Text(L("popbar.editor.kind.quicklook")).tag(PopBarActionConfig.Kind.quickLook)
                         Text(L("popbar.editor.kind.reveal")).tag(PopBarActionConfig.Kind.revealInFinder)
                         Text(L("popbar.editor.kind.openURL")).tag(PopBarActionConfig.Kind.openURL)
@@ -123,6 +126,11 @@ struct ActionEditorView: View {
                     }
                     Section { modelOverrideControls }
                 }
+
+                // A group is a place, not something to recommend; it can still
+                // be hidden.
+                if draft.kind != .group { SuggestSection(action: $draft, llm: llm) }
+                WhenSection(action: $draft)
 
                 // Always the last thing on the page, whatever is above it: few
                 // people need it. A group that only holds actions has nothing
@@ -454,15 +462,6 @@ struct ActionEditorView: View {
             pluginSection
         default:
             EmptyView()
-        }
-        if let when = draft.when {
-            Section {
-                Text(when.prettyText).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-            } header: {
-                Text(L("popbar.editor.when"))
-            } footer: {
-                Text(L("popbar.editor.when.hint")).fixedSize(horizontal: false, vertical: true)
-            }
         }
     }
 

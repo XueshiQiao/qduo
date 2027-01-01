@@ -1,0 +1,300 @@
+// QDuo 自带的「换算」插件：数字求和、颜色、表格、cron、单位、时区。全在本机完成。
+//
+// 试一下：<QDuo> cli plugin run . cron --text "0 9 * * 1"
+
+function isChinese(locale) {
+  return String(locale || "").startsWith("zh")
+}
+
+function t(locale, zh, en) {
+  return isChinese(locale) ? zh : en
+}
+
+const two = (n) => String(n).padStart(2, "0")
+
+/** 最多保留几位小数，末尾的 0 去掉。 */
+function tidy(number, digits = 2) {
+  return String(Number(number.toFixed(digits)))
+}
+
+// ---- 一列数字 ----
+
+// 用整数相加，不然 0.1 + 0.2 会多出一串尾数。
+function statistics(text, locale) {
+  const cells = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+    .map((line) => line.normalize("NFKC").replace(/[¥$€£₩%\s,]/g, ""))
+  if (cells.length < 2 || cells.some((cell) => !/^[+-]?(\d+\.?\d*|\.\d+)$/.test(cell))) {
+    throw new Error(t(locale, "每行要正好是一个数字", "Every line has to be one number"))
+  }
+  const decimals = Math.max(...cells.map((cell) => (cell.split(".")[1] || "").length))
+  const whole = cells.map((cell) => {
+    const [front, back = ""] = cell.replace("+", "").split(".")
+    return BigInt((front === "" || front === "-" ? front + "0" : front) + back.padEnd(decimals, "0"))
+  })
+  const shown = (value) => {
+    const digits = (value < 0n ? -value : value).toString().padStart(decimals + 1, "0")
+    const front = digits.slice(0, digits.length - decimals).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+    return (value < 0n ? "-" : "") + front + (decimals ? "." + digits.slice(-decimals) : "")
+  }
+  const sum = whole.reduce((a, b) => a + b, 0n)
+  const sorted = [...whole].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  const average = Number(sum) / 10 ** decimals / cells.length
+  const rows = [
+    [t(locale, "合计", "Sum"), shown(sum)], [t(locale, "平均", "Average"), tidy(average, Math.max(decimals, 2))],
+    [t(locale, "最大", "Largest"), shown(sorted[sorted.length - 1])], [t(locale, "最小", "Smallest"), shown(sorted[0])],
+    [t(locale, "个数", "Count"), String(cells.length)],
+  ]
+  return rows.map(([name, value]) => name + t(locale, "：", ": ") + value).join("\n")
+}
+
+// ---- 颜色 ----
+
+function readColor(text) {
+  const s = text.trim().toLowerCase()
+  const hex = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/.exec(s)
+  if (hex) {
+    const [r, g, b] = [0, 2, 4].map((at) => parseInt(hex[1].slice(at, at + 2), 16))
+    return { r, g, b, a: hex[2] ? parseInt(hex[2], 16) / 255 : 1 }
+  }
+  const call = /^(rgb|hsl)a?\(\s*([\d.]+)(?:deg)?[\s,]+([\d.]+)%?[\s,]+([\d.]+)%?(?:[\s,/]+([\d.]+)(%)?)?\s*\)$/.exec(s)
+  if (!call) return null
+  const [x, y, z] = [call[2], call[3], call[4]].map(Number)
+  const a = call[5] === undefined ? 1 : Number(call[5]) / (call[6] ? 100 : 1)
+  if (call[1] === "rgb") return x <= 255 && y <= 255 && z <= 255 ? { r: x, g: y, b: z, a } : null
+  const light = z / 100, chroma = (y / 100) * Math.min(light, 1 - light)
+  const part = (n) => {
+    const k = (n + x / 30) % 12
+    return Math.round(255 * (light - chroma * Math.max(-1, Math.min(k - 3, 9 - k, 1))))
+  }
+  return { r: part(0), g: part(8), b: part(4), a }
+}
+
+/** 一条纯色的小图（12×1），面板会把它拉到一整行宽。PNG 自己拼，不用压缩。 */
+function swatch(c) {
+  const pixel = [c.r, c.g, c.b, c.a * 255].map(Math.round)
+  const row = [0].concat(...Array(12).fill(pixel))
+  let low = 1, high = 0
+  for (const byte of row) { low = (low + byte) % 65521; high = (high + low) % 65521 }
+  const big = (n) => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]
+  const part = (name, data) => {
+    const body = [...name].map((letter) => letter.charCodeAt(0)).concat(data)
+    let crc = 0xffffffff
+    for (const byte of body) {
+      crc ^= byte
+      for (let i = 0; i < 8; i++) crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1
+    }
+    return [...big(data.length), ...body, ...big((crc ^ 0xffffffff) >>> 0)]
+  }
+  const data = [0x78, 1, 1, row.length, 0, 255 - row.length, 255, ...row, high >> 8, high & 255, low >> 8, low & 255]
+  const bytes = [137, 80, 78, 71, 13, 10, 26, 10, ...part("IHDR", [...big(12), ...big(1), 8, 6, 0, 0, 0]), ...part("IDAT", data), ...part("IEND", [])]
+  return btoa(String.fromCharCode(...bytes))
+}
+
+function color(text, locale) {
+  const c = readColor(text)
+  if (!c) throw new Error(t(locale, "看不懂这个颜色", "This is not a colour I know"))
+  const [r, g, b] = [c.r, c.g, c.b].map((v) => v / 255)
+  const high = Math.max(r, g, b), low = Math.min(r, g, b), light = (high + low) / 2, span = high - low
+  const saturation = span === 0 ? 0 : span / (1 - Math.abs(2 * light - 1))
+  const hue = span === 0 ? 0 : high === r ? ((g - b) / span + 6) % 6 : high === g ? (b - r) / span + 2 : (r - g) / span + 4
+  const hex = [c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("").toUpperCase()
+  const isClear = c.a < 1, alpha = tidy(c.a)
+  const hsl = `${Math.round(hue * 60)}, ${Math.round(saturation * 100)}%, ${Math.round(light * 100)}%`
+  const units = [r, g, b].map((v) => tidy(v, 3))
+  const alt = [
+    `HEX　#${hex}${isClear ? Math.round(c.a * 255).toString(16).padStart(2, "0").toUpperCase() : ""}`,
+    `RGB　${isClear ? "rgba" : "rgb"}(${[c.r, c.g, c.b].map(Math.round).join(", ")}${isClear ? ", " + alpha : ""})`,
+    `HSL　${isClear ? "hsla" : "hsl"}(${hsl}${isClear ? ", " + alpha : ""})`,
+    `SwiftUI　Color(red: ${units[0]}, green: ${units[1]}, blue: ${units[2]}${isClear ? `, opacity: ${alpha}` : ""})`,
+  ].join("\n")
+  return { type: "image", data: swatch(c), mime: "image/png", alt }
+}
+
+// ---- 表格 ----
+
+function cellsOf(text) {
+  const rows = text.replace(/\s+$/, "").split(/\r?\n/).filter((line) => line.trim()).map((line) => line.split("\t").map((cell) => cell.trim()))
+  const width = Math.max(...rows.map((row) => row.length))
+  return rows.map((row) => row.concat(Array(width - row.length).fill("")))
+}
+
+function markdownTable(text) {
+  const [head, ...rest] = cellsOf(text).map((row) => row.map((cell) => cell.replace(/\|/g, "\\|")))
+  const line = (row) => "| " + row.join(" | ") + " |"
+  return [line(head), line(head.map(() => "---")), ...rest.map(line)].join("\n")
+}
+
+function csvTable(text) {
+  return cellsOf(text).map((row) => row.map((cell) => (/[",\n]/.test(cell) ? '"' + cell.replace(/"/g, '""') + '"' : cell)).join(",")).join("\n")
+}
+
+// ---- cron ----
+
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+const DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
+const DAY_WORDS = { zh: ["日", "一", "二", "三", "四", "五", "六"], en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] }
+
+/** 一格：符合的数字；`step`：「每隔几」，只有 * 开头时才有。 */
+function cronField(text, low, high, names, first) {
+  const value = (word) => {
+    const at = names ? names.indexOf(word.toUpperCase()) : -1
+    const number = at >= 0 ? at + first : /^\d+$/.test(word) ? Number(word) : NaN
+    if (!(number >= low && number <= high)) throw new Error("range")
+    return number
+  }
+  const found = new Set()
+  for (const part of text.split(",")) {
+    const [range, every] = part.split("/")
+    const step = every === undefined ? 1 : Number(every)
+    if (!(step >= 1)) throw new Error("step")
+    let [from, to] = range === "*" ? [low, high] : range.split("-").map(value)
+    if (to === undefined) to = every === undefined ? from : high
+    for (let n = from; n <= to; n += step) found.add(n)
+  }
+  const star = /^\*(?:\/(\d+))?$/.exec(text)
+  return { any: text === "*", step: star && star[1] ? Number(star[1]) : 0, values: [...found].sort((a, b) => a - b) }
+}
+
+function readCron(text) {
+  const parts = text.trim().split(/\s+/)
+  if (parts.length !== 5) throw new Error("parts")
+  const week = cronField(parts[4], 0, 7, DAYS, 0)
+  week.values = [...new Set(week.values.map((d) => d % 7))].sort((a, b) => a - b)
+  return { minute: cronField(parts[0], 0, 59), hour: cronField(parts[1], 0, 23), day: cronField(parts[2], 1, 31), month: cronField(parts[3], 1, 12, MONTHS, 1), week }
+}
+
+function nextRuns(cron, count, from = new Date()) {
+  const runs = [], day = new Date(from.getFullYear(), from.getMonth(), from.getDate())
+  for (let i = 0; i < 366 * 5 && runs.length < count; i++, day.setDate(day.getDate() + 1)) {
+    if (!cron.month.values.includes(day.getMonth() + 1)) continue
+    const byDay = cron.day.values.includes(day.getDate()), byWeek = cron.week.values.includes(day.getDay())
+    // 「几号」和「星期几」都写了，符合一个就算：cron 就是这样规定的。
+    if (!(cron.day.any ? byWeek : cron.week.any ? byDay : byDay || byWeek)) continue
+    for (const hour of cron.hour.values) for (const minute of cron.minute.values) {
+      const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute)
+      if (at > from && runs.length < count) runs.push(at)
+    }
+  }
+  return runs
+}
+
+function cronWords(cron, zh) {
+  const { minute, hour, day, month, week } = cron
+  const list = (items) => zh ? items.join("、") : items.length > 1 ? items.slice(0, -1).join(", ") + " and " + items[items.length - 1] : items[0]
+  let when
+  if (minute.any && hour.any) when = zh ? "每分钟" : "every minute"
+  else if (minute.step && hour.any) when = zh ? `每 ${minute.step} 分钟` : `every ${minute.step} minutes`
+  else if (minute.values.length === 1 && hour.any) when = zh ? `每小时的第 ${minute.values[0]} 分钟` : `at minute ${minute.values[0]} of every hour`
+  else if (minute.values.length === 1 && hour.step) when = zh ? `每 ${hour.step} 小时（第 ${minute.values[0]} 分钟）` : `every ${hour.step} hours, at minute ${minute.values[0]}`
+  else if (minute.values.length * hour.values.length <= 6) when = (zh ? "" : "at ") + list(hour.values.flatMap((h) => minute.values.map((m) => `${two(h)}:${two(m)}`)))
+  else {
+    const hours = hour.any ? (zh ? "每小时" : "every hour") : zh ? list(hour.values) + " 点" : "hours " + list(hour.values)
+    const minutes = minute.any ? (zh ? "每分钟" : "every minute") : minute.step ? (zh ? `每 ${minute.step} 分钟` : `every ${minute.step} minutes`) : zh ? `第 ${list(minute.values)} 分钟` : "minutes " + list(minute.values)
+    when = zh ? `${hours}的${minutes}` : `${minutes} of ${hours}`
+  }
+  const dayWords = () => zh ? "每月 " + list(day.values.map((d) => d + " 号")) : "on day " + list(day.values) + " of the month"
+  const weekWords = () => {
+    const names = DAY_WORDS[zh ? "zh" : "en"]
+    if (week.values.join() === "1,2,3,4,5") return zh ? "每周一到周五" : "Monday to Friday"
+    return zh ? "每周" + list(week.values.map((d) => names[d])) : "every " + list(week.values.map((d) => names[d]))
+  }
+  let days = day.any && week.any ? "" : day.any ? weekWords() : week.any ? dayWords() : dayWords() + (zh ? "，以及" : " and ") + weekWords()
+  if (!days && /^(?:at )?\d\d:/.test(when)) days = zh ? "每天" : "every day"
+  const months = month.any ? "" : zh ? list(month.values) + " 月" : "in " + list(month.values.map((m) => MONTHS[m - 1][0] + MONTHS[m - 1].slice(1).toLowerCase()))
+  const words = zh ? [months, days.replace(/^每月 /, months ? "" : "每月 "), when] : [when, days, months]
+  return words.filter(Boolean).join(" ")
+}
+
+function explainCron(text, locale) {
+  const zh = isChinese(locale)
+  let cron
+  try { cron = readCron(text) } catch { throw new Error(t(locale, "这不是一条完整的 cron 表达式", "This is not a complete cron expression")) }
+  const words = cronWords(cron, zh)
+  const runs = nextRuns(cron, 3).map((at) => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${zh ? "周" + DAY_WORDS.zh[at.getDay()] : DAY_WORDS.en[at.getDay()].slice(0, 3)} ${two(at.getHours())}:${two(at.getMinutes())}`)
+  return words[0].toUpperCase() + words.slice(1) + "\n\n" + (runs.length ? t(locale, "接下来三次：", "Next three:") + "\n" + runs.join("\n") : t(locale, "以后不会再运行", "It never runs again"))
+}
+
+// ---- 单位 ----
+
+// [写法, 换成什么, 怎么算]
+const UNITS = [
+  [/^(?:miles?|mi|英里)$/i, "km", (v) => v * 1.609344], [/^(?:yards?|yds?|码)$/i, "m", (v) => v * 0.9144],
+  [/^(?:feet|foot|ft|英尺)$/i, "m", (v) => v * 0.3048], [/^(?:inch(?:es)?|in|英寸|吋)$/i, "cm", (v) => v * 2.54],
+  [/^(?:pounds?|lbs?|磅)$/i, "kg", (v) => v * 0.45359237], [/^(?:ounces?|oz|盎司)$/i, "g", (v) => v * 28.349523125],
+  [/^(?:fl\.? ?oz|液体盎司)$/i, "ml", (v) => v * 29.5735295625], [/^(?:gallons?|gal|加仑)$/i, "L", (v) => v * 3.785411784],
+  [/^(?:°f|℉|华氏度)$/i, "°C", (v) => (v - 32) / 1.8], [/^mph$/i, "km/h", (v) => v * 1.609344],
+  [/^(?:acres?|英亩)$/i, "m²", (v) => v * 4046.8564224], [/^(?:sq\.? ?(?:ft|feet)|ft²|平方英尺)$/i, "m²", (v) => v * 0.09290304],
+  [/^(?:km|kilomet(?:er|re)s?|公里|千米)$/i, "mi", (v) => v / 1.609344], [/^(?:m|met(?:er|re)s?|米)$/, "ft", (v) => v / 0.3048],
+  [/^(?:cm|厘米)$/i, "in", (v) => v / 2.54], [/^(?:kg|公斤|千克)$/i, "lb", (v) => v / 0.45359237],
+  [/^(?:°c|℃|摄氏度)$/i, "°F", (v) => v * 1.8 + 32], [/^(?:km\/h)$/i, "mph", (v) => v / 1.609344],
+]
+
+function convertUnits(text, locale) {
+  const s = text.normalize("NFKC").trim().replace(/,(?=\d{3})/g, "").replace(/[’′]/g, "'").replace(/[”″]/g, '"')
+  const height = /^(\d+)\s*(?:'|ft|feet|foot|英尺)\s*(\d+(?:\.\d+)?)?\s*(?:"|in(?:ch(?:es)?)?|英寸)?$/i.exec(s)
+  if (height && (height[2] || /'/.test(s))) {
+    const cm = (Number(height[1]) * 12 + Number(height[2] || 0)) * 2.54
+    return `${height[1]}′${height[2] || 0}″ = ${tidy(cm, 1)} cm = ${tidy(cm / 100)} m`
+  }
+  // NFKC 把 ℉ 变成 °F。
+  const plain = /^(-?\d+(?:\.\d+)?)\s*(\S.*)$/.exec(s)
+  const unit = plain && UNITS.find(([pattern]) => pattern.test(plain[2].trim()))
+  if (!unit) throw new Error(t(locale, "不认识这个单位", "I do not know this unit"))
+  return `${plain[1]} ${plain[2].trim()} = ${tidy(unit[2](Number(plain[1])))} ${unit[1]}`
+}
+
+// ---- 时区 ----
+
+// 和 UTC 差几小时。CST 不在里面：中国和美国中部都这么写。
+const ZONES = {
+  UTC: 0, GMT: 0, Z: 0, WET: 0, BST: 1, CET: 1, CEST: 2, EET: 2, EEST: 3, MSK: 3, IST: 5.5, SGT: 8, HKT: 8, JST: 9, KST: 9, AEST: 10, AEDT: 11, NZST: 12, NZDT: 13,
+  EST: -5, EDT: -4, CDT: -5, MST: -7, MDT: -6, PST: -8, PDT: -7, AKST: -9, HST: -10,
+}
+// 只写 ET、PT 时，看那一天美国是不是夏令时。
+const AMERICAN = { ET: -5, CT: -6, MT: -7, PT: -8 }
+
+function isAmericanSummer(year, month, day) {
+  const sunday = (m, nth) => 1 + ((7 - new Date(Date.UTC(year, m - 1, 1)).getUTCDay()) % 7) + (nth - 1) * 7
+  const date = month * 100 + day
+  return date >= 300 + sunday(3, 2) && date < 1100 + sunday(11, 1)
+}
+
+function convertTime(text, locale) {
+  const wrong = () => new Error(t(locale, "看不懂这个时间", "I cannot read this time"))
+  const m = /^\s*(?:(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})[\sT,]+)?(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*([ap])?\.?(?:m\.?)?\s*\(?([A-Z]{1,4})?\s*([+-]\d{1,2}(?::?\d{2})?)?\)?\s*$/i.exec(text.normalize("NFKC"))
+  if (!m || !(m[7] || m[8])) throw wrong()
+  let hour = Number(m[4])
+  if (m[6]) hour = (hour % 12) + (m[6].toLowerCase() === "p" ? 12 : 0)
+  if (hour > 24 || Number(m[5] || 0) > 59) throw wrong()
+  const name = (m[7] || "UTC").toUpperCase()
+  const extra = m[8] ? /^([+-])(\d{1,2}):?(\d{2})?$/.exec(m[8]) : null
+  const base = (y, mo, d) => name in ZONES ? ZONES[name] : name in AMERICAN ? AMERICAN[name] + (isAmericanSummer(y, mo, d) ? 1 : 0) : NaN
+  let [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  if (!m[1]) {
+    // 没写日期：那个地方的今天。
+    const now = new Date(), there = new Date(now.getTime() + (base(now.getFullYear(), now.getMonth() + 1, now.getDate()) || 0) * 3600e3)
+    ;[year, month, day] = [there.getUTCFullYear(), there.getUTCMonth() + 1, there.getUTCDate()]
+  }
+  const offset = base(year, month, day) + (extra ? (extra[1] === "-" ? -1 : 1) * (Number(extra[2]) + Number(extra[3] || 0) / 60) : 0)
+  if (Number.isNaN(offset)) throw wrong()
+  const at = new Date(Date.UTC(year, month - 1, day, hour, Number(m[5] || 0)) - offset * 3600e3)
+  const zh = isChinese(locale)
+  const weekday = zh ? "周" + DAY_WORDS.zh[at.getDay()] : DAY_WORDS.en[at.getDay()].slice(0, 3)
+  return [
+    t(locale, "这里的时间：", "Your time: ") + `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${weekday} ${two(at.getHours())}:${two(at.getMinutes())}`,
+    "UTC: " + at.toISOString().slice(0, 16).replace("T", " "),
+  ].join("\n")
+}
+
+/** @type {import("./qduo").Plugin} */
+module.exports = {
+  actions: {
+    sum: async (input) => statistics(input.text, input.locale),
+    color: async (input) => color(input.text, input.locale),
+    tableMarkdown: async (input) => markdownTable(input.text),
+    tableCSV: async (input) => csvTable(input.text),
+    cron: async (input) => explainCron(input.text, input.locale),
+    units: async (input) => convertUnits(input.text, input.locale),
+    timezone: async (input) => convertTime(input.text, input.locale),
+  },
+}

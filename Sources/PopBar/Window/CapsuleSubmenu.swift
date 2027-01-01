@@ -74,7 +74,7 @@ final class CapsuleSubmenu {
         // model: a published change reaches SwiftUI on a later pass, so measuring
         // right after it would size the window for the PREVIOUS items. A new
         // root view is laid out when it is measured.
-        hosting.rootView = CapsuleSubmenuView(items: group.children, model: model)
+        hosting.rootView = CapsuleSubmenuView(items: group.children, lead: group.hasSuggestion ? group : nil, model: model)
         hosting.layoutSubtreeIfNeeded()
         let size = hosting.fittingSize
         panel.setContentSize(size)
@@ -133,6 +133,8 @@ final class CapsuleSubmenuModel: ObservableObject {
 
 struct CapsuleSubmenuView: View {
     let items: [PopBarActionConfig]
+    /// The recommendation on the button these unfold from.
+    var lead: PopBarActionConfig?
     @ObservedObject var model: CapsuleSubmenuModel
     /// Watched so the ink follows a dark/light switch (see `SystemDarkMode`).
     @ObservedObject private var darkMode = SystemDarkMode.shared
@@ -146,6 +148,7 @@ struct CapsuleSubmenuView: View {
             ForEach(items) { item in
                 row(item)
             }
+            if items.contains(where: { $0.suggestReason != nil }) { reasons }
         }
         .padding(5)
         .frame(minWidth: 150, maxWidth: 260)
@@ -153,6 +156,33 @@ struct CapsuleSubmenuView: View {
         .background(LiquidBarBackground(cornerRadius: 10, bordered: PopBarPreferences.capsuleBorder))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .onHover { model.onHover?($0) }
+        .withoutFocusRing()
+    }
+
+    /// Why the action under the pointer is recommended, and who said so. As high
+    /// as the longest of them from the start: the window does not change size
+    /// while the pointer goes down the list.
+    private var reasons: some View {
+        let shown = items.first { $0.id == model.highlighted } ?? lead ?? items.first
+        return VStack(spacing: 4) {
+            Rectangle().fill(Color.primary.opacity(0.12)).frame(height: 0.75)
+            ZStack(alignment: .topLeading) {
+                ForEach((lead.map { [$0] } ?? []) + items) { reason(of: $0).hidden() }
+                if let shown { reason(of: shown) }
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 4)
+        .padding(.bottom, 3)
+    }
+
+    private func reason(of item: PopBarActionConfig) -> some View {
+        Text((items.count > 1 || lead != nil ? item.title + L("suggest.why.colon") : "") + (item.suggestReason ?? ""))
+            .font(.system(size: 10))
+            .foregroundStyle(LiquidInk.glyph(hot: false, dark: darkMode.isDark).opacity(0.65))
+            .lineLimit(3)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: 196, alignment: .leading)
     }
 
     private func row(_ item: PopBarActionConfig) -> some View {

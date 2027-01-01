@@ -15,6 +15,12 @@ struct HistoryOrigin {
     }
 }
 
+/// The run whose result the next one works on.
+struct HistoryStep {
+    let ticket: HistoryTicket?
+    let title: String
+}
+
 /// Turns one finished run into a history record. The only thing that decides
 /// what is recorded and how a presentation maps to a stored outcome.
 enum HistoryRecorder {
@@ -27,7 +33,7 @@ enum HistoryRecorder {
     @discardableResult
     static func record(_ action: PopBarActionConfig, input: String, origin: HistoryOrigin?,
                        presentation: PopBarPresentation, partial: String?, cancelled: Bool,
-                       startedAt: Date, config: LLMConfig?) -> HistoryTicket? {
+                       startedAt: Date, config: LLMConfig?, after: HistoryStep? = nil) -> HistoryTicket? {
         // No origin: the onboarding sample or the preview — not the user's text.
         guard let origin, HistoryPreferences.enabled else { return nil }
         if HistoryPreferences.isExcluded(origin.appBundleID) { return nil }
@@ -72,6 +78,18 @@ enum HistoryRecorder {
             outcomeType = .file
             output = url.path
             extras["isDirectory"] = "false"
+        case .event(_, let summary):
+            outcomeType = .text
+            output = summary
+        case .qrCode(let address):
+            outcomeType = .link
+            output = address
+            extras["target"] = "qrCode"
+        case .openFile(let url, _):
+            outcomeType = .file
+            output = url.path
+            extras["isDirectory"] = "false"
+            extras["target"] = "app"
         case .revealInFinder(let url, let isDirectory):
             outcomeType = .file
             output = url.path
@@ -101,6 +119,8 @@ enum HistoryRecorder {
             return nil
         }
 
+        if action.isSuggested { extras["from"] = "suggest" }
+        if let after { extras["afterTitle"] = after.title }
         let actionJSON = (try? JSONEncoder().encode(action)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         let storedInput = HistoryRecord.truncated(input)
         if let text = output {
@@ -132,7 +152,7 @@ enum HistoryRecorder {
             delivered: nil,
             status: status.rawValue)
         let ticket = HistoryTicket()
-        HistoryStore.shared.insert(record, ticket: ticket)
+        HistoryStore.shared.insert(record, ticket: ticket, after: after?.ticket)
         return ticket
     }
 
@@ -141,7 +161,7 @@ enum HistoryRecorder {
         case .ai, .systemTranslate:                              return .ai
         case .transform, .copy:                                  return .text
         case .speak:                                             return .speech
-        case .openURL, .webPreview, .quickLook, .revealInFinder: return .web
+        case .openURL, .openFile, .webPreview, .quickLook, .revealInFinder, .addEvent, .qrCode: return .web
         case .shortcut, .script, .keystroke, .plugin:            return .automation
         case .pause, .inspect, .settings, .group:                return .text
         }

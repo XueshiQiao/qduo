@@ -27,13 +27,9 @@ struct PluginsPage: View {
                     }
                     .fixedSize()
                 } label: {
-                    featureLabel("puzzlepiece.extension.fill", .brown, L("plugins.page.header.add"), L("plugins.page.intro"))
+                    iconLabel("puzzlepiece.extension.fill", .brown, L("plugins.page.header.add"))
                 }
                 if let status { status.view }
-            } footer: {
-                Text(L("plugins.page.footer.add") + "\n" + L("plugins.page.footer.switch"))
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             if model.plugins.isEmpty {
                 Section {
@@ -42,7 +38,13 @@ struct PluginsPage: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            ForEach(model.plugins) { plugin in
+            let shipped = model.plugins.filter(\.isShipped)
+            if !shipped.isEmpty {
+                Section(L("plugins.page.builtIn")) {
+                    ForEach(shipped) { PluginCard(plugin: $0, actions: actions) { status = $0 } }
+                }
+            }
+            ForEach(model.plugins.filter { !$0.isShipped }) { plugin in
                 PluginCard(plugin: plugin, actions: actions) { status = $0 }
             }
         }
@@ -113,7 +115,14 @@ struct PageStatus {
     }
 }
 
-/// One installed plugin, as one section.
+private extension PluginInfo {
+    /// Comes with QDuo and runs as it came. It is a part of the app: what it may
+    /// do, its log and its removal are questions for other people's plugins.
+    var isShipped: Bool { builtIn && installed.mode != .development }
+}
+
+/// One installed plugin: a section of its own, or for one that comes with QDuo
+/// its switch and its settings.
 private struct PluginCard: View {
     let plugin: PluginInfo
     @ObservedObject var actions: ActionStore
@@ -122,12 +131,32 @@ private struct PluginCard: View {
     private var manifest: PluginManifest? { plugin.manifest }
     private var isDevelopment: Bool { plugin.installed.mode == .development }
 
+    /// Under the button that was pressed, not at the top of the page.
+    @State private var hasNoLog = false
+
     var body: some View {
-        Section {
-            Toggle(isOn: Binding(get: { PluginSettings.current().enabled(plugin.id) }, set: setEnabled)) { header }
+        if plugin.isShipped {
+            toggle
+            preferences
+        } else {
+            Section { full }
+        }
+    }
+
+    private var toggle: some View {
+        Toggle(isOn: Binding(get: { PluginSettings.current().enabled(plugin.id) }, set: setEnabled)) { header }
+    }
+
+    @ViewBuilder private var preferences: some View {
+        if let manifest { ForEach(manifest.preferences, id: \.id) { PreferenceRow(plugin: plugin.id, preference: $0) } }
+    }
+
+    @ViewBuilder private var full: some View {
+        Group {
+            toggle
             if isDevelopment { folderRow }
+            preferences
             if let manifest {
-                ForEach(manifest.preferences, id: \.id) { PreferenceRow(plugin: plugin.id, preference: $0) }
                 // Button-only actions are not ring actions: not listed.
                 ForEach(manifest.actions.filter { !$0.buttonOnly }, id: \.id) { actionRow($0) }
                 permissionsRow(manifest)
@@ -144,8 +173,7 @@ private struct PluginCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(plugin.name)
-                    Text(plugin.installed.version.description).foregroundStyle(.secondary)
-                    if plugin.builtIn { tag(L("plugins.page.builtIn"), .blue) }
+                    if !plugin.isShipped { Text(plugin.installed.version.description).foregroundStyle(.secondary) }
                     if isDevelopment { tag(L("plugins.page.development"), .orange) }
                     if manifest?.runtime.isProcess == true { tag(L("plugins.page.process"), .gray) }
                 }
@@ -184,9 +212,9 @@ private struct PluginCard: View {
         }
     }
 
-    /// An action of the plugin and when it shows. Switched on, the plugin's
-    /// actions are on the ring by themselves (PluginRing); one the user deleted
-    /// from the ring says so.
+    /// An action of the plugin; pointing at it says when it shows. Switched on,
+    /// the plugin's actions are on the ring by themselves (PluginRing); one the
+    /// user deleted from the ring says so.
     private func actionRow(_ action: PluginManifest.Action) -> some View {
         let onRing = !PluginRuntime.ringActions(running: action.id, of: plugin.id, in: actions.actions).isEmpty
         let deleted = !onRing && PluginSettings.current().placed(plugin.id).contains(action.id)
@@ -196,9 +224,6 @@ private struct PluginCard: View {
             IconTile(symbol: symbol, color: .indigo)
             VStack(alignment: .leading, spacing: 2) {
                 Text(action.title.resolved(preferredLanguages: PluginLanguage.preferred))
-                Text(WhenWording.sentence(action.when.map(JSONValue.init)) ?? L("plugins.page.alwaysShown"))
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
                 if deleted {
                     Text(L("plugins.page.deletedFromRing"))
                         .font(.caption).foregroundStyle(.orange)
@@ -207,6 +232,7 @@ private struct PluginCard: View {
             }
             Spacer(minLength: 0)
         }
+        .help(WhenWording.sentence(action.when.map(JSONValue.init)) ?? L("plugins.page.alwaysShown"))
     }
 
     private func permissionsRow(_ manifest: PluginManifest) -> some View {
@@ -233,8 +259,11 @@ private struct PluginCard: View {
     private var footerRow: some View {
         LabeledContent {
             HStack(spacing: 8) {
-                Button(L("plugins.page.showLog")) { showLog() }
                 if isDevelopment {
+                    // For who writes the plugin; an installed one says what is
+                    // wrong with it under its name.
+                    if hasNoLog { Text(L("plugins.page.noLog")).font(.caption).foregroundStyle(.secondary) }
+                    Button(L("plugins.page.showLog")) { showLog() }
                     // The folder is the author's: QDuo only stops using it.
                     Button(L("plugins.page.reload")) {
                         PluginRuntime.shared.restartDevelopment(id: plugin.id.rawValue) { report(PageStatus($0)) }
@@ -309,7 +338,7 @@ private struct PluginCard: View {
                 if exists {
                     NSWorkspace.shared.activateFileViewerSelecting([url])
                 } else {
-                    report(PageStatus(text: L("plugins.page.noLog"), ok: false))
+                    hasNoLog = true
                 }
             }
         }

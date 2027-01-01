@@ -1,6 +1,17 @@
 import AppKit
 import SwiftUI
 
+extension View {
+    /// No focus ring in the popup. With "Keyboard navigation" on in System
+    /// Settings, AppKit hands the focus to the first button of a window as it
+    /// comes up, and SwiftUI draws a blue frame around it: a button looked
+    /// chosen that nobody had chosen. The popup never takes the keyboard, so
+    /// the frame means nothing there. (Before macOS 14 there is no such switch.)
+    @ViewBuilder func withoutFocusRing() -> some View {
+        if #available(macOS 14, *) { focusEffectDisabled() } else { self }
+    }
+}
+
 /// An `NSHostingView` that:
 ///  - accepts the first click even when our app isn't the active one — so a single
 ///    tap on a capsule button works without first having to activate this app (the
@@ -228,6 +239,9 @@ final class PopBarPanel {
             self?.applyMeasuredContentHeight(measured)
         }
 
+        model.onRefit = { [weak self] in
+            DispatchQueue.main.async { if self?.panel.isVisible == true { self?.fitAndPlace() } }
+        }
         model.onGroupHover = { [weak self] group, rect in self?.openSubmenu(group, buttonRect: rect) }
         model.onGroupHoverEnd = { [weak self] groupID in self?.submenu.scheduleClose(leaving: groupID) }
         model.onPlainHover = { [weak self] in self?.submenu.close() }
@@ -264,6 +278,20 @@ final class PopBarPanel {
 
     /// Whether the capsule is currently showing its action buttons (not a loading
     /// spinner or a result), i.e. safe to refresh the captured selection under it.
+    /// The bar's dropdown with the recommendations is out.
+    var isSuggestionListOpen: Bool { submenu.openGroupID == SuggestRing.groupID }
+
+    #if DEBUG
+    /// The self-test measures a real popup without anybody seeing it.
+    func hideForSelfTest() {
+        panel.alphaValue = 0
+        panel.ignoresMouseEvents = true
+    }
+    #endif
+
+    /// Where it is, while it is on the screen.
+    var frameOnScreen: CGRect? { panel.isVisible ? panel.frame : nil }
+
     var isShowingActions: Bool {
         if case .actions = model.phase { return true }
         return false
@@ -309,6 +337,89 @@ final class PopBarPanel {
             self?.placeReadViaBadge()
             #endif
         }
+    }
+
+    /// Other actions in a popup that is already open (the selection under it
+    /// grew): the same place and no entrance, only the size follows.
+    func refreshActions(_ actions: [PopBarActionConfig]) {
+        submenu.close()
+        // Not published: said by hand, or the popup would keep its old buttons.
+        model.objectWillChange.send()
+        model.actions = actions
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.panel.isVisible, self.isShowingActions else { return }
+            self.fitAndPlace()
+        }
+    }
+
+    /// Recommendations that came a moment later, with the pointer perhaps at the
+    /// buttons already, so none of them may move: the button that is there lights
+    /// up, and a capsule without one grows by it.
+    func replaceSuggestions(_ group: PopBarActionConfig) {
+        guard isShowingActions else { return }
+        if let index = model.actions.firstIndex(where: \.isSuggestGroup) {
+            model.objectWillChange.send()
+            model.actions[index] = group
+            // On the bar the button may carry another, longer name now.
+            if !model.style.isWheel { DispatchQueue.main.async { [weak self] in self?.growToTheRight(isNew: false) } }
+            return
+        }
+        guard !model.style.isWheel, group.hasSuggestion else { return }
+        guard panel.isVisible else {
+            // Known from before, so it came before the bar did, which is placed
+            // with it in.
+            model.objectWillChange.send()
+            model.actions.insert(group, at: SuggestPreferences.isLast ? model.actions.count : 0)
+            return
+        }
+        if !SuggestPreferences.isLast, growToTheLeft(with: group) { return }
+        model.objectWillChange.send()
+        model.actions.append(group)
+        DispatchQueue.main.async { [weak self] in self?.growToTheRight(isNew: true) }
+    }
+
+    /// Puts `group` in front, where it always is, and the window's left edge out
+    /// by as much: every other button stays where it was on the screen, so one
+    /// that is about to be clicked does not move away. False: no room there.
+    private func growToTheLeft(with group: PopBarActionConfig) -> Bool {
+        guard panel.isVisible else { return false }
+        let old = panel.frame, before = model.actions
+        func lay(_ actions: [PopBarActionConfig]) {
+            model.objectWillChange.send()
+            model.actions = actions
+            // A new root view is laid out when it is measured; a published change
+            // reaches SwiftUI a pass later, and the buttons would jump for a frame.
+            hosting.rootView = PopBarContentView(model: model)
+            hosting.layoutSubtreeIfNeeded()
+        }
+        lay([group] + before)
+        let size = hosting.fittingSize
+        guard old.maxX - size.width >= panel.screen?.visibleFrame.minX ?? -.infinity else { lay(before); return false }
+        repositioning = true
+        panel.setFrame(NSRect(x: old.maxX - size.width, y: old.minY, width: size.width, height: size.height), display: true)
+        repositioning = false
+        lastFitHeight = size.height
+        return true
+    }
+
+    /// The window as wide as its buttons now are, its left edge where it was.
+    /// With no room on the screen a new button goes again; for a longer name the
+    /// bar moves to the left.
+    private func growToTheRight(isNew: Bool) {
+        guard panel.isVisible, isShowingActions, let content = panel.contentView else { return }
+        content.layoutSubtreeIfNeeded()
+        let size = content.fittingSize
+        var origin = panel.frame.origin
+        if !isNew, let visible = panel.screen?.visibleFrame { origin.x = max(visible.minX, min(origin.x, visible.maxX - size.width)) }
+        if isNew, let screen = panel.screen, origin.x + size.width > screen.visibleFrame.maxX {
+            model.objectWillChange.send()
+            model.actions.removeAll(where: \.isSuggestGroup)
+            return
+        }
+        repositioning = true
+        panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        repositioning = false
+        lastFitHeight = size.height
     }
 
     #if DEBUG

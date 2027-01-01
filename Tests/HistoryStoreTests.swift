@@ -40,6 +40,43 @@ final class HistoryStoreTests: XCTestCase {
         XCTAssertEqual(rows[0].createdAt.timeIntervalSince1970, 2000, accuracy: 0.001)
     }
 
+    func testPopupsAndRunsAreCounted() async throws {
+        let store = HistoryStore(url: url)
+        let today = Date(), longAgo = today.addingTimeInterval(-40 * 86_400), monthAgo = today.addingTimeInterval(-30 * 86_400)
+        for _ in 0..<3 { store.countPopup(textClass: "en-word", appBundleID: "com.apple.Safari", at: today) }
+        store.countPopup(textClass: "en-word", appBundleID: nil, at: today)
+        store.countPopup(textClass: "math", appBundleID: nil, at: longAgo)
+        store.insert(record("a", at: today))
+        store.insert(record("b", at: today))
+        store.insert(record("c", at: longAgo))
+        let popups = await store.popupCounts(since: monthAgo), all = await store.popupCounts(since: .distantPast)
+        let runs = await store.actionCounts(since: monthAgo)
+        XCTAssertEqual(popups, ["en-word": 4])
+        XCTAssertEqual(all, ["en-word": 4, "math": 1])
+        XCTAssertEqual(runs, ["a1": 2])
+        // Clearing the history clears them too.
+        await withCheckedContinuation { done in store.deleteAll { done.resume() } }
+        let left = await store.popupCounts(since: .distantPast)
+        XCTAssertEqual(left, [:])
+    }
+
+    /// A file from the released app (schema 1) gains the new table and keeps
+    /// every record.
+    func testAFileFromBeforeTheCountsIsBroughtUp() async throws {
+        let old = HistoryStore(url: url)
+        old.insert(record("kept"))
+        old.flush()
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, "DROP TABLE popup_count; PRAGMA user_version = 1", nil, nil, nil), SQLITE_OK)
+        sqlite3_close(db)
+        let store = HistoryStore(url: url)
+        store.countPopup(textClass: "math", appBundleID: nil, at: Date())
+        let counts = await store.popupCounts(since: .distantPast), rows = await store.records(matching: .init(), limit: 10)
+        XCTAssertEqual(counts, ["math": 1])
+        XCTAssertEqual(rows.map(\.input), ["kept"])
+    }
+
     func testSearchChineseAndLatin() async {
         let store = HistoryStore(url: url)
         store.insert(record("今天天气很好", output: "The weather is nice today"))

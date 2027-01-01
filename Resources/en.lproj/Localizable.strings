@@ -15,6 +15,7 @@
 /* Sidebar pages */
 "page.general" = "General";
 "page.actions" = "Actions";
+"page.suggest" = "Recommended Actions";
 "page.advanced" = "Advanced";
 "page.ocr" = "Screenshot Text";
 "page.speech" = "Speech";
@@ -287,7 +288,7 @@
 "popbar.editor.keys.unrecognized" = "This key can't be used. Please pick another key. The Save button is greyed out because of this.";
 "popbar.replace.result" = "Replace the selection with this";
 "popbar.replace.lost" = "The selection has moved or lost focus, so nothing was replaced. The result is on the clipboard.";
-"popbar.replace.unavailable" = "This selection can't be replaced (it isn't in an editable field this app can reach). The result is on the clipboard.";
+"popbar.replace.unavailable" = "This text cannot be changed where it is, so the result was copied. Paste it where you need it.";
 "popbar.compare.view.diff" = "Compare";
 "popbar.compare.view.result" = "Result";
 "popbar.compare.original" = "Original";
@@ -919,11 +920,10 @@
 "plugins.confirm.source" = "From";
 "plugins.confirm.permissions" = "It may:";
 "plugins.confirm.new" = "NEW";
-"popbar.editor.when.hint" = "Edited in the config file (`when`). The action shows only when this condition holds for the selection; a condition that cannot be decided in time shows it.";
+"popbar.editor.when.hint" = "Otherwise the action is left out of the popup. A condition that cannot be decided in time shows it.";
 "popbar.editor.plugin.choose" = "Choose a plugin";
 "popbar.editor.plugin.missing" = "This plugin is not installed. Install it, or choose another.";
 "popbar.editor.plugin.hint" = "Plugins are installed in Settings › Plugins. What the action does is up to the plugin.";
-"plugins.page.intro" = "Plugins add actions and translators to QDuo. Each runs in a process of its own, with only the permissions you approved.";
 "plugins.page.chooseMessage" = "Choose a plugin folder, or a .qduoplugin file. QDuo keeps its own copy of it.";
 "plugins.page.empty" = "No plugin is installed. Add one with “Add Plugin”: install a folder or a .qduoplugin file (QDuo keeps its own copy), or develop from a folder (QDuo uses the folder itself and reloads it as you edit). An AI agent can write one for you: ask it to read QDuo's skill.";
 "plugins.page.development" = "In development";
@@ -933,7 +933,7 @@
 "plugins.page.onRing" = "On the ring";
 "plugins.page.addToRing" = "Add to the Ring";
 "plugins.page.showLog" = "Show Log";
-"plugins.page.noLog" = "This plugin has not written to its log yet.";
+"plugins.page.noLog" = "No log yet";
 "plugins.page.uninstall" = "Uninstall…";
 "plugins.page.switchOnAgain" = "Switch On Again";
 "plugins.page.review" = "Review…";
@@ -956,7 +956,7 @@
 "plugins.long.stop" = "Started %@ — click to stop";
 "plugins.long.stopShort" = "click to stop";
 "plugins.confirm.permissions.process" = "Besides the text, QDuo also gives it:";
-"plugins.page.add" = "Add Plugin";
+"plugins.page.add" = "Add…";
 "plugins.page.add.install" = "Install from a Folder or File…";
 "plugins.page.add.install.prompt" = "Install";
 "plugins.page.add.dev" = "Develop from a Folder…";
@@ -1007,16 +1007,225 @@
 "plugins.page.removeFromRing" = "Remove";
 "plugins.page.alwaysShown" = "Shows for any selection.";
 "plugins.page.header.add" = "Add a plugin";
-"plugins.page.footer.add" = "Install: QDuo keeps its own checked copy. Develop: QDuo uses the folder itself and reloads it when you save.";
 "plugins.page.settings" = "Settings";
 "plugins.page.id" = "Id";
 "plugins.page.buttonOnly" = "Only for a button under the plugin's result; on the ring it never shows.";
 "when.anyOf" = ", or ";
 "popbar.tag.plugin" = "Plugin";
 "popbar.tag.pluginOff" = "Plugin off";
-"plugins.page.deletedFromRing" = "You deleted it from the ring, so it is not put back. To use it again, add an action of kind Plugin in Settings › Actions.";
-"plugins.page.footer.switch" = "Switched on, a plugin's actions are on the ring by themselves; move them or put them in groups in Settings › Actions. Switched off, they leave the ring and keep their place.";
+"plugins.page.deletedFromRing" = "Removed from the ring. Add it again in Settings › Actions.";
 "aisetup.ex.pluginGitHub.title" = "Plugin: repo at a glance";
 "aisetup.ex.pluginDictionary.title" = "Plugin: look up a word";
 "popbar.action.calculate" = "Calculate";
-"plugins.page.builtIn" = "Built into QDuo";
+"plugins.page.builtIn" = "Built-in";
+
+/* Recommendation conditions (issue #41) */
+"suggest.builtin.path" = "The selection is the path of a file or folder on this Mac";
+"suggest.builtin.link" = "The selection is a web address";
+"suggest.builtin.word" = "The selection is a word or phrase not in %@";
+"suggest.builtin.email" = "The selection is an email address";
+"suggest.builtin.phone" = "The selection is a phone number";
+"suggest.builtin.place" = "The selection is an address or a place";
+"suggest.builtin.title" = "The selection is the title of a film, series or book";
+"suggest.builtin.json" = "The selection is JSON";
+"suggest.builtin.encoded" = "The selection contains percent-encoding, such as %E4%B8%AD";
+"suggest.builtin.tracking" = "The selection contains a web address with tracking parameters";
+"suggest.builtin.traditional" = "The selection is Traditional Chinese";
+"suggest.builtin.brokenLines" = "The selection contains line breaks inside sentences";
+"suggest.builtin.mixed" = "The selection is editable and lacks spaces between Chinese and Latin text";
+"suggest.builtin.foreignText" = "The selection is not in %@";
+"suggest.builtin.longText" = "The selection is a long text";
+"suggest.builtin.code" = "The selection is code or a command";
+"suggest.header" = "Recommendation";
+"suggest.footer" = "Affects recommendations only, not whether the action is shown.";
+"suggest.mode" = "Condition";
+"suggest.mode.automatic" = "Automatic";
+"suggest.mode.own" = "Custom";
+"suggest.mode.never" = "Never recommend";
+"suggest.automatic.willWrite" = "Generated by AI after saving";
+"suggest.automatic.general" = "No condition; not recommended";
+"suggest.automatic.never" = "Not recommended";
+"suggest.text" = "Condition";
+"suggest.text.prompt" = "For example: The selection is an English word";
+"suggest.write.both" = "Generate with AI";
+"suggest.write.rule" = "Generate Rule with AI";
+"suggest.write.needsModel" = "Set up a model on the AI Models page first.";
+"suggest.write.general" = "The action suits almost any text; no condition was generated.";
+"suggest.write.unusable" = "No valid rule was generated, so the condition is unchanged. Try again or choose another model.";
+"suggest.rule.sentence" = "Rule: %@";
+"suggest.rule.none" = "Judged by Jev";
+"suggest.rule.edit" = "Rule";
+"suggest.stale.ai" = "The action has changed; the condition may be out of date.";
+"suggest.stale.user" = "The action has changed; the condition may be out of date.";
+"suggest.try.yes" = "Would be recommended";
+"suggest.try.no" = "Would not be recommended";
+"suggest.page.autoWrite" = "Generate conditions when actions are added or changed";
+"suggest.page.waiting" = "%d actions have no condition";
+"suggest.page.writeAll" = "Generate with AI";
+"suggest.page.stop" = "Stop";
+"suggest.page.progress" = "Generating %d of %d";
+"suggest.page.needsModel" = "Set up a model on the AI Models page first.";
+"rule.match" = "Match";
+"rule.match.all" = "All of these";
+"rule.match.any" = "Any of these";
+"rule.add" = "Add Test";
+"rule.remove" = "Remove";
+"rule.choose" = "Choose…";
+"rule.asText" = "Edit as JSON";
+"rule.asList" = "Edit as List";
+"rule.text.hint" = "The same form as in the config file.";
+"rule.text.notJSON" = "This is not JSON yet.";
+"rule.holds" = "is";
+"rule.holdsNot" = "is not";
+"rule.atLeast" = "At least";
+"rule.atMost" = "At most";
+"rule.unit.chars" = "characters";
+"rule.unit.lines" = "lines";
+"rule.test.lang" = "Language";
+"rule.test.is" = "Whole selection";
+"rule.test.has" = "Contains";
+"rule.test.length" = "Length";
+"rule.test.lines" = "Lines";
+"rule.test.script" = "Characters used";
+"rule.test.editable" = "Can be rewritten";
+"rule.test.app" = "App";
+"rule.test.link" = "Link";
+"rule.test.regex" = "Regular expression";
+"rule.script.only" = "Only these";
+"rule.link.yes" = "The selection has a link";
+"rule.link.no" = "The selection has no link";
+"rule.editable.yes" = "In a place you can type into";
+"rule.editable.no" = "In a place you cannot type into";
+"rule.regex.ignoreCase" = "Ignore case";
+"rule.regex.invalid" = "This is not a valid regular expression.";
+"rule.try" = "Try it";
+"rule.try.prompt" = "Paste some text";
+"rule.try.unknown" = "Cannot tell";
+"when.toggle" = "Show only for some selections";
+"when.try.yes" = "Would be shown";
+"when.try.no" = "Would be hidden";
+"when.editable.yes" = "the text can be rewritten where it is";
+"when.editable.no" = "the text cannot be rewritten where it is";
+"when.kind.math" = "an expression";
+"when.kind.json" = "JSON";
+"when.kind.code" = "code";
+"popbar.editor.when.hint.plugin" = "Off: the plugin decides. A condition that cannot be decided in time shows the action.";
+
+/* Recommendation conditions (issue #41) */
+"tidy.header" = "Worth moving";
+"tidy.used" = "In the last %2$d days you used “%1$@” %3$d times. It is inside “%4$@”.";
+"tidy.swap.detail" = "“%1$@” is on the first ring and was used %2$d times.";
+"tidy.swap" = "Swap Them";
+"tidy.move" = "Move to First Ring";
+"tidy.no" = "No";
+
+/* Recommendation conditions (issue #41) */
+"suggest.page.overview" = "When each action is recommended";
+"suggest.page.show" = "Show All…";
+"suggest.overview.title" = "When Each Action Is Recommended";
+"suggest.overview.try" = "Paste text to test";
+"suggest.overview.close" = "Done";
+"suggest.overview.missing" = "Missing (%d)";
+"suggest.overview.ai" = "Generated by AI (%d)";
+"suggest.overview.user" = "Custom (%d)";
+"suggest.overview.builtin" = "Built-in (%d)";
+"suggest.overview.jev" = "Judged by Jev (%d)";
+"suggest.overview.general" = "No condition (%d)";
+"suggest.overview.never" = "Never recommended (%d)";
+"suggest.overview.write" = "Generate";
+"suggest.overview.rewrite" = "Regenerate";
+"suggest.overview.edit" = "Edit";
+"suggest.overview.writeMissing" = "Generate Missing (%d)";
+"suggest.overview.rewriteAll" = "Regenerate All";
+"suggest.overview.rewriteAll.help" = "Custom conditions are kept.";
+"suggest.overview.queued" = "Queued";
+"suggest.overview.writing" = "Generating…";
+"suggest.overview.done" = "Generated";
+"suggest.overview.answer" = "Recommended (%d)";
+"suggest.overview.answer.none" = "No recommendation";
+"when.regex.brief" = "the text has a certain form";
+
+/* Recommendation conditions (issue #41) */
+"suggest.page.done" = "%d generated, %d without condition";
+"suggest.page.failed" = "%d failed: %@";
+"suggest.row" = "Recognised: %@";
+"suggest.row.writing" = "Generating condition…";
+
+/* Recommendation conditions (issue #41) */
+"suggest.overview.note" = "Tested on this Mac only, without Jev";
+"suggest.group.title" = "For This";
+"suggest.group.empty" = "No recommendation";
+"suggest.page.enabled" = "Recommend actions for the selected text";
+"suggest.page.enabled.detail" = "QDuo recognises what is selected and puts the actions that suit it in the popup: “Open Link” for a web address, “Format JSON” for JSON.";
+"suggest.page.position" = "Position";
+"suggest.page.position.first" = "First";
+"suggest.page.position.last" = "Last";
+"suggest.page.offerOthers" = "Also recommend actions not in my list";
+"suggest.jev.title" = "Use Jev";
+"suggest.jev.detail" = "Recognises what rules cannot, such as film titles, places and events. Each time the popup opens, the first 500 characters of the selection are sent to TypeSafe. Text that looks like a password, key, ID or card number is not sent.";
+"suggest.jev.key" = "API key";
+"suggest.jev.keySaved" = "Saved. Enter a new key to replace it";
+"suggest.jev.save" = "Save";
+"suggest.jev.check" = "Test";
+"suggest.jev.checking" = "Testing…";
+"suggest.jev.works" = "Connected, %d ms";
+"suggest.jev.badKey" = "Invalid key";
+"suggest.jev.status" = "Jev returned error %d";
+"suggest.jev.unreadable" = "Jev's response could not be read";
+
+/* Recommendation conditions (issue #41) */
+"suggest.row.jev" = "Jev: %@";
+"suggest.row.noRule" = "Requires Jev: %@";
+
+/* Recommendation conditions (issue #41) */
+"next.title" = "Next";
+"next.all" = "All";
+"next.more" = "More";
+"next.back" = "Back to the previous result";
+"next.previous" = "Previous one";
+"next.following" = "Next one";
+"history.after" = "after %@";
+"suggest.page.next" = "Show next steps under results";
+"catalog.openLink" = "Open Link";
+"catalog.mail" = "Write Email";
+"catalog.quickLook" = "Quick Look";
+"catalog.finder" = "Show in Finder";
+"suggest.builtin.longJSON" = "The selection is JSON on several lines";
+"suggest.builtin.repeatedLines" = "The selection contains repeated lines";
+"suggest.builtin.outerSpace" = "The selection begins or ends with whitespace";
+"suggest.overview.others" = "Not in your list (%d)";
+"suggest.overview.add" = "Add";
+"suggest.overview.mute" = "Don't Recommend";
+"suggest.overview.unmute" = "Recommend";
+
+/* Recommendation conditions (issue #41) */
+"popbar.editor.kind.openFile" = "Open a file (default app)";
+"catalog.openFile" = "Open File";
+"openFile.with" = "Open with %@";
+"openFile.launch" = "Open %@";
+"suggest.why.rule" = "%@ (rule)";
+"suggest.why.jev" = "%@ (Jev, %d%%)";
+
+/* Recommendation conditions (issue #41) */
+"suggest.why.colon" = ": ";
+
+/* Recommendation conditions (issue #41) */
+"suggest.builtin.simplified" = "The selection is Simplified Chinese";
+"suggest.builtin.chinese" = "The selection is Chinese";
+"suggest.builtin.mistakes" = "The selection contains spelling or grammar mistakes";
+
+/* Recommendation conditions (issue #41) */
+"openFile.atLine" = "Open in %@ at Line %d";
+"popbar.error.noDate" = "No day or time found in the selection.";
+"popbar.error.qrCode" = "Too long for a QR code.";
+"popbar.editor.kind.addEvent" = "Add to calendar";
+"popbar.editor.kind.qrCode" = "Show as QR code";
+"catalog.addEvent" = "Add to Calendar";
+"catalog.qrCode" = "QR Code";
+"catalog.parcel" = "Track Package";
+"catalog.flight" = "Flight Status";
+"template.explainError" = "Explain Error";
+"suggest.builtin.appointment" = "The selection is an event with a date or time";
+"suggest.builtin.parcel" = "The selection is a tracking number";
+"suggest.builtin.flight" = "The selection is a flight number";
+"suggest.builtin.error" = "The selection is an error message";

@@ -73,6 +73,11 @@ final class PopBarSession {
 
     init(llm: LLMService) {
         self.llm = llm
+        let model = panel.model
+        model.onNext = { [weak self] action in self?.goOn(with: action) }
+        model.onNextChoice = { [weak self] choice in self?.offer(choice) }
+        model.onNextEngage = { [weak self] in self?.askJevAboutResult() }
+        model.onBack = { [weak self] in self?.goBack() }
     }
 
     var isVisible: Bool { panel.isVisible }
@@ -88,8 +93,9 @@ final class PopBarSession {
     /// used for an in-place refresh (double→triple-click growing the same
     /// selection). The window doesn't move, so its placement is untouched.
     func refreshSelection(text: String, url: URL?, source: SelectionSource?, element: AXUIElement? = nil,
-                          origin: HistoryOrigin? = nil, linked: LinkedText? = nil) {
+                          origin: HistoryOrigin? = nil, linked: LinkedText? = nil, all: [PopBarActionConfig] = []) {
         self.text = text
+        allActions = all
         self.linked = linked
         self.origin = origin
         self.url = url
@@ -100,13 +106,76 @@ final class PopBarSession {
         panel.model.readVia = source?.via
     }
 
+    /// The actions for a selection that grew under an open popup. The same ones
+    /// most of the time, and then nothing is redrawn.
+    func refreshActions(_ actions: [PopBarActionConfig], worked: SuggestWorked?) {
+        setWorked(worked)
+        guard panel.model.actions != actions else { return }
+        panel.refreshActions(actions)
+    }
+
+    // MARK: - Recommendations
+
+    /// What this popup's recommendations came from.
+    private var worked: SuggestWorked?
+    private var jevTask: Task<Void, Never>?
+    /// When Jev was asked for this popup: how long before the click tells
+    /// whether that is early enough.
+    private var askedAt: TimeInterval?
+
+    private func setWorked(_ new: SuggestWorked?) {
+        worked = new
+        jevTask?.cancel()
+        jevTask = nil
+        panel.model.isPointingAtSuggestions = false
+        panel.model.opensSuggestions = new?.suggestion.isClear ?? false
+        askedAt = nil
+        if let new, SuggestEngine.shared.canAskJev, !new.questions.isEmpty { askJev(about: new) }
+    }
+
+    /// Once per popup, as it opens. Waiting for the pointer saved money that is
+    /// not worth saving: 50,000 questions cost a dollar.
+    private func askJev(about asked: SuggestWorked) {
+        let text = self.text
+        let generation = panelGeneration
+        let started = ProcessInfo.processInfo.systemUptime
+        askedAt = started
+        jevTask = Task { @MainActor [weak self] in
+            guard let answers = await SuggestEngine.shared.askJev(about: text, for: asked), !Task.isCancelled, let self,
+                  generation == self.panelGeneration, self.isShowingActions, self.text == text,
+                  ProcessInfo.processInfo.systemUptime - started <= SuggestEngine.patience else { return }
+            self.add(answers, to: asked)
+        }
+    }
+
+    /// Puts what Jev found into the open popup.
+    ///
+    ///     it found nothing new                    → nothing changes
+    ///     the pointer is on the recommendations   → nothing changes: one of them
+    ///                                               is about to be clicked
+    ///     nothing was recommended yet             → the button lights up, and opens
+    ///                                               as it would have for a rule
+    ///     something was                           → it stays in place, the new one
+    ///                                               comes behind it
+    func add(_ answers: [String: Double], to asked: SuggestWorked) {
+        let answered = asked.answered(answers), model = panel.model
+        guard answered.suggestion != asked.suggestion, !model.isPointingAtSuggestions, !panel.isSuggestionListOpen else { return }
+        PopupCounter.add(recommended: answered.fittingIDs.filter { !asked.fittingIDs.contains($0) }, origin: origin)
+        worked = answered
+        model.opensSuggestions = answered.suggestion.isClear
+        panel.replaceSuggestions(SuggestRing.button(answered.suggestion))
+    }
+
     /// Show (or recycle) this window's capsule in its `.actions` phase, anchored at
     /// `anchor`, acting on `text`. Bumps the panel generation and cancels any prior
     /// in-flight action in THIS window so its stale tokens can't bleed into the new
     /// popup.
     func show(text: String, url: URL?, source: SelectionSource?, element: AXUIElement? = nil, anchor: CGPoint,
-              actions: [PopBarActionConfig], origin: HistoryOrigin? = nil, linked: LinkedText? = nil) {
+              actions: [PopBarActionConfig], origin: HistoryOrigin? = nil, linked: LinkedText? = nil,
+              worked: SuggestWorked? = nil, all: [PopBarActionConfig] = []) {
         self.text = text
+        allActions = all
+        forgetSteps()
         self.linked = linked
         self.origin = origin
         historyTicket = nil
@@ -122,9 +191,145 @@ final class PopBarSession {
         actionTask?.cancel()
         actionTask = nil
         panel.model.actions = actions
+        setWorked(worked)
         panel.model.comparison = nil
         panel.model.compareView = PopBarPreferences.compareView
         panel.show(at: anchor)
+    }
+
+    // MARK: - Going on from a result (issue #42)
+
+    /// A result another action was run on, as it was showing, for Back.
+    private struct Step {
+        let input: String?
+        let action: PopBarActionConfig?
+        let text: String
+        let form: ResultForm
+        let isFinal: Bool
+        let comparison: TextDiff.Comparison?
+        let image: NSImage?
+        let buttons: [PluginPanelButton]
+        let ticket: HistoryTicket?
+        let offer: NextOffer?
+        let worked: SuggestWorked?
+    }
+    private var steps: [Step] = []
+    /// The text the showing result was made from, when that was a result itself.
+    /// Nil: the selection. Replace always writes to the selection.
+    private var stepInput: String?
+    /// The action the showing result came from.
+    private var stepAction: PopBarActionConfig?
+    /// Every action, also the ones not shown for the selection.
+    private var allActions: [PopBarActionConfig] = []
+    private let nextGate = WhenGate()
+    private var nextWorked: SuggestWorked?
+
+    private func forgetSteps() {
+        steps = []
+        stepInput = nil
+        stepAction = nil
+        clearOffer()
+        panel.model.canGoBack = false
+    }
+
+    private func clearOffer() {
+        nextGate.invalidate()
+        nextWorked = nil
+        panel.model.next = nil
+    }
+
+    /// `output` is showing, and is somebody's input from here on.
+    private func offerNext(_ output: String) {
+        guard SuggestPreferences.offersNext, !allActions.isEmpty, case .result = panel.model.phase else { return }
+        // As Copy and Replace take it: without the marks the panel does not show.
+        let isMarkdown = panel.model.resultForm == .markdown && panel.model.comparison == nil && stepAction?.outputMode != .compare
+        let text = (isMarkdown ? ResultExport(markdown: output).plain : output).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let choices = NextSteps.choices(in: text)
+        offer(choices.first ?? text, choices: choices)
+    }
+
+    /// Work out what suits `input`, and show it under the result.
+    private func offer(_ input: String, choices: [String]? = nil) {
+        let generation = panelGeneration, current = actionGeneration
+        let shownBefore = panel.model.next
+        let request = SuggestEngine.shared.requestForResult(madeBy: stepAction?.id ?? "", actions: allActions)
+        // The tools one does not have, as a group of their own.
+        var more = PopBarActionConfig(id: ActionCatalog.moreID, title: L("next.more"), iconSymbol: "ellipsis.circle", kind: .group)
+        more.children = ActionCatalog.tools(SuggestEngine.shared.missing(besides: allActions))
+        nextGate.resolve(allActions, text: input, appBundleID: origin?.appBundleID, linkHint: false, isEditable: nil,
+                         request: request) { [weak self] shown, worked in
+            guard let self, generation == self.panelGeneration, current == self.actionGeneration,
+                  case .result = self.panel.model.phase else { return }
+            self.nextWorked = worked
+            self.hasAskedAboutResult = false
+            self.panel.model.next = NextOffer(input: input, choices: choices ?? shownBefore?.choices ?? [],
+                                              suggested: worked?.suggestion.actions ?? [], all: NextSteps.usable(shown + [more]),
+                                              showsAll: shownBefore?.showsAll ?? false, openGroupID: shownBefore?.openGroupID)
+            self.panel.model.onRefit?()
+        }
+    }
+
+    private var hasAskedAboutResult = false
+
+    /// The pointer came to the row: what a rule cannot tell about this result is
+    /// asked once, under the same rules as for a selection. What comes of it
+    /// goes behind what is there.
+    private func askJevAboutResult() {
+        guard !hasAskedAboutResult, let asked = nextWorked, let input = panel.model.next?.input,
+              (panel.model.next?.suggested.count ?? 0) < SuggestRanker.limit else { return }
+        hasAskedAboutResult = true
+        let generation = panelGeneration, current = actionGeneration
+        Task { @MainActor [weak self] in
+            guard let answers = await SuggestEngine.shared.askJev(about: input, for: asked), let self,
+                  generation == self.panelGeneration, current == self.actionGeneration, var next = self.panel.model.next,
+                  next.input == input else { return }
+            next.suggested = NextSteps.adding(asked.answered(answers).suggestion.actions, to: next.suggested)
+            self.panel.model.next = next
+        }
+    }
+
+    /// Run `action` on the showing result.
+    func goOn(with action: PopBarActionConfig) {
+        guard let offer = panel.model.next else { return }
+        let model = panel.model
+        steps.append(Step(input: stepInput, action: stepAction, text: model.streamingText, form: model.resultForm,
+                          isFinal: model.resultIsFinalOutput, comparison: model.comparison, image: model.pluginImage,
+                          buttons: model.pluginButtons, ticket: historyTicket, offer: offer, worked: nextWorked))
+        runAction(action, on: offer.input)
+    }
+
+    /// The result before this one, with everything that was under it.
+    func goBack() {
+        guard let step = steps.popLast() else { return }
+        actionTask?.cancel()
+        actionGeneration &+= 1
+        stopReading()
+        stopPluginCall()
+        clearOffer()
+        let model = panel.model
+        model.notice = nil
+        model.userScrolledResult = true   // read from where it was left, not followed to its end
+        model.resultForm = step.form
+        model.comparison = step.comparison
+        model.resultIsFinalOutput = step.isFinal
+        model.pluginImage = step.image
+        model.pluginButtons = step.buttons
+        historyTicket = step.ticket
+        stepInput = step.input
+        stepAction = step.action
+        nextWorked = step.worked
+        model.next = step.offer
+        model.canGoBack = !steps.isEmpty
+        panel.applyPhase(.result(step.text))
+    }
+
+    /// The step went somewhere else (a browser, Finder, the clipboard). A pinned
+    /// window stays, and shows the result it went from.
+    private func stayOnResult() -> Bool {
+        guard isPinned, !steps.isEmpty else { return false }
+        goBack()
+        return true
     }
 
     /// Hide & tear down this window's content. Bumps the panel generation so any
@@ -178,10 +383,24 @@ final class PopBarSession {
     /// Run a tapped action inside THIS window, streaming into THIS window's panel.
     /// All generation/cancellation is local to the session, so a stream here is
     /// never cancelled by a selection or action in another window.
-    func runAction(_ action: PopBarActionConfig, pluginData: PluginModel.JSONValue? = nil,
+    ///
+    /// `result`: run on this, a result, instead of the selection.
+    func runAction(_ picked: PopBarActionConfig, on result: String? = nil, pluginData: PluginModel.JSONValue? = nil,
                    pluginTrigger: PluginContext.Trigger? = nil) {
-        let text = self.text
-        let url = self.url
+        let action = picked.toRun
+        if let worked {
+            let place = worked.suggestion.actions.firstIndex { $0.id == action.id }.map { "\($0 + 1)" } ?? "none"
+            Self.log.info("picked from \(action.isSuggested ? "recommended" : "the list"); recommended \(worked.suggestion.actions.count), this one: \(place), opened by itself: \(worked.suggestion.isClear), text \(worked.context.textClass)"
+                + (self.askedAt.map { ", jev asked \(Int((ProcessInfo.processInfo.systemUptime - $0) * 1000)) ms before" } ?? ""))
+        }
+        if result == nil { steps = [] }
+        let text = result ?? self.text
+        let url = result == nil ? self.url : result.flatMap(URLTemplate.webAddress(in:))
+        let after = steps.last.map { HistoryStep(ticket: $0.ticket, title: $0.action?.title ?? "") }
+        stepInput = result
+        stepAction = action
+        clearOffer()
+        panel.model.canGoBack = !steps.isEmpty
         // The app the text was selected in. Nil for OCR, a URL run, a sample
         // and the preview — a keystroke action refuses those rather than guessing.
         let sourcePID = self.source?.pid
@@ -195,6 +414,7 @@ final class PopBarSession {
             generation == session.panelGeneration && action0 == session.actionGeneration
         }
         panel.model.resultIsFinalOutput = false
+        panel.model.resultForm = .markdown
         panel.model.notice = nil
         panel.model.comparison = nil
         panel.model.userScrolledResult = false   // a new result is followed again
@@ -205,7 +425,8 @@ final class PopBarSession {
         let startedAt = Date()
 
         if action.kind == .plugin {
-            runPlugin(action, data: pluginData, trigger: pluginTrigger, isCurrent: isCurrent, startedAt: startedAt, origin: origin)
+            runPlugin(action, text: text, url: url, linked: result == nil ? self.linked : nil, data: pluginData, trigger: pluginTrigger,
+                      isCurrent: isCurrent, startedAt: startedAt, origin: origin, after: after)
             return
         }
 
@@ -225,7 +446,8 @@ final class PopBarSession {
                     // Recorded before the staleness check: a run that finished
                     // after its popup closed still happened.
                     let ticket = HistoryRecorder.record(action, input: text, origin: origin, presentation: outcome,
-                                                        partial: nil, cancelled: cancelled, startedAt: startedAt, config: nil)
+                                                        partial: nil, cancelled: cancelled, startedAt: startedAt, config: nil,
+                                                        after: after)
                     guard let self, isCurrent(self) else { return }
                     self.historyTicket = ticket
                     self.present(outcome, for: action, input: text)
@@ -243,7 +465,7 @@ final class PopBarSession {
         let streamed = StreamedText()
         // Only a result read in the panel keeps the selection's links: one that is
         // written into a document, copied or compared gets the plain text, as before.
-        let linked = action.outputMode == .panel ? self.linked : nil
+        let linked = action.outputMode == .panel && result == nil ? self.linked : nil
         var sent = action
         if let linked, !linked.urls.isEmpty { sent.prompt += LinkedText.promptNote }
         let sentText = linked?.markdown ?? text
@@ -267,7 +489,7 @@ final class PopBarSession {
                 // what had arrived, and a finished one whose popup closed is kept.
                 let ticket = HistoryRecorder.record(action, input: text, origin: origin, presentation: outcome,
                                                     partial: streamed.text, cancelled: cancelled,
-                                                    startedAt: startedAt, config: config)
+                                                    startedAt: startedAt, config: config, after: after)
                 guard let self, isCurrent(self) else { return }
                 self.historyTicket = ticket
                 // The per-delta `Task { @MainActor }` updates above aren't ordered
@@ -302,8 +524,8 @@ final class PopBarSession {
     /// Runs a plugin's action in this window. The context is gathered off the
     /// main thread (resolving a path asks the file system); the call itself
     /// runs on the plugin runtime's queue, and its panel updates come back here.
-    private func runPlugin(_ action: PopBarActionConfig, data: PluginModel.JSONValue?, trigger: PluginContext.Trigger?,
-                           isCurrent: @escaping (PopBarSession) -> Bool, startedAt: Date, origin: HistoryOrigin?) {
+    private func runPlugin(_ action: PopBarActionConfig, text: String, url: URL?, linked: LinkedText?, data: PluginModel.JSONValue?, trigger: PluginContext.Trigger?,
+                           isCurrent: @escaping (PopBarSession) -> Bool, startedAt: Date, origin: HistoryOrigin?, after: HistoryStep?) {
         guard let pluginID = action.plugin.flatMap({ try? PluginID.parse($0).get() }), let pluginAction = action.pluginAction else {
             present(.error(L("plugins.run.misconfigured")), for: action, input: text)
             return
@@ -312,7 +534,7 @@ final class PopBarSession {
         let declared = runtime.model.plugins.first { $0.id == pluginID }?.manifest?.actions.first { $0.id == pluginAction }
         pluginCallIsLong = declared?.longRunning ?? false
         if [.panel, .compare].contains(action.outputMode) { panel.applyPhase(.result("")) }
-        let text = self.text, url = self.url, linked = self.linked, element = self.element
+        let element = self.element
         let locale = PluginLanguage.code
         let triggerValue = trigger ?? origin.flatMap { PluginContext.Trigger(rawValue: $0.trigger.rawValue) } ?? .selection
         let bridge = PluginPanelBridge(session: self, action: action, isCurrent: isCurrent)
@@ -328,7 +550,9 @@ final class PopBarSession {
             if let element, let page = BrowserPageReader.page(around: element) {
                 context.browser = .init(url: page.url, title: page.title)
             }
-            if let target = PathResolver.resolve(text) { context.paths = [target.url.path] }
+            // The selection itself when it is a path, else those inside it.
+            let paths = PathResolver.resolve(text).map { [$0.url.path] } ?? PathFinder.paths(in: text)
+            if !paths.isEmpty { context.paths = paths }
             await MainActor.run { [weak self] in
                 guard let self, isCurrent(self) else { return }
                 let isLong = self.pluginCallIsLong
@@ -338,9 +562,9 @@ final class PopBarSession {
                     PluginLongTasks.shared.remove(call)
                     if let self {
                         self.finishPlugin(outcome, call: call, isLong: isLong, action: action, input: text, isCurrent: isCurrent,
-                                          startedAt: startedAt, origin: origin)
+                                          startedAt: startedAt, origin: origin, after: after)
                     } else {
-                        PopBarSession.recordDetached(outcome, isLong: isLong, action: action, input: text, startedAt: startedAt, origin: origin)
+                        PopBarSession.recordDetached(outcome, isLong: isLong, action: action, input: text, startedAt: startedAt, origin: origin, after: after)
                     }
                 }
                 bridge.call = call
@@ -353,12 +577,12 @@ final class PopBarSession {
     /// A plugin call that ended after its window itself was released (a pinned
     /// window closed): still recorded, a long task still announced.
     static func recordDetached(_ outcome: CallOutcome, isLong: Bool, action: PopBarActionConfig, input: String,
-                               startedAt: Date, origin: HistoryOrigin?) {
+                               startedAt: Date, origin: HistoryOrigin?, after: HistoryStep?) {
         let presentation = Self.presentation(of: outcome, shownMarkdown: nil)
         let cancelled: Bool
         if case .failed(.cancelled) = outcome { cancelled = true } else { cancelled = false }
         _ = HistoryRecorder.record(action, input: input, origin: origin, presentation: presentation,
-                                   partial: nil, cancelled: cancelled, startedAt: startedAt, config: nil)
+                                   partial: nil, cancelled: cancelled, startedAt: startedAt, config: nil, after: after)
         if isLong, !cancelled {
             PluginNotifications.post(title: action.title, body: PluginText.summary(presentation),
                                      userInfo: [PluginNotifications.historyKey: "1"])
@@ -380,7 +604,7 @@ final class PopBarSession {
 
     private func finishPlugin(_ outcome: CallOutcome, call: PluginRuntime.Call, isLong: Bool, action: PopBarActionConfig,
                               input: String, isCurrent: @escaping (PopBarSession) -> Bool, startedAt: Date,
-                              origin: HistoryOrigin?) {
+                              origin: HistoryOrigin?, after: HistoryStep?) {
         let stillHere = isCurrent(self) && pluginCall === call
         var image: (data: String, alt: String?)?
         if case .finished(.image(let data, _, let alt), _) = outcome { image = (data, alt) }
@@ -392,7 +616,7 @@ final class PopBarSession {
         let cancelled: Bool
         if case .failed(.cancelled) = outcome { cancelled = true } else { cancelled = false }
         let ticket = HistoryRecorder.record(action, input: input, origin: origin, presentation: presentation,
-                                            partial: nil, cancelled: cancelled, startedAt: startedAt, config: nil)
+                                            partial: nil, cancelled: cancelled, startedAt: startedAt, config: nil, after: after)
         guard stillHere else {
             // The window moved on; a long task that finished still says so.
             if isLong, !cancelled {
@@ -416,13 +640,15 @@ final class PopBarSession {
             }
         }
         present(presentation, for: action, input: input)
+        // A page of Markdown is no input for Replace, but it is for the next action.
+        if case .finished(.markdown(let page), _) = outcome { offerNext(page) }
     }
 
     /// A plugin button: a new call of the plugin's action with the button's data.
     func runPluginButton(_ base: PopBarActionConfig, action: String, data: PluginModel.JSONValue?) {
         var next = base
         next.pluginAction = action
-        runAction(next, pluginData: data, pluginTrigger: .button)
+        runAction(next, on: stepInput, pluginData: data, pluginTrigger: .button)
     }
 
     /// For a plugin effect that needs this window (preview, Quick Look, Finder).
@@ -483,16 +709,36 @@ final class PopBarSession {
     private func present(_ presentation: PopBarPresentation, for action: PopBarActionConfig, input: String) {
         switch presentation {
         case .none:
-            onDismissOutcome?()
+            if !stayOnResult() { onDismissOutcome?() }
         case .result(let output), .error(let output):
             panel.model.resultIsFinalOutput = false
             panel.applyPhase(.result(output))
         case .output(let output):
+            panel.model.resultForm = ResultForm(of: action, text: output)
             deliver(output, as: action.outputMode, input: input)
         case .openExternal(let url):
             // Dismiss first, as for Finder: the other app comes forward.
             if !isPinned { onDismissOutcome?() }
             NSWorkspace.shared.open(url)
+        case .openFile(let url, let place):
+            // Dismiss first, as for Finder.
+            if !isPinned { onDismissOutcome?() }
+            FileOpener.open(url, at: place)
+        case .event(let file, _):
+            if !isPinned { onDismissOutcome?() }
+            FileOpener.open(file, at: nil)
+        case .qrCode(let address):
+            panel.model.resultIsFinalOutput = false
+            panel.applyPhase(.result(""))
+            let panelGen = panelGeneration, actionGen = actionGeneration
+            Task.detached { [weak self] in
+                let picture = QRCode.image(of: address)
+                await MainActor.run {
+                    guard let self, panelGen == self.panelGeneration, actionGen == self.actionGeneration else { return }
+                    self.panel.model.pluginImage = picture
+                    self.panel.applyPhase(.result(picture == nil ? "⚠️ \(L("popbar.error.qrCode"))" : address))
+                }
+            }
         case .speak(let text):
             // The reading window takes the result panel's place; closing it
             // (or anything else replacing it) stops the read.
@@ -542,6 +788,10 @@ final class PopBarSession {
             if !isPinned { onDismissOutcome?() }
             revealInFinder(url, isDirectory: isDirectory)
         }
+        switch presentation {
+        case .openExternal, .openFile, .event, .webPreview, .quickLook, .revealInFinder: _ = stayOnResult()
+        default: break
+        }
     }
 
     /// Show a path in Finder — a folder opens in place, a file is revealed and
@@ -590,6 +840,7 @@ final class PopBarSession {
         case .panel:
             panel.model.resultIsFinalOutput = true
             panel.applyPhase(.result(output))
+            offerNext(output)
         case .compare:
             // The result shows at once, as `.panel` would; the comparison takes
             // its place when ready. Off the main thread: two long, unrelated texts
@@ -597,6 +848,7 @@ final class PopBarSession {
             // the comparison is in, so it is never offered for a result that
             // turns out to change nothing.
             panel.applyPhase(.result(output))
+            offerNext(output)
             let panelGen = panelGeneration, actionGen = actionGeneration
             Task.detached { [weak self] in
                 let comparison = TextDiff.compare(input, output)
@@ -614,7 +866,7 @@ final class PopBarSession {
             }
         case .copy:
             copyResult(output)
-            if isPinned { panel.applyPhase(.result(output)) } else { onDismissOutcome?() }
+            if isPinned { panel.applyPhase(.result(output)); offerNext(output) } else { onDismissOutcome?() }
         case .replace, .append:
             guard let source, source.canReplace else {
                 // Nowhere to put it: show it, copied, and say why.
@@ -622,6 +874,7 @@ final class PopBarSession {
                 markDelivered(.failed)
                 panel.applyPhase(.result(output))
                 panel.model.notice = L("popbar.replace.unavailable")
+                offerNext(output)
                 return
             }
             write(output, mode: mode == .append ? .append : .replace, source: source)
@@ -655,6 +908,7 @@ final class PopBarSession {
             panel.model.resultIsFinalOutput = false
             panel.applyPhase(.result(output))
             panel.model.notice = L("popbar.replace.lost")
+            offerNext(output)
         }
     }
 

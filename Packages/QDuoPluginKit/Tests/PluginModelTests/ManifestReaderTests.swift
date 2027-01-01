@@ -45,6 +45,26 @@ final class ManifestReaderTests: XCTestCase {
 
     func codes(_ doc: [String: JSONValue]) -> [IssueCode] { issues(doc).map(\.code) }
 
+    // MARK: When to recommend
+
+    func testSuggest() throws {
+        func outcome(_ suggest: JSONValue) -> ManifestReader.Outcome {
+            var doc = base()
+            doc["actions"] = [["id": "go", "title": "Go", "suggest": suggest]]
+            return read(doc)
+        }
+        func errors(_ suggest: JSONValue) -> [ValidationIssue] { outcome(suggest).issues }
+        let full: JSONValue = ["text": ["en": "An expression", "zh-Hans": "算式"], "rule": ["is": "math"]]
+        XCTAssertEqual(errors(full), [])
+        XCTAssertEqual(outcome(full).manifest?.actions[0].suggest, full)
+        XCTAssertEqual(outcome(false).manifest?.actions[0].suggest, false)
+        XCTAssertEqual(errors(nil), [])
+        XCTAssertNil(outcome(nil).manifest?.actions[0].suggest)
+        XCTAssertEqual(errors("always"), [ValidationIssue(.error, "actions[0].suggest", .wrongType, ["object or false", "string"])])
+        XCTAssertEqual(errors(["text": "only words"]), [ValidationIssue(.error, "actions[0].suggest.rule", .missingField)])
+        XCTAssertEqual(errors(["rule": ["is": "math"], "why": 1]), [ValidationIssue(.warning, "actions[0].suggest.why", .unknownField, ["why"])])
+    }
+
     // MARK: The valid manifest
 
     func testValidManifestReadsEveryField() throws {

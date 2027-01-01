@@ -1,0 +1,135 @@
+{
+  "$schema": "https://qduo.app/schema/plugin-1.json",
+  "id": "dev.xueshi.decode",
+  "name": {
+    "en": "Decode",
+    "zh-Hans": "解码"
+  },
+  "version": "1.0.1",
+  "description": {
+    "en": "Decodes Base64, JWTs, HTML entities, Unicode escapes and timestamps",
+    "zh-Hans": "解码 Base64、JWT、HTML 实体、Unicode 转义和时间戳"
+  },
+  "author": "QDuo",
+  "runtime": "js",
+  "main": "main.js",
+  "conditions": "conditions.js",
+  "apiVersion": 1,
+  "actions": [
+    {
+      "id": "base64",
+      "title": {
+        "en": "Decode Base64",
+        "zh-Hans": "Base64 解码"
+      },
+      "icon": "symbol:lock.open",
+      "when": {
+        "js": "isBase64"
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection is Base64",
+          "zh-Hans": "选中文字为 Base64"
+        },
+        "rule": {
+          "regex": "^\\s*(?=[\\s\\S]*[A-Z])(?=[\\s\\S]*[a-z])(?=[\\s\\S]*[0-9+/=])[A-Za-z0-9+/_-]{6,}(?:\\r?\\n[A-Za-z0-9+/_-]+)*={0,2}\\s*$"
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "jwt",
+      "title": {
+        "en": "Read JWT",
+        "zh-Hans": "解析 JWT"
+      },
+      "icon": "symbol:person.text.rectangle",
+      "when": {
+        "regex": "^\\s*(?:Bearer\\s+)?eyJ[A-Za-z0-9_-]{8,}\\.eyJ[A-Za-z0-9_-]{2,}\\.[A-Za-z0-9_-]*\\s*$"
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection is a JWT",
+          "zh-Hans": "选中文字为 JWT"
+        },
+        "rule": {
+          "regex": "^\\s*(?:Bearer\\s+)?eyJ[A-Za-z0-9_-]{8,}\\.eyJ[A-Za-z0-9_-]{2,}\\.[A-Za-z0-9_-]*\\s*$"
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "html",
+      "title": {
+        "en": "Decode HTML Entities",
+        "zh-Hans": "HTML 实体解码"
+      },
+      "icon": "symbol:chevron.left.forwardslash.chevron.right",
+      "when": {
+        "regex": "&(?:amp|lt|gt|quot|apos|nbsp|hellip|mdash|ndash|[lr][sd]quo|copy|#\\d{2,6}|#[xX][0-9a-fA-F]{2,5});"
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection contains HTML entities, such as &amp;",
+          "zh-Hans": "选中文字包含 HTML 实体，如 &amp;"
+        },
+        "rule": {
+          "regex": "&(?:amp|lt|gt|quot|apos|nbsp|hellip|mdash|ndash|[lr][sd]quo|copy|#\\d{2,6}|#[xX][0-9a-fA-F]{2,5});"
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "unicode",
+      "title": {
+        "en": "Decode \\u Escapes",
+        "zh-Hans": "\\u 转义解码"
+      },
+      "icon": "symbol:character",
+      "when": {
+        "regex": "\\\\u[0-9a-fA-F]{4}[\\s\\S]*\\\\u[0-9a-fA-F]{4}|\\\\u\\{[0-9a-fA-F]{2,6}\\}"
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection contains Unicode escapes, such as \\u4f60",
+          "zh-Hans": "选中文字包含 Unicode 转义，如 \\u4f60"
+        },
+        "rule": {
+          "regex": "\\\\u[0-9a-fA-F]{4}[\\s\\S]*\\\\u[0-9a-fA-F]{4}|\\\\u\\{[0-9a-fA-F]{2,6}\\}"
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "timestamp",
+      "title": {
+        "en": "Timestamp to Date",
+        "zh-Hans": "时间戳转日期"
+      },
+      "icon": "symbol:clock",
+      "when": {
+        "regex": "^\\s*1\\d{9}(?:\\d{3})?\\s*$"
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection is a Unix timestamp",
+          "zh-Hans": "选中文字为 Unix 时间戳"
+        },
+        "rule": {
+          "regex": "^\\s*1\\d{9}(?:\\d{3})?\\s*$"
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "encodeBase64",
+      "title": {
+        "en": "Encode Base64",
+        "zh-Hans": "Base64 编码"
+      },
+      "icon": "symbol:lock",
+      "suggest": false,
+      "timeoutSeconds": 5
+    }
+  ]
+}

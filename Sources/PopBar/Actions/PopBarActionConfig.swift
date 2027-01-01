@@ -23,6 +23,12 @@ enum PopBarPresentation {
     /// and selected inside its parent — two different `NSWorkspace` calls, so the
     /// flag is carried here rather than re-checked on disk at present time.
     case revealInFinder(URL, isDirectory: Bool)
+    /// A local file, in the app macOS opens it with.
+    case openFile(URL, at: PathResolver.Place?)
+    /// An appointment, as a file for the calendar app, and what it is about.
+    case event(URL, summary: String)
+    /// A web address as a QR code.
+    case qrCode(String)
     /// Text an action PRODUCED (an AI answer, a transform, a shortcut's output),
     /// as opposed to a message about it. Where it goes — the panel, in place of
     /// the selection, after it, or the clipboard — is the action's `output`, so
@@ -89,6 +95,9 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         case webPreview     // local: open the selection's associated link in the mini-browser
         case quickLook      // local: Quick Look the selected path (folders open in Finder)
         case revealInFinder // local: show the selected path in Finder
+        case openFile       // local: open the selected path in the app macOS opens it with
+        case addEvent       // local: the appointment in the text, handed to the calendar app
+        case qrCode         // local: the selected address as a QR code
         case openURL        // local: fill `url`'s {text} with the selection and open it
         case speak          // read the selection aloud with a reader (system voice or a cloud TTS)
         case transform      // local: a `TextTransform` named by `op`
@@ -172,6 +181,11 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
     /// plugin manifest's `when` (docs/plugin-system.html, section 9). nil = always.
     /// For a plugin action, nil means the manifest's own `when` applies.
     var when: JSONValue?
+    /// When the action is worth recommending (any kind): an object, or false for
+    /// never. Read it through `BuiltinSuggest.setting(for:)`, which knows what
+    /// applies when it is absent. Kept raw, so a form this build does not know
+    /// is written back unchanged.
+    var suggest: JSONValue?
 
     /// Where this action's produced text goes. `count` is a report about the
     /// selection, never a stand-in for it, so it always goes to the panel.
@@ -202,6 +216,15 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
 
     /// It has sub-actions right now, so the popup unfolds it.
     var hasChildren: Bool { !children.isEmpty }
+
+    /// This is a copy shown among the recommendations. Only in memory: never
+    /// read from the config or written to it.
+    var isSuggested = false
+    /// Why it is recommended, and who said so. Only in memory as well.
+    var suggestReason: String?
+    /// In the "Recommended" button, which has an id of its own: the id of the
+    /// action it shows. Only in memory.
+    var standsForID: String?
 
     /// Marks an action of any other kind as a group while it has no children
     /// yet (or no longer): without it, a group that was given something to do on
@@ -261,7 +284,7 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
     var isAI: Bool { kind == .ai && !isUnsupported }
     var isWebPreview: Bool { kind == .webPreview }
     /// Acts on a local file/folder named by the selection (`PathResolver`).
-    var isPathAction: Bool { kind == .quickLook || kind == .revealInFinder }
+    var isPathAction: Bool { kind == .quickLook || kind == .revealInFinder || kind == .openFile }
 
     // Forward-compatible decode: tolerate older/newer payloads missing fields.
     enum CodingKeys: String, CodingKey, CaseIterable {
@@ -269,7 +292,7 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         case url, openIn, op, shortcut, script, keys, output, reader, targetLanguage, secondLanguage, engine
         case marksGroup = "group"
         case urlName
-        case plugin, when
+        case plugin, when, suggest
         case pluginAction = "action"
     }
     private static let knownKeys = Set(CodingKeys.allCases.map(\.stringValue))
@@ -305,6 +328,7 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         plugin = try? c.decodeIfPresent(String.self, forKey: .plugin)
         pluginAction = try? c.decodeIfPresent(String.self, forKey: .pluginAction)
         when = try? c.decodeIfPresent(JSONValue.self, forKey: .when)
+        suggest = try? c.decodeIfPresent(JSONValue.self, forKey: .suggest)
         // Flatten anything deeper than one level (see `children`). Decoding is
         // deliberately lenient here for the same reason every other field is: a
         // malformed children array must not throw away the whole action list.
@@ -370,6 +394,7 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         try c.encodeIfPresent(plugin, forKey: key(.plugin))
         try c.encodeIfPresent(pluginAction, forKey: key(.pluginAction))
         try c.encodeIfPresent(when, forKey: key(.when))
+        try c.encodeIfPresent(suggest, forKey: key(.suggest))
         // Only written when there is something to write, so an action that never
         // had children does not grow an empty array.
         if !children.isEmpty { try c.encode(children, forKey: key(.children)) }
@@ -391,10 +416,38 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
 /// separate rule with an example was followed in every paragraph.
 enum DefaultActions {
 
-    static let translatePrompt = """
+    /// Into the first language this person reads; what is in it already, into the
+    /// second, as the system translator does.
+    static var translatePrompt: String { translatePrompt(languages: UserLanguages.preferred) }
+
+    static func translatePrompt(languages: [String]) -> String {
+        let first = TranslateDecision.systemPreferredLanguages(from: languages).first ?? "en"
+        // Chinese has gone into English since the first version.
+        let second = first == "zh-Hans" ? "en" : TranslateDecision.systemSecondLanguage(locales: languages)
+        return translatePrompt(from: englishName(first, isBroad: true), other: englishName(second), into: englishName(first))
+    }
+
+    /// The language a prompt made by `translatePrompt` translates into; nil for
+    /// any other prompt.
+    static func target(ofTranslatePrompt prompt: String) -> String? {
+        let parts = translatePrompt(from: "\u{1}", other: "\u{1}", into: "\u{1}").components(separatedBy: "\u{1}")
+        guard prompt.hasPrefix(parts[0]), prompt.hasSuffix(parts[3]), let from = prompt.range(of: parts[2]),
+              from.upperBound <= prompt.index(prompt.endIndex, offsetBy: -parts[3].count) else { return nil }
+        return codesByName[String(prompt[from.upperBound..<prompt.index(prompt.endIndex, offsetBy: -parts[3].count)])]
+    }
+
+    private static let codesByName = Dictionary(LanguageDetection.codes.map { (englishName($0), $0) }, uniquingKeysWith: { a, _ in a })
+
+    /// `isBroad`: "Chinese", however it is written.
+    static func englishName(_ language: String, isBroad: Bool = false) -> String {
+        if TranslateDecision.isChinese(language) { return isBroad ? "Chinese" : language == "zh-Hant" ? "Traditional Chinese" : "Simplified Chinese" }
+        return Locale(identifier: "en").localizedString(forIdentifier: language) ?? language
+    }
+
+    private static func translatePrompt(from source: String, other: String, into target: String) -> String { """
     You are a translation engine. Detect the language of the user's text: if it is \
-    Chinese, translate it into natural English; otherwise translate it into natural \
-    Simplified Chinese. Keep the layout of the original: every line break and blank \
+    \(source), translate it into natural \(other); otherwise translate it into natural \
+    \(target). Keep the layout of the original: every line break and blank \
     line stays where it is, so paragraphs and list items are neither merged nor split. \
     Output only the translation — no quotes, labels, or explanation.
 
@@ -402,7 +455,7 @@ enum DefaultActions {
     reader skims it. In EACH paragraph, wrap the single most important phrase — at \
     most two — in **double asterisks**, e.g. 这些发现**不影响 NIST 的后量子标准**。\
     A paragraph without a bold phrase is a mistake.
-    """
+    """ }
 
     static let polishPrompt = """
     You are a writing editor. Rewrite the user's text to be clearer, more fluent and \
@@ -493,18 +546,18 @@ enum DefaultActions {
     /// macOS. Ready to use as it comes: the target is the first of the user's
     /// languages the service has (English otherwise), and text already in it
     /// goes to the second language, as with the system translator.
-    static func bilibiliTranslateAction() -> PopBarActionConfig {
+    static func bilibiliTranslateAction(languages: [String] = UserLanguages.preferred) -> PopBarActionConfig {
         var action = PopBarActionConfig(title: L("template.bilibiliTranslate"), iconSymbol: "character.bubble",
                                         kind: .systemTranslate)
         action.engine = BilibiliTranslator.engineID
-        action.targetLanguage = bilibiliDefaultTarget(locales: Locale.preferredLanguages)
+        action.targetLanguage = bilibiliDefaultTarget(locales: languages)
         return action
     }
 
     /// The seed's Translate, unchanged: an AI action with the seed's prompt, no
     /// model of its own and the default output.
     static func isUntouchedSeedTranslate(_ action: PopBarActionConfig) -> Bool {
-        action.kind == .ai && action.prompt == translatePrompt && action.modelOverride == nil
+        action.kind == .ai && target(ofTranslatePrompt: action.prompt) != nil && action.modelOverride == nil
             && action.output == nil && (action.children ?? []).isEmpty
     }
 
@@ -597,16 +650,17 @@ enum ActionTemplates {
         return String(format: L(tags), template.title)
     }
 
-    static func sections() -> [Section] {
+    static func sections(languages: [String] = UserLanguages.preferred) -> [Section] {
         [
             Section(id: "ai", title: L("template.section.ai"), actions: [
                 DefaultActions.ai(L("template.summarize"), "text.quote", Prompts.summarize),
                 DefaultActions.ai(L("template.grammar"), "text.badge.checkmark", Prompts.grammar),
                 toneGroup(),
-                DefaultActions.ai(L("template.analyze"), "graduationcap", Prompts.analyze),
+                DefaultActions.ai(L("template.analyze"), "graduationcap", Prompts.analyze(languages: languages)),
                 DefaultActions.ai(L("template.explainCode"), "chevron.left.forwardslash.chevron.right", Prompts.explainCode),
+                DefaultActions.ai(L("template.explainError"), "ladybug", Prompts.explainError(languages: languages)),
             ]),
-            Section(id: "text", title: L("template.section.text"), actions: systemTranslateTemplates() + [
+            Section(id: "text", title: L("template.section.text"), actions: systemTranslateTemplates(languages) + [
                 DefaultActions.transform(L("transform.uppercase"), "textformat.size.larger", .uppercase),
                 DefaultActions.transform(L("transform.lowercase"), "textformat.size.smaller", .lowercase),
                 DefaultActions.transform(L("transform.titleCase"), "textformat", .titleCase),
@@ -658,11 +712,11 @@ enum ActionTemplates {
 
     /// The system translator only where it can run: macOS 13/14 have no API
     /// that hands a translation back to the app. Bilibili's runs everywhere.
-    private static func systemTranslateTemplates() -> [PopBarActionConfig] {
+    private static func systemTranslateTemplates(_ languages: [String]) -> [PopBarActionConfig] {
         if #available(macOS 15.0, *) {
-            return [DefaultActions.systemTranslateAction(), DefaultActions.bilibiliTranslateAction()]
+            return [DefaultActions.systemTranslateAction(), DefaultActions.bilibiliTranslateAction(languages: languages)]
         }
-        return [DefaultActions.bilibiliTranslateAction()]
+        return [DefaultActions.bilibiliTranslateAction(languages: languages)]
     }
 
     private static func toneGroup() -> PopBarActionConfig {
@@ -706,17 +760,33 @@ enum ActionTemplates {
         Correct the spelling, grammar and punctuation of the user's text. Change nothing \
         else — keep its wording, tone, language and formatting. Output ONLY the corrected text.
         """
-        static let analyze = """
+        static var analyze: String { analyze(languages: UserLanguages.preferred) }
+        static func analyze(languages: [String]) -> String {
+            let first = TranslateDecision.systemPreferredLanguages(from: languages).first ?? "en"
+            let broad = DefaultActions.englishName(first, isBroad: true)
+            let explain = first == "en" ? "Explain in English."
+                : "Explain in \(DefaultActions.englishName(first)) if the text is not \(broad), otherwise in English."
+            return """
         The user is learning the language of the selected text. Break the sentence down: \
         its structure, the role of each part, and any idioms or grammar points worth \
-        knowing. Explain in Simplified Chinese if the text is not Chinese, otherwise in English. \
+        knowing. \(explain) \
         Be concise.
         """
+        }
         static let explainCode = """
         Explain what the user's code does, step by step, then point out any bugs or \
         risky spots. Be concise. Respond in the language the user most likely reads, \
         judging by any comments; default to English.
         """
+        static let explainErrorTask = """
+        The user's text is an error message from a program, a command or the system. Say \
+        in one sentence what went wrong, then the most likely causes, each with what to do \
+        about it, the likeliest first. Keep names, paths and commands as they are written. \
+        Be concise. Respond in
+        """
+        static func explainError(languages: [String]) -> String {
+            explainErrorTask + " " + DefaultActions.englishName(TranslateDecision.systemPreferredLanguages(from: languages).first ?? "en") + "."
+        }
         static let formal = """
         Rewrite the user's text in a formal, professional tone. Keep its language and \
         meaning. Output ONLY the rewritten text.

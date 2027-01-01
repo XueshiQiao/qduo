@@ -1,6 +1,7 @@
 import Foundation
 import cmark_gfm
 import cmark_gfm_extensions
+import Conditions
 
 /// A result shown as Markdown, made ready to leave the panel (2026-12-06).
 ///
@@ -129,5 +130,51 @@ private struct PlainWriter {
             default: return inlines(child)   // strong, emph, link, image, strikethrough…
             }
         }.joined()
+    }
+}
+
+/// How a result's text is to be read. Markdown drops the spaces a line starts
+/// with and takes `**` and `#` for marks: right for a model's answer, wrong for
+/// text a local tool made (JSON lost its indentation, 2027-01-01).
+enum ResultForm: Equatable {
+    case markdown
+    /// Exactly as it is.
+    case plain
+    /// Exactly as it is, as code.
+    case json
+
+    init(of action: PopBarActionConfig, text: String) {
+        guard action.kind == .transform else { self.init(reading: text); return }
+        switch action.op.flatMap(TextTransform.init(rawValue:)) {
+        case .jsonPretty, .jsonMinify: self = .json
+        case .count, nil: self = .markdown   // a report about the text, laid out for the panel
+        default: self = .plain
+        }
+    }
+
+    /// Text from anything else is Markdown, unless it plainly is not: JSON, or
+    /// nothing but paths (`/a/__init__.py` has no bold word in it).
+    private init(reading text: String) {
+        let lines = text.split(whereSeparator: \.isNewline)
+        if let first = text.first(where: { !$0.isWhitespace }), "{[".contains(first), text.utf16.count <= 200_000,
+           TextShape.isWhole(.json, text) == true {
+            self = .json
+        } else if !lines.isEmpty, lines.allSatisfy({ $0.hasPrefix("/") || $0.hasPrefix("~/") }) {
+            self = .plain
+        } else {
+            self = .markdown
+        }
+    }
+
+    /// `text` as a Markdown code block. The fence is longer than any row of
+    /// backticks in the text, so nothing in it can end the block.
+    static func codeBlock(_ text: String, language: String) -> String {
+        var longest = 0, row = 0
+        for character in text {
+            row = character == "`" ? row + 1 : 0
+            longest = max(longest, row)
+        }
+        let fence = String(repeating: "`", count: max(3, longest + 1))
+        return fence + language + "\n" + text + "\n" + fence
     }
 }

@@ -79,11 +79,24 @@ final class PopBarWindowManager {
     /// Refresh the transient window's captured selection in place (double→triple-
     /// click growing the same selection). No hide/reposition → no flicker, so the
     /// window's anchor is left untouched (it stays where it was placed).
+    ///
+    /// The text changes at once; then every `when` is worked out again for it. A
+    /// word grown into a line may be a different kind of text, and the ring would
+    /// otherwise keep the actions that suited the word. The ring is only touched
+    /// when the answer differs.
     func refreshTransientSelection(text: String, url: URL?, source: SelectionSource?, element: AXUIElement? = nil,
-                                   origin: HistoryOrigin? = nil, linked: LinkedText? = nil) {
+                                   actions: [PopBarActionConfig], origin: HistoryOrigin? = nil, linked: LinkedText? = nil) {
         guard transient.isShowingActions else { return }
         transient.refreshSelection(text: text, url: url, source: source, element: element, origin: origin,
-                                   linked: linked)
+                                   linked: linked, all: actions)
+        let session = transient
+        WhenGate.shared.resolve(actions, text: text, appBundleID: origin?.appBundleID,
+                                linkHint: url != nil || !(linked?.urls.isEmpty ?? true),
+                                isEditable: source?.isEditable,
+                                request: SuggestEngine.shared.request(for: actions)) { [weak session] shown, worked in
+            guard let session, session.isShowingActions else { return }
+            session.refreshActions(shown, worked: worked)
+        }
     }
 
     /// Show (or recycle) the transient window for a new selection. Works regardless
@@ -95,21 +108,24 @@ final class PopBarWindowManager {
     func showTransient(text: String, url: URL?, source: SelectionSource? = nil, element: AXUIElement? = nil,
                        anchor: CGPoint, actions: [PopBarActionConfig], origin: HistoryOrigin? = nil,
                        linked: LinkedText? = nil, applyConditions: Bool = true) {
-        let present: ([PopBarActionConfig]) -> Void = { [weak self] shown in
+        let present: ([PopBarActionConfig], SuggestWorked?) -> Void = { [weak self] shown, worked in
             guard let self else { return }
             // The stacking nudge is worked out from the capsule's geometry (bottom-center a
             // little above the anchor). The wheel is centred ON its anchor instead, and
             // should stay on the pointer, so it is never nudged.
             let placed = PopBarPreferences.style.isWheel ? anchor : self.offsetAwayFromPinned(anchor)
             self.transient.show(text: text, url: url, source: source, element: element, anchor: placed, actions: shown,
-                                origin: origin, linked: linked)
+                                origin: origin, linked: linked, worked: worked, all: actions)
+            PopupCounter.count(text: text, origin: origin, recommended: worked?.fittingIDs ?? [])
         }
         guard applyConditions else {
             WhenGate.shared.invalidate()
-            return present(actions)
+            return present(actions, nil)
         }
         WhenGate.shared.resolve(actions, text: text, appBundleID: origin?.appBundleID,
-                                linkHint: url != nil || !(linked?.urls.isEmpty ?? true), show: present)
+                                linkHint: url != nil || !(linked?.urls.isEmpty ?? true),
+                                isEditable: source?.isEditable,
+                                request: SuggestEngine.shared.request(for: actions), show: present)
     }
 
     /// Show the transient window for text that came with a request to run one

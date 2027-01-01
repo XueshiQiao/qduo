@@ -252,11 +252,31 @@ struct WheelActionsView: View {
         let token: Int
         let style: WheelAppear
         let speed: Double
+        /// Carried along, and no cause by itself: an `onChange` can run with the
+        /// view from before the change, whose `actions` are the last popup's.
+        let suggestions: SuggestionCue
+        static func == (a: Self, b: Self) -> Bool { a.token == b.token && a.style == b.style && a.speed == b.speed }
+    }
+
+    /// The "Recommended" button and whether it is to open by itself.
+    private struct SuggestionCue: Equatable {
+        let group: PopBarActionConfig?
+        let index: Int
+        let count: Int
+        let opens: Bool
+    }
+    private var suggestionCue: SuggestionCue {
+        let index = actions.firstIndex(where: \.isSuggestGroup)
+        return SuggestionCue(group: index.map { actions[$0] }, index: index ?? 0, count: actions.count, opens: opensSuggestions)
     }
     /// 3D skin only: draw the ring inside this view instead of in a click-through
     /// window under it. Only for the settings-page preview, where clicks do nothing
     /// and the ring has to scroll and clip with the page.
     var drawsDonutInline: Bool = false
+    /// Unfold the "Recommended" button as the ring appears.
+    var opensSuggestions = false
+    /// The pointer came onto the "Recommended" button or its actions, or left.
+    var onPointAtSuggestions: (Bool) -> Void = { _ in }
     /// Live bridge to the panel's AppKit hit-test, so the clickable region grows
     /// with the submenu ring and shrinks back when it closes.
     var hitRegion: WheelHitRegion?
@@ -327,6 +347,18 @@ struct WheelActionsView: View {
     /// The pointer, for the 3D ring only: it leans toward it, so it does need every
     /// movement. Never written on the other skins.
     @State private var donutPointer: CGPoint?
+    /// The recommendations opened by themselves and are still what is open. They
+    /// then stay while the pointer is in the centre or on an ordinary action,
+    /// and give way to another group only when the pointer rests on it.
+    @State private var openedByItself = false
+    /// The pointer has moved far enough to mean it. Until then nothing on the
+    /// second ring can be clicked: near a screen edge the ring can come up with
+    /// the pointer already on it, and the third click of a triple click would
+    /// run whatever is there.
+    @State private var hasMoved = false
+    /// The group the pointer is on while `openedByItself`, waited on.
+    @State private var restingOn: String?
+
     /// Bumped on every fresh start, so the Core Animation second ring jumps to
     /// closed instead of folding the last popup's ring away (`SubmenuRingSpec`).
     @State private var ringResetToken = 0
@@ -370,6 +402,7 @@ struct WheelActionsView: View {
         .onAppear {
             startFresh()
             playAppear(appear, speed: appearSpeed)
+            openByItself(suggestionCue)
         }
         // A new show (or, in the settings preview, another entrance or speed).
         // The panel only orders its window out between popups, so when the last
@@ -381,9 +414,22 @@ struct WheelActionsView: View {
         // `self`: this (pre-macOS 14) `onChange` can run with the view from BEFORE
         // the change, so in the settings preview, switching the entrance from A to
         // B played A (user 2026-12-09).
-        .onChange(of: AppearCue(token: appearToken, style: appear, speed: appearSpeed)) { cue in
+        .onChange(of: AppearCue(token: appearToken, style: appear, speed: appearSpeed, suggestions: suggestionCue)) { cue in
             startFresh()
             playAppear(cue.style, speed: cue.speed)
+            openByItself(cue.suggestions)
+        }
+        // Other recommendations in a ring that stays up: the selection grew, or
+        // a model answered.
+        .onChange(of: suggestionCue) { cue in
+            guard let group = cue.group else { return }
+            if cue.opens, group.hasChildren {
+                openByItself(cue)
+            } else if group.hasChildren, hovered == group.id {
+                openSubmenu(for: group, mid: middle(of: cue.index, count: cue.count))
+            } else if expanded, submenu?.parentID == group.id {
+                collapseSubmenu()
+            }
         }
     }
 
@@ -401,6 +447,10 @@ struct WheelActionsView: View {
         aimingUntil = nil
         scratch.aim.restart()
         scratch.aimRunParent = nil
+        scratch.firstHover = nil
+        openedByItself = false
+        hasMoved = false
+        restingOn = nil
         pointerPastMainRing = false
         donutPointer = nil
         ringResetToken &+= 1
@@ -514,6 +564,13 @@ struct WheelActionsView: View {
                 if !enteredRing { enteredRing = true }
                 if !pointerOnWheel { pointerOnWheel = true }
                 lastHover = loc
+                if !hasMoved {
+                    if let first = scratch.firstHover {
+                        if hypot(loc.x - first.x, loc.y - first.y) > 20 { hasMoved = true }
+                    } else {
+                        scratch.firstHover = loc
+                    }
+                }
                 if isDonut { donutPointer = loc }
                 let past = hypot(loc.x - d / 2, loc.y - d / 2) > layout.outerRadius
                 if past != pointerPastMainRing { pointerPastMainRing = past }
@@ -726,10 +783,10 @@ struct WheelActionsView: View {
                     // clockwise from twelve; the spin turns them in from behind
                     let a = (Double(idx) + 0.5) * 2 * .pi / n + (f?.turn ?? 0) * .pi / 180
                     let hot = hovered == action.id
-                    donutGlyph(action, hot: hot, soft: hot && pointerOnSecondRing(of: action.id), dark: surfaceDark)
+                    donutGlyph(action, hot: hot || isLit(action), soft: hot && pointerOnSecondRing(of: action.id), dark: surfaceDark)
                         .scaleEffect(f?.glyphScale(at: idx) ?? 1)
                         .blur(radius: CGFloat(f?.glyphBlur ?? 0))
-                        .opacity((f?.glyphShown(at: idx) ?? 1) * (f?.opacity ?? 1))
+                        .opacity((f?.glyphShown(at: idx) ?? 1) * (f?.opacity ?? 1) * shown(action))
                         .position(flat(a, f?.glyphRadius ?? m.tubeCentre))
                 }
             }
@@ -827,7 +884,7 @@ struct WheelActionsView: View {
     private var layerGroupPointer: some View {
         // The parent stays known while the ring folds away (`submenu` is kept), so
         // the pointer fades out where it was.
-        let i = submenu.flatMap { open in actions.firstIndex { $0.id == open.parentID } }
+        let i = submenu.flatMap { open in actions.firstIndex { $0.id == open.parentID && marksGroup($0) } }
         let color = skin == .liquid ? NSColor(brandGradientColors.top).cgColor : NSColor.controlAccentColor.cgColor
         return RingPointerLayer(visible: expanded && i != nil,
                                 degrees: i.map { angles($0).mid.degrees } ?? -90,
@@ -839,7 +896,7 @@ struct WheelActionsView: View {
     @ViewBuilder
     private var swiftUIGroupPointer: some View {
         let d = canvas, o = layout.outerRadius
-        if expanded, let id = submenu?.parentID, let i = actions.firstIndex(where: { $0.id == id }) {
+        if expanded, let id = submenu?.parentID, let i = actions.firstIndex(where: { $0.id == id && marksGroup($0) }) {
             let mid = angles(i).mid.degrees
             let pt = { (deg: Double, r: CGFloat) -> CGPoint in
                 let a = deg * .pi / 180
@@ -868,7 +925,7 @@ struct WheelActionsView: View {
             Text(action.title)
                 .lineLimit(1)
                 .truncationMode(.tail)
-            if action.hasChildren {
+            if marksGroup(action) {
                 Text("›").opacity(0.7).layoutPriority(1)
             }
         }
@@ -882,7 +939,7 @@ struct WheelActionsView: View {
     private var submenuTicks: some View {
         let d = canvas
         return ForEach(Array(actions.enumerated()), id: \.element.id) { idx, action in
-            if action.hasChildren {
+            if marksGroup(action) {
                 let mid = angles(idx).mid.degrees
                 let hot = expanded && submenu?.parentID == action.id
                 RingSector(startAngle: .degrees(mid - 5.5), endAngle: .degrees(mid + 5.5),
@@ -1074,7 +1131,7 @@ struct WheelActionsView: View {
         return ForEach(Array(actions.enumerated()), id: \.element.id) { idx, action in
             let a = angles(idx)
             let m = (a.mid.degrees + turn) * .pi / 180
-            let hot = hovered == action.id
+            let hot = hovered == action.id || isLit(action)
             // How far this slice's own entrance has got, 0…1.
             let k: Double = {
                 if sweep {   // as the middle of the sweep's soft leading end passes the slice's middle
@@ -1113,7 +1170,7 @@ struct WheelActionsView: View {
             // user). The one below is the entrance only, and is exactly 1 at rest.
             .scaleEffect(pop)
             .blur(radius: sweep ? (1 - k) * 4 : CGFloat(fr?.glyphBlur ?? 0))
-            .opacity(k)
+            .opacity(k * shown(action))
             .position(x: d / 2 + cos(m) * mid, y: d / 2 + sin(m) * mid)
         }
     }
@@ -1235,6 +1292,7 @@ struct WheelActionsView: View {
             // settled; `scheduleSettleCheck` re-asks the moment it is, so a pointer
             // that arrived early and stopped still lights up on its own.
             guard let settled = settledAt, Date() >= settled else { return .keep }
+            if openedByItself, !hasMoved { return .keep }
             // Same frame the plan is built in: degrees where −90 is twelve o'clock.
             let degrees = atan2(dy, dx) * 180 / .pi
             if let i = open.plan.index(atDegrees: degrees) { return .child(i) }
@@ -1313,10 +1371,12 @@ struct WheelActionsView: View {
 
     /// Apply a hover result to the two highlight states + the submenu.
     private func apply(_ result: WheelHit) {
+        if openedByItself, applyWhileOpen(result) { return }
         switch result {
         case .parent(let i):
             guard actions.indices.contains(i) else { return }
             let action = actions[i]
+            onPointAtSuggestions(action.hasSuggestion)
             // Cutting the corner toward a child: this slice is on the way, not the
             // destination. Leave everything as it is.
             if isPassingThrough(action.id) {
@@ -1342,8 +1402,63 @@ struct WheelActionsView: View {
         }
     }
 
+    /// The pointer while the recommendations are out by themselves. False: the
+    /// usual rules apply.
+    ///
+    ///     in the centre, on an ordinary action → they stay; the action lights up
+    ///     on another group                     → they stay while the pointer is
+    ///                                            passing; after it rested there for
+    ///                                            a moment that group takes the ring
+    ///     on "Recommended" or its actions      → as usual
+    private func applyWhileOpen(_ result: WheelHit) -> Bool {
+        guard let group = submenu?.parentID else { return false }
+        switch result {
+        case .parent(let i):
+            guard actions.indices.contains(i), actions[i].id != group else { restingOn = nil; return false }
+            let action = actions[i]
+            onPointAtSuggestions(false)
+            if hovered != action.id { hovered = action.id }
+            if hoveredChild != nil { hoveredChild = nil }
+            guard action.hasChildren else { restingOn = nil; return true }
+            guard restingOn != action.id else { return true }
+            restingOn = action.id
+            let token = ringResetToken
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                guard ringResetToken == token, openedByItself, restingOn == action.id, let point = lastHover,
+                      case .parent(i) = hit(at: point) else { return }
+                openedByItself = false
+                restingOn = nil
+                openSubmenu(for: action, at: i)
+            }
+            return true
+        case .child:
+            restingOn = nil
+            onPointAtSuggestions(true)
+            if hovered != group { hovered = group }
+            return false
+        case .hole, .keep, .outside:
+            restingOn = nil
+            onPointAtSuggestions(false)
+            if hovered != nil { hovered = nil }
+            if hoveredChild != nil { hoveredChild = nil }
+            return true
+        }
+    }
+
+    /// Unfold the recommendations without being pointed at.
+    private func openByItself(_ cue: SuggestionCue) {
+        guard cue.opens, let group = cue.group, group.hasChildren else { return }
+        // Another group is open under the pointer: that is what is wanted.
+        if expanded, let open = submenu, open.parentID != group.id { return }
+        openedByItself = true
+        openSubmenu(for: group, mid: middle(of: cue.index, count: cue.count))
+    }
+
     private func openSubmenu(for action: PopBarActionConfig, at index: Int) {
-        let target = angles(index).mid.degrees
+        openSubmenu(for: action, mid: angles(index).mid.degrees)
+    }
+
+    private func openSubmenu(for action: PopBarActionConfig, mid target: Double) {
         // Tell AppKit the wheel now occupies the wider disc, so a click on a child
         // lands on us instead of falling through to the app behind.
         hitRegion?.outerRadius = layout.submenuOuterRadius
@@ -1442,6 +1557,8 @@ struct WheelActionsView: View {
     /// Fold the submenu shut. `submenu` is deliberately KEPT: the ring animates back
     /// under the main ring, and clearing it here would make it vanish instead.
     private func collapseSubmenu() {
+        openedByItself = false
+        restingOn = nil
         openToken &+= 1   // cancel an open that was scheduled for the next pass
         if expanded {
             collapsedAt = Date()
@@ -1463,6 +1580,11 @@ struct WheelActionsView: View {
         return (.degrees(base + g / 2), .degrees(base + step - g / 2), .degrees(base + step / 2))
     }
 
+    /// The middle of slice `index` of `count`, as `angles` has it.
+    private func middle(of index: Int, count: Int) -> Double {
+        -90 + (Double(index) + 0.5) * 360 / Double(max(count, 1))
+    }
+
     /// Clamp the gap so it can never exceed the slice itself (avoids inverted wedges
     /// at large gap + many slices).
     private func gapDegrees(_ step: Double) -> Double {
@@ -1481,7 +1603,18 @@ struct WheelActionsView: View {
         var plan: SubmenuPlan
     }
 
-    private var hasSubmenus: Bool { actions.contains { $0.hasChildren } }
+    /// "Recommended" counts with nothing in it: something may come, and the
+    /// ring must not change its size for it.
+    private var hasSubmenus: Bool { actions.contains { $0.hasChildren || $0.isSuggestGroup } }
+
+    /// Whether a slice says that it has others inside it. The recommendations next
+    /// to the first one are its equals, not its contents: with a › on "Translate"
+    /// the other one looked like a part of it (user 2027-01-01).
+    private func marksGroup(_ action: PopBarActionConfig) -> Bool { action.hasChildren && !action.hasSuggestion }
+
+    /// "Recommended" is lit with something in it, and pale with nothing.
+    private func isLit(_ action: PopBarActionConfig) -> Bool { action.hasSuggestion }
+    private func shown(_ action: PopBarActionConfig) -> Double { action.isSuggestGroup && !action.hasSuggestion ? 0.35 : 1 }
 
     /// The square the wheel draws into — wide enough for the submenu whenever any
     /// action owns one (see `WheelLayout.expandedDiameter` for why it is not resized
@@ -1563,7 +1696,7 @@ struct WheelActionsView: View {
             span: expanded ? (plan?.span ?? 0) : 0,
             mid: open?.midDegrees ?? -90,
             items: open?.children.map {
-                SubmenuItem(id: $0.id, title: $0.title, symbol: $0.iconSymbol, image: $0.iconImage)
+                SubmenuItem($0)
             } ?? [],
             isFullRing: plan?.isFullRing ?? false,
             canvas: canvas,
@@ -1583,7 +1716,7 @@ struct WheelActionsView: View {
                 let plan = SubmenuPlan(count: a.children.count, midDegrees: 0, stepDegrees: step)
                 return SubmenuPrewarmGroup(
                     items: a.children.map {
-                        SubmenuItem(id: $0.id, title: $0.title, symbol: $0.iconSymbol, image: $0.iconImage)
+                        SubmenuItem($0)
                     },
                     labelWidth: layout.submenuLabelWidth(stepDegrees: plan.step))
             })
@@ -1618,7 +1751,7 @@ struct WheelActionsView: View {
             span: expanded ? (plan?.span ?? 0) : 0,
             mid: open?.midDegrees ?? -90,
             items: open?.children.map {
-                SubmenuItem(id: $0.id, title: $0.title, symbol: $0.iconSymbol, image: $0.iconImage)
+                SubmenuItem($0)
             } ?? [],
             isFullRing: plan?.isFullRing ?? false,
             canvas: canvas,
@@ -1729,4 +1862,6 @@ final class HoverScratch {
     /// whenever that changes.
     var aimRunParent: String?
     var lastHover: CGPoint?
+    /// Where the pointer was first seen over this ring.
+    var firstHover: CGPoint?
 }

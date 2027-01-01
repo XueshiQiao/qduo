@@ -98,6 +98,7 @@ final class FakeFacts: SelectionFacts {
     var lineCount = 1
     var appBundleID: String? = "com.apple.Safari"
     var hasLink = false
+    var isEditable: Bool?
     var languages: [String: Bool?] = ["en": true, "ja": false]
     var primary: String? = "en"
     var scriptSet: Set<TextScript>? = [.latin]

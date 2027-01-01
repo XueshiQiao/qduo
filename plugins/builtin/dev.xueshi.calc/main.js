@@ -28,6 +28,8 @@ function t(locale, zh, en) {
 // 把各种写法统一成解析器认识的 ASCII 写法。
 function normalize(text) {
   let s = text.normalize("NFKC")                 // 全角数字、（）、＋ 等变成半角
+  s = s.replace(/[¥$€£₹₩]/g, "")                 // 「¥399 + ¥58」按数字算
+  s = s.replace(/(\d)_(?=\d{3})/g, "$1")          // 1_000_000
   s = s.replace(/[×✕✖·⋅]/g, "*").replace(/÷/g, "/").replace(/[−–—]/g, "-")
   s = s.replace(/\*\*/g, "^")
   s = s.replace(/\s+/g, " ").trim()

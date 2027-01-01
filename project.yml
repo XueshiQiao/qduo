@@ -291,6 +291,26 @@ targets:
       - path: Sources/Plugins/WhenFilter.swift
       - path: Sources/Plugins/PluginTranslatorRules.swift
       - path: Sources/Plugins/WhenWording.swift
+      - path: Sources/Core/LocalizationOverride.swift
+      - path: Sources/PopBar/Suggest/ActionSuggest.swift
+      - path: Sources/PopBar/Suggest/BuiltinSuggest.swift
+      - path: Sources/PopBar/Suggest/SuggestJudge.swift
+      - path: Sources/PopBar/Suggest/SuggestWriter.swift
+      - path: Sources/PopBar/Suggest/RuleDraft.swift
+      - path: Sources/PopBar/Suggest/TextClass.swift
+      - path: Sources/PopBar/Suggest/TidyHint.swift
+      - path: Sources/PopBar/Suggest/SuggestOverview.swift
+      - path: Sources/PopBar/Suggest/SuggestRanker.swift
+      - path: Sources/PopBar/Suggest/SuggestRing.swift
+      - path: Sources/PopBar/Suggest/ActionCatalog.swift
+      - path: Sources/PopBar/Window/NextSteps.swift
+      - path: Sources/PopBar/Selection/PathFinder.swift
+      - path: Sources/PopBar/Selection/PathResolver.swift
+      - path: Sources/PopBar/Selection/FileOpener.swift
+      - path: Sources/PopBar/Actions/EventDraft.swift
+      - path: Sources/PopBar/Actions/QRCode.swift
+      - path: Sources/PopBar/Suggest/SuggestPrivacy.swift
+      - path: Sources/PopBar/Suggest/JevClient.swift
       - path: Sources/Plugins/PluginContextFacts.swift
       - path: Sources/Plugins/PluginRing.swift
       - path: Sources/Core/AgentSetup/ConfigFiles.swift

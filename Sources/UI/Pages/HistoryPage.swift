@@ -428,7 +428,7 @@ private extension HistoryRecord {
         case .speak:           return .orange
         case .openURL:         return .blue
         case .webPreview:      return .blue
-        case .quickLook, .revealInFinder: return .teal
+        case .quickLook, .revealInFinder, .openFile, .addEvent, .qrCode: return .teal
         case .shortcut:        return .pink
         case .script:          return Color(nsColor: .darkGray)
         case .keystroke:       return .mint
@@ -958,6 +958,7 @@ private struct MetaLine: View {
         }()
         var after = [String]()
         if let trigger { after.append(trigger) }
+        if let previous = record.extras["afterTitle"] { after.append(String(format: L("history.after"), previous)) }
         if let engine = record.engine { after.append(engine) }
         if let ms = record.durationMs { after.append(String(format: L("history.seconds.format"), Double(ms) / 1000)) }
 

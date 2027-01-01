@@ -1,0 +1,1254 @@
+[
+  {
+    "id": "open-001",
+    "text": "Traceback (most recent call last):\n  File \"/Users/alex/projects/report/main.py\", line 42, in <module>\n    total = sum(row[\"amount\"] for row in rows)\nKeyError: 'amount' ",
+    "language": "none",
+    "suits": [
+      "explainError"
+    ],
+    "acceptable": [
+      "explainCode"
+    ],
+    "note": "Python 异常堆栈"
+  },
+  {
+    "id": "open-002",
+    "text": "SELECT u.id, u.nickname, COUNT(o.id) AS order_count\nFROM users u\nLEFT JOIN orders o ON o.user_id = u.id AND o.created_at >= '2026-01-01'\nGROUP BY u.id, u.nickname\nHAVING COUNT(o.id) > 5\nORDER BY order_count DESC;",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "SQL 查询"
+  },
+  {
+    "id": "open-003",
+    "text": "{\"标题\":\"周末采购\",\"清单\":[\"牛奶\",\"鸡蛋\",\"纸巾\"],\"已完成\":false}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "中文键值的合法 JSON"
+  },
+  {
+    "id": "open-004",
+    "text": "体检预约：2027-02-18 08:00，空腹，带身份证",
+    "language": "zh",
+    "suits": [
+      "addToCalendar"
+    ],
+    "acceptable": [],
+    "note": "预约通知"
+  },
+  {
+    "id": "open-005",
+    "text": "find . -name \"*.log\" -mtime +7 -print0 | xargs -0 gzip -9",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "shell 管道命令"
+  },
+  {
+    "id": "open-006",
+    "text": "张晓明",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "中文人名"
+  },
+  {
+    "id": "open-007",
+    "text": "{\n\"name\": \"demo-app\",\n\"version\": \"0.4.1\",\n\"scripts\": {\"dev\": \"vite\", \"build\": \"vite build\"},\n\"dependencies\": {\"react\": \"^19.0.0\"}\n}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [
+      "explainCode"
+    ],
+    "note": "package.json 全文，缩进不整齐"
+  },
+  {
+    "id": "open-008",
+    "text": "Could you send me the latest version of the slides before Friday?",
+    "language": "en",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "英文句子，翻译"
+  },
+  {
+    "id": "open-009",
+    "text": "上海虹桥火车站",
+    "language": "zh",
+    "suits": [
+      "openMap"
+    ],
+    "acceptable": [],
+    "note": "具体地点"
+  },
+  {
+    "id": "open-010",
+    "text": "The Grand Budapest Hotel",
+    "language": "en",
+    "suits": [
+      "searchTitle"
+    ],
+    "acceptable": [
+      "translateToChinese",
+      "lookupWord"
+    ],
+    "note": "电影名"
+  },
+  {
+    "id": "open-011",
+    "text": "¥399 + ¥58 + ¥12.5",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "带货币符号的加法"
+  },
+  {
+    "id": "open-012",
+    "text": "take for granted",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "固定短语，查词典最直接"
+  },
+  {
+    "id": "open-013",
+    "text": "C++",
+    "language": "none",
+    "suits": [],
+    "acceptable": [
+      "lookupWord"
+    ],
+    "note": "语言名"
+  },
+  {
+    "id": "open-014",
+    "text": "print",
+    "language": "en",
+    "suits": [],
+    "acceptable": [
+      "lookupWord",
+      "explainCode"
+    ],
+    "note": "单个词，可能是代码也可能是英文"
+  },
+  {
+    "id": "open-015",
+    "text": "很多团队在引入自动化测试时，第一反应是定一个覆盖率指标，比如“核心模块必须达到百分之八十”。指标一旦定下，大家的行为很快就会围着它转：有人给简单的取值函数补上一堆测试，有人写出只调用不断言的用例，报表上的数字一路上涨，线上问题却没有明显减少。问题不在覆盖率本身，而在于它只回答了“哪些代码被执行过”，没有回答“执行结果是否正确”。\n比较务实的做法是换一个起点：先翻一翻过去半年的故障记录，看看问题集中在哪里。我们自己复盘时发现，七成以上的事故出在三类地方——金额计算的边界、跨服务接口的字段变更、以及定时任务的重复执行。针对这三类分别补测试，数量并不多，但每一条都对应过一次真实的痛感。金额计算用参数化用例把零、负数、超大值和四舍五入都列出来；接口变更靠契约测试，让调用方的期望在提供方的流水线里被检查；定时任务则专门构造“跑两次”的场景，确认结果不会翻倍。\n另一个容易忽略的点是测试的运行时间。一旦全量测试超过十五分钟，开发者就倾向于推上去让流水线跑，自己先去做别的事，反馈链条被拉长，修复成本跟着上升。把慢测试单独分组、在合并前才执行，本地只跑与改动相关的部分，体验会好很多。\n最后，覆盖率依然值得看，但更适合当作提示而不是目标。某个重要文件的覆盖率突然下降，是一个值得问一句的信号；为了让数字好看而写的测试，则应该在评审时直接删掉。",
+    "language": "zh",
+    "suits": [
+      "summarize"
+    ],
+    "acceptable": [],
+    "note": "五百多字中文文章"
+  },
+  {
+    "id": "open-016",
+    "text": "func debounce(delay: Duration, action: @escaping () -> Void) -> () -> Void {\n    var task: Task<Void, Never>?\n    return {\n        task?.cancel()\n        task = Task {\n            try? await Task.sleep(for: delay)\n            if !Task.isCancelled { action() }\n        }\n    }\n}",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "Swift 函数"
+  },
+  {
+    "id": "open-017",
+    "text": "%E4%BC%9A%E8%AE%AE%E7%BA%AA%E8%A6%81.docx",
+    "language": "none",
+    "suits": [
+      "urlDecode"
+    ],
+    "acceptable": [],
+    "note": "编码过的文件名"
+  },
+  {
+    "id": "open-018",
+    "text": "。",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "单个标点"
+  },
+  {
+    "id": "open-019",
+    "text": "1280 × 0.85",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "中文乘号的折扣算式"
+  },
+  {
+    "id": "open-020",
+    "text": "已发货",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "表格里的状态"
+  },
+  {
+    "id": "open-021",
+    "text": "https://video.example.org/watch?v=Qk3mZp&si=8fJx2LmNqRt0",
+    "language": "none",
+    "suits": [
+      "cleanURL",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "视频分享链接带分享追踪参数"
+  },
+  {
+    "id": "open-022",
+    "text": "Dinner with the Parkers, Saturday Jan 9 at 7pm",
+    "language": "en",
+    "suits": [
+      "addToCalendar"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "英文约饭安排"
+  },
+  {
+    "id": "open-023",
+    "text": "a3f9c2e",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "提交哈希"
+  },
+  {
+    "id": "open-024",
+    "text": "45.8+12.6+7+130.25",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "报销时选中的一串加数"
+  },
+  {
+    "id": "open-025",
+    "text": "上個月我們把社區的舊書交換角重新整理了一遍。原本的做法是在大廳放兩個紙箱，住戶想拿就拿、想放就放，結果不到半年，箱子裡就堆滿了過期雜誌、缺頁的參考書和沒人要的產品型錄，真正想看書的人反而找不到東西。這次改版，管理委員會先花了兩個週末清點庫存，把超過五年的考試用書和破損嚴重的書籍回收，剩下大約四百本按照小說、生活、童書、工具書四類上架，每一層貼上顏色標籤，讓小朋友也能自己把書放回原位。借閱方面不做登記，也不設期限，只有一條約定：拿走一本，半年內放回一本，不一定要是同一本。為了避免又變成雜物堆，每個月第一個星期六由志工輪值整理，遇到明顯不適合的捐贈就貼上便條請原主領回。試行一個多月後，最受歡迎的是童書區，幾位家長反映孩子放學後會主動繞過來看一會兒；比較冷清的是工具書區，很多內容網路上查得到。下一步打算在大廳加兩張矮凳和一盞閱讀燈，也考慮每季辦一次親子共讀，經費從回收舊紙的收入裡支出，不另外向住戶收費。",
+    "language": "zh-Hant",
+    "suits": [
+      "summarize",
+      "toSimplified"
+    ],
+    "acceptable": [],
+    "note": "三百多字繁体长文"
+  },
+  {
+    "id": "open-026",
+    "text": "iPhone 17 Pro",
+    "language": "en",
+    "suits": [],
+    "acceptable": [],
+    "note": "产品名"
+  },
+  {
+    "id": "open-027",
+    "text": "npm ERR! code ERESOLVE\nnpm ERR! ERESOLVE unable to resolve dependency tree",
+    "language": "none",
+    "suits": [
+      "explainError"
+    ],
+    "acceptable": [],
+    "note": "npm 报错日志"
+  },
+  {
+    "id": "open-028",
+    "text": "TypeError: Cannot read properties of undefined (reading 'map')\n    at ProductList (ProductList.jsx:18:23)\n    at renderWithHooks (react-dom.development.js:15486:18)",
+    "language": "none",
+    "suits": [
+      "explainError"
+    ],
+    "acceptable": [],
+    "note": "前端报错堆栈"
+  },
+  {
+    "id": "open-029",
+    "text": "https://shop.example.com/item?id=55120&spm=a1z10.3-c.w4002.7&utm_source=share",
+    "language": "none",
+    "suits": [
+      "cleanURL",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "电商分享链接带跟踪参数"
+  },
+  {
+    "id": "open-030",
+    "text": "https://example.com/article/8812?utm_source=newsletter&utm_medium=email&utm_campaign=newyear",
+    "language": "none",
+    "suits": [
+      "cleanURL",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "带 utm 参数"
+  },
+  {
+    "id": "open-031",
+    "text": "杭州市西湖区龙井路1号",
+    "language": "zh",
+    "suits": [
+      "openMap"
+    ],
+    "acceptable": [],
+    "note": "中文门牌地址"
+  },
+  {
+    "id": "open-032",
+    "text": "1,299.00 - 200",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "带千分位的减法"
+  },
+  {
+    "id": "open-033",
+    "text": "2026-12-31",
+    "language": "none",
+    "suits": [],
+    "acceptable": [
+      "addToCalendar",
+      "calculate"
+    ],
+    "note": "单独日期没有事件；形似减法但不是"
+  },
+  {
+    "id": "open-034",
+    "text": "（36.5－32）×5÷9",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "全角括号和运算符的温度换算"
+  },
+  {
+    "id": "open-035",
+    "text": "2400÷16",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "除号算式"
+  },
+  {
+    "id": "open-036",
+    "text": "[1] 参考文献",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "引用标记"
+  },
+  {
+    "id": "open-037",
+    "text": "support@example.com",
+    "language": "none",
+    "suits": [
+      "writeEmail"
+    ],
+    "acceptable": [],
+    "note": "单独一个邮箱"
+  },
+  {
+    "id": "open-038",
+    "text": "1600 Pennsylvania Avenue NW, Washington, DC 20500",
+    "language": "en",
+    "suits": [
+      "openMap"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "英文门牌地址"
+  },
+  {
+    "id": "open-039",
+    "text": "[1, 2, 3, 5, 8, 13]",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "合法 JSON 数组，虽然很短"
+  },
+  {
+    "id": "open-040",
+    "text": "ORD-20261231-00087",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "订单号"
+  },
+  {
+    "id": "open-041",
+    "text": "https://zh.wikipedia.org/wiki/%E8%8C%B6",
+    "language": "none",
+    "suits": [
+      "urlDecode",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "百科中文条目链接"
+  },
+  {
+    "id": "open-042",
+    "text": "3.14.2",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "版本号"
+  },
+  {
+    "id": "open-043",
+    "text": "1-2 周",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "时间范围，不是减法也不是安排"
+  },
+  {
+    "id": "open-044",
+    "text": "https://developer.apple.com/documentation/swiftui",
+    "language": "none",
+    "suits": [
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "纯网址"
+  },
+  {
+    "id": "open-045",
+    "text": "회의 자료는 공유 폴더에 올려 두었으니 확인 부탁드립니다.",
+    "language": "ko",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "韩语工作消息"
+  },
+  {
+    "id": "open-046",
+    "text": "/var/log/system.log",
+    "language": "none",
+    "suits": [
+      "openPath"
+    ],
+    "acceptable": [],
+    "note": "日志文件路径，本身不是报错"
+  },
+  {
+    "id": "open-047",
+    "text": "2026-12-30 23:14:07.512 ERROR [pool-3] c.e.pay.OrderService - java.net.SocketTimeoutException: Read timed out\n\tat java.base/sun.nio.ch.NioSocketImpl.timedRead(NioSocketImpl.java:288)\n\tat com.example.pay.OrderService.confirm(OrderService.java:91)",
+    "language": "none",
+    "suits": [
+      "explainError"
+    ],
+    "acceptable": [],
+    "note": "服务端错误日志"
+  },
+  {
+    "id": "open-048",
+    "text": "立即续费",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "按钮文字"
+  },
+  {
+    "id": "open-049",
+    "text": "7",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "单个数字"
+  },
+  {
+    "id": "open-050",
+    "text": "本店逢星期一休息，敬請留意。",
+    "language": "zh-Hant",
+    "suits": [
+      "toSimplified"
+    ],
+    "acceptable": [],
+    "note": "香港告示"
+  },
+  {
+    "id": "open-051",
+    "text": "过去一年，我负责的线下门店做了一次比较彻底的排班改革，这里把过程和教训完整记下来，供其他门店参考。\n先说背景。门店营业时间是早上九点到晚上十点，全职员工七人，兼职四人。原来的排班沿用了很多年：早班九点到下午五点，晚班两点到十点，中间三个小时重叠。表面看很整齐，实际上问题很多。工作日上午几乎没有客人，两三个人站着无事可做；周五晚上和周末下午人满为患，收银台排队能排到门口，理货的人也顾不上补货。员工抱怨最多的不是累，而是“忙的时候忙死，闲的时候闲死”，以及班表常常到周日晚上才发，下一周的私人安排没法提前定。\n第一步是收集数据。我们从收银系统里导出了过去六个月每半小时的成交笔数，又让员工在两周时间里随手记录进店人数和需要帮忙挑选商品的次数。结果和直觉有不少出入：大家一直以为周六晚上最忙，其实峰值出现在周六下午三点到五点；周三中午有一个不起眼的小高峰，来自附近写字楼午休的顾客；而每天晚上九点以后的成交量不到全天的百分之四。\n第二步是按需求倒推人手。我们把每个时段分成低、中、高三档，分别对应两人、三人和五人在岗。班次不再只有早晚两种，而是增加了十一点到七点的中班，以及周末专用的四小时短班，主要给兼职。全职员工每周仍然是四十小时，但允许其中一天上十小时、换来另一天只上六小时。\n第三步，也是最难的一步，是让大家接受。方案第一次公布时反对声很大，主要集中在两点：一是担心短班让收入变得不稳定，二是担心“好班次”永远被资历老的人占走。对第一点，我们书面承诺全职工时不减，兼职每周保底十二小时；对第二点，改成了轮换制，周末的晚班按名单轮流，谁想调换可以两两商量，但要提前三天在群里说明。班表固定提前两周发布，临时改动必须当事人同意。\n执行头一个月并不顺利。中班的人经常赶上午饭时间没人替换，短班员工到岗时找不到交接的人，还有两次因为轮换名单算错导致周日缺人。我们没有推翻方案，而是每周一花二十分钟开短会，只谈上周班表哪里出了问题。到第二个月，交接清单固定下来，名单改由系统自动生成，混乱基本消失。\n半年后的结果是：周末下午的平均排队时间从八分钟降到三分钟左右，工作日上午的闲置工时减少了约三分之一，员工流失从上一年的五人降到一人。营业额略有增长，但我们无法确定其中有多少来自排班，毕竟同期附近新开了一个地铁口。\n如果重来一次，我会做两处调整。第一，数据收集至少覆盖一个节假日，否则春节和国庆前后的排班几乎要从零讨论。第二，轮换规则要在一开始就写成一页纸贴在休息室，口头约定在人员变动后很容易走样。",
+    "language": "zh",
+    "suits": [
+      "summarize"
+    ],
+    "acceptable": [],
+    "note": "一千字以上的复盘长文"
+  },
+  {
+    "id": "open-052",
+    "text": "Hello%2C%20world%21%20See%20you%20tomorrow.",
+    "language": "none",
+    "suits": [
+      "urlDecode"
+    ],
+    "acceptable": [],
+    "note": "百分号编码的英文"
+  },
+  {
+    "id": "open-053",
+    "text": "下周三晚上八点，线上读书会，主题是《瓦尔登湖》",
+    "language": "zh",
+    "suits": [
+      "addToCalendar"
+    ],
+    "acceptable": [
+      "searchTitle"
+    ],
+    "note": "有时间的活动，顺带提到书名"
+  },
+  {
+    "id": "open-054",
+    "text": "木漏れ日",
+    "language": "ja",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "带假名的日语单词"
+  },
+  {
+    "id": "open-055",
+    "text": "http://news.example.com/2026/12/31/story.html?gclid=Cj0KCQiA&utm_term=ai+tools&utm_content=ad3",
+    "language": "none",
+    "suits": [
+      "cleanURL",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "广告落地链接"
+  },
+  {
+    "id": "open-056",
+    "text": "ch := make(chan int, 10)\nfor i := 0; i < 3; i++ {\n\tgo func() {\n\t\tfor job := range ch {\n\t\t\tprocess(job)\n\t\t}\n\t}()\n}",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "Go 并发代码"
+  },
+  {
+    "id": "open-057",
+    "text": "的",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "单个汉字"
+  },
+  {
+    "id": "open-058",
+    "text": "When our neighborhood association first proposed turning the empty lot on Alder Street into a community garden, most people assumed the hard part would be raising money. It turned out that money was the easiest piece. A local hardware store donated lumber, two families offered tools, and a small grant covered the soil. What nearly sank the project was water. The lot had no connection to the municipal supply, and installing one would have cost more than everything else combined. For the first summer, volunteers hauled buckets from nearby houses, which worked for about three weeks before enthusiasm faded and half the tomatoes died.\n\nThe solution came from a retired plumber who joined in the autumn. He suggested collecting rainwater from the roof of the adjacent storage shed, which belonged to the church next door. The church agreed on the condition that the barrels be screened against mosquitoes and painted so they would not look like industrial waste. By spring we had four barrels holding roughly two hundred gallons each, connected to a simple drip line fed by gravity.\n\nThe second lesson was about ownership. Shared beds that belonged to everyone were weeded by no one. Once each household received its own plot, with a single communal herb bed in the middle, attendance at work days nearly doubled. We still argue about compost, and someone keeps planting mint where it should not go, but the garden is now in its fourth season and has a waiting list.",
+    "language": "en",
+    "suits": [
+      "summarize",
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "两百多词英文长文"
+  },
+  {
+    "id": "open-059",
+    "text": "NASA",
+    "language": "en",
+    "suits": [],
+    "acceptable": [
+      "lookupWord"
+    ],
+    "note": "全大写缩写"
+  },
+  {
+    "id": "open-060",
+    "text": "1月8日（周五）下午3点，三楼会议室开项目启动会",
+    "language": "zh",
+    "suits": [
+      "addToCalendar"
+    ],
+    "acceptable": [],
+    "note": "有日期时间和事件"
+  },
+  {
+    "id": "open-061",
+    "text": "(12+3)*4=",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "带等号的算式"
+  },
+  {
+    "id": "open-062",
+    "text": "https://example.org/events/launch?fbclid=IwAR0abcDEF123456",
+    "language": "none",
+    "suits": [
+      "cleanURL",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "带 fbclid"
+  },
+  {
+    "id": "open-063",
+    "text": "好的那我晚点",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "聊天半句话"
+  },
+  {
+    "id": "open-064",
+    "text": "result = {k: sum(v) / len(v) for k, v in scores.items() if v}",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "一行 Python 字典推导"
+  },
+  {
+    "id": "open-065",
+    "text": "（见下图）",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "正文里的括注"
+  },
+  {
+    "id": "open-066",
+    "text": "name%3D%E5%BC%A0%E4%B8%89%26city%3D%E5%8C%97%E4%BA%AC",
+    "language": "none",
+    "suits": [
+      "urlDecode"
+    ],
+    "acceptable": [],
+    "note": "编码过的查询串"
+  },
+  {
+    "id": "open-067",
+    "text": ".card:has(> img):hover {\n  transform: translateY(-2px);\n  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);\n}",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "CSS 规则"
+  },
+  {
+    "id": "open-068",
+    "text": " billing@example.org ",
+    "language": "none",
+    "suits": [
+      "writeEmail"
+    ],
+    "acceptable": [],
+    "note": "前后多选了空格"
+  },
+  {
+    "id": "open-069",
+    "text": "The battery drains noticeably faster after the latest update, especially when Bluetooth is left on overnight.",
+    "language": "en",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "英文用户反馈句子"
+  },
+  {
+    "id": "open-070",
+    "text": "serendipity",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [],
+    "note": "单个生僻英文词，想查意思"
+  },
+  {
+    "id": "open-071",
+    "text": "東京都台東区浅草2-3-1",
+    "language": "ja",
+    "suits": [
+      "openMap"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "日本地址"
+  },
+  {
+    "id": "open-072",
+    "text": "const unique = [...new Set(list.map(item => item.email.toLowerCase()))];",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "一行 JavaScript"
+  },
+  {
+    "id": "open-073",
+    "text": "{\"error\":{\"type\":\"rate_limit\",\"message\":\"Too many requests, retry after 30s\",\"status\":429}}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [
+      "explainError"
+    ],
+    "note": "结构是 JSON，内容是错误返回"
+  },
+  {
+    "id": "open-074",
+    "text": "/Users/alex/Documents/年度总结/终稿 v3.key",
+    "language": "none",
+    "suits": [
+      "openPath"
+    ],
+    "acceptable": [],
+    "note": "含中文和空格的路径"
+  },
+  {
+    "id": "open-075",
+    "text": "{\"code\":0,\"msg\":\"ok\",\"data\":{\"list\":[],\"total\":0}}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "接口返回体"
+  },
+  {
+    "id": "open-076",
+    "text": "我们今年一共招了 35 个人，比去年多 8 个。",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "带数字的普通句子"
+  },
+  {
+    "id": "open-077",
+    "text": "li.wei@example.org",
+    "language": "none",
+    "suits": [
+      "writeEmail"
+    ],
+    "acceptable": [],
+    "note": "单独一个邮箱"
+  },
+  {
+    "id": "open-078",
+    "text": "error: cannot convert value of type 'String' to expected argument type 'Int' ",
+    "language": "none",
+    "suits": [
+      "explainError"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "编译器报错"
+  },
+  {
+    "id": "open-079",
+    "text": "第三章 第二节",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "目录标题"
+  },
+  {
+    "id": "open-080",
+    "text": "ubiquitous,",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [],
+    "note": "划词时带上了逗号，仍是查一个词"
+  },
+  {
+    "id": "open-081",
+    "text": "量子纠缠",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "中文名词"
+  },
+  {
+    "id": "open-082",
+    "text": "{\"query\":\"select * from orders\",\"params\":[],\"timeout_ms\":5000}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "值里含 SQL 的合法 JSON"
+  },
+  {
+    "id": "open-083",
+    "text": "这个 bug 我下午看一下 log 再说",
+    "language": "mixed",
+    "suits": [],
+    "acceptable": [],
+    "note": "中文夹英文的聊天"
+  },
+  {
+    "id": "open-084",
+    "text": "éphémère",
+    "language": "fr",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "单个法语词"
+  },
+  {
+    "id": "open-085",
+    "text": "idempotent",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [],
+    "note": "技术文档里的术语，想知道含义"
+  },
+  {
+    "id": "open-086",
+    "text": "rule of thumb",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "英文习语"
+  },
+  {
+    "id": "open-087",
+    "text": "/etc/hosts",
+    "language": "none",
+    "suits": [
+      "openPath"
+    ],
+    "acceptable": [],
+    "note": "系统文件路径"
+  },
+  {
+    "id": "open-088",
+    "text": "meticulous",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [],
+    "note": "单个英文形容词"
+  },
+  {
+    "id": "open-089",
+    "text": "Pride and Prejudice",
+    "language": "en",
+    "suits": [
+      "searchTitle"
+    ],
+    "acceptable": [
+      "translateToChinese",
+      "lookupWord"
+    ],
+    "note": "名著书名"
+  },
+  {
+    "id": "open-090",
+    "text": "sqrt(2) * 10^3",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [
+      "explainCode"
+    ],
+    "note": "函数与乘方的算式"
+  },
+  {
+    "id": "open-091",
+    "text": "偏好设置",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "菜单名"
+  },
+  {
+    "id": "open-092",
+    "text": "Elizabeth Thompson",
+    "language": "en",
+    "suits": [],
+    "acceptable": [],
+    "note": "英文人名，查词和翻译都没用"
+  },
+  {
+    "id": "open-093",
+    "text": "臺灣鐵路時刻表查詢",
+    "language": "zh-Hant",
+    "suits": [
+      "toSimplified"
+    ],
+    "acceptable": [],
+    "note": "繁体短语"
+  },
+  {
+    "id": "open-094",
+    "text": "{name}",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "模板占位符"
+  },
+  {
+    "id": "open-095",
+    "text": "https://example.com/search?q=%E6%9D%AD%E5%B7%9E%E5%A4%A9%E6%B0%94",
+    "language": "none",
+    "suits": [
+      "urlDecode",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "网址里有中文编码"
+  },
+  {
+    "id": "open-096",
+    "text": "《漫长的季节》",
+    "language": "zh",
+    "suits": [
+      "searchTitle"
+    ],
+    "acceptable": [],
+    "note": "剧集名"
+  },
+  {
+    "id": "open-097",
+    "text": "눈치",
+    "language": "ko",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "单个韩语词"
+  },
+  {
+    "id": "open-098",
+    "text": "軟體更新後，網路連線變得很不穩定。",
+    "language": "zh-Hant",
+    "suits": [
+      "toSimplified"
+    ],
+    "acceptable": [],
+    "note": "台湾用语繁体句子"
+  },
+  {
+    "id": "open-099",
+    "text": "私がこの一年で身につけた一番役に立つ習慣は、仕事の終わりに五分だけ「明日の自分への引き継ぎメモ」を書くことだ。以前は退勤時刻になると作業を途中で放り出し、翌朝になってから、どこまで進んだのか、何に困っていたのかを思い出すのに三十分以上かかっていた。メモに書く内容は三つだけである。今日終わったこと、途中で止まっていること、そして明日の朝いちばんに手をつけること。特に三つ目が大事で、「設計を考える」のような大きな言葉ではなく、「エラー処理の分岐を二つ書き足す」くらい具体的に書くようにしている。そうすると、朝は迷わず手を動かし始められ、頭が温まってから難しい問題に取り組める。最初の数週間は面倒で、忘れる日も多かった。そこでカレンダーに毎日十七時五十分の通知を入れ、書き終えるまでパソコンを閉じないと決めた。半年ほど続けると、思わぬ効果もあった。週末に仕事のことを考える時間が明らかに減ったのである。気がかりなことを紙に移してしまえば、頭の中で繰り返し確認しなくてよくなる。さらに、過去のメモを読み返すと、自分がどんな作業で何度もつまずくのかが見えてきて、チームで相談するきっかけにもなった。道具は何でもいい。私はただのテキストファイルを使っている。",
+    "language": "ja",
+    "suits": [
+      "summarize",
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "五百多字日语随笔"
+  },
+  {
+    "id": "open-100",
+    "text": "~/Library/Application Support/",
+    "language": "none",
+    "suits": [
+      "openPath"
+    ],
+    "acceptable": [],
+    "note": "目录路径"
+  },
+  {
+    "id": "open-101",
+    "text": "ご注文の商品は本日発送いたしました。到着まで今しばらくお待ちください。",
+    "language": "ja",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "日语通知段落"
+  },
+  {
+    "id": "open-102",
+    "text": "8500 * 13%",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "带百分号的算式"
+  },
+  {
+    "id": "open-103",
+    "text": "git rebase --onto main feature/base feature/login",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "git 命令"
+  },
+  {
+    "id": "open-104",
+    "text": "138-0000-0000",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "电话号码，形似减法"
+  },
+  {
+    "id": "open-105",
+    "text": "Nous vous informons que la bibliothèque sera fermée pour travaux jusqu'à nouvel ordre.",
+    "language": "fr",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "法语告示"
+  },
+  {
+    "id": "open-106",
+    "text": "final_v2_改3.xlsx",
+    "language": "mixed",
+    "suits": [],
+    "acceptable": [
+      "openPath"
+    ],
+    "note": "只有文件名，没有路径"
+  },
+  {
+    "id": "open-107",
+    "text": "10:30-11:00",
+    "language": "none",
+    "suits": [],
+    "acceptable": [
+      "addToCalendar"
+    ],
+    "note": "只有时间段，没有事"
+  },
+  {
+    "id": "open-108",
+    "text": "《千と千尋の神隠し》",
+    "language": "ja",
+    "suits": [
+      "searchTitle"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "日文片名"
+  },
+  {
+    "id": "open-109",
+    "text": "請問這個週末圖書館有開放嗎？",
+    "language": "zh-Hant",
+    "suits": [
+      "toSimplified"
+    ],
+    "acceptable": [],
+    "note": "繁体问句"
+  },
+  {
+    "id": "open-110",
+    "text": "北京市东城区景山前街4号",
+    "language": "zh",
+    "suits": [
+      "openMap"
+    ],
+    "acceptable": [],
+    "note": "故宫博物院地址"
+  },
+  {
+    "id": "open-111",
+    "text": "ation",
+    "language": "en",
+    "suits": [],
+    "acceptable": [],
+    "note": "选中半截单词"
+  },
+  {
+    "id": "open-112",
+    "text": "192.0.2.17:8080",
+    "language": "none",
+    "suits": [],
+    "acceptable": [
+      "openLink"
+    ],
+    "note": "内网地址加端口，不是完整网址"
+  },
+  {
+    "id": "open-113",
+    "text": "{\"id\":1024,\"name\":\"test-user\",\"tags\":[\"beta\",\"mobile\"],\"active\":true}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "单行合法对象"
+  },
+  {
+    "id": "open-114",
+    "text": "[{\"city\":\"Hangzhou\",\"temp\":3.5},{\"city\":\"Harbin\",\"temp\":-18}]",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "合法对象数组"
+  },
+  {
+    "id": "open-115",
+    "text": "《百年孤独》",
+    "language": "zh",
+    "suits": [
+      "searchTitle"
+    ],
+    "acceptable": [],
+    "note": "书名号书名"
+  },
+  {
+    "id": "open-116",
+    "text": "# 本周待办\n- [ ] 回复客户\n- [ ] 订机票\n- [x] 交周报",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "Markdown 清单，不是代码也没有时间"
+  },
+  {
+    "id": "open-117",
+    "text": "~/Downloads/invoice-2026-12.pdf",
+    "language": "none",
+    "suits": [
+      "openPath"
+    ],
+    "acceptable": [],
+    "note": "家目录下的文件"
+  },
+  {
+    "id": "open-118",
+    "text": "……然后他就走了",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "正文里截的半句"
+  },
+  {
+    "id": "open-119",
+    "text": "mailto:press@example.com",
+    "language": "none",
+    "suits": [
+      "writeEmail"
+    ],
+    "acceptable": [
+      "openLink"
+    ],
+    "note": "mailto 链接就是要写信"
+  },
+  {
+    "id": "open-120",
+    "text": "a/b",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "符号缩写，不是路径也算不出结果"
+  },
+  {
+    "id": "open-121",
+    "text": "99.9%",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "单个百分数"
+  },
+  {
+    "id": "open-122",
+    "text": "SF1234567890123",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "快递单号"
+  },
+  {
+    "id": "open-123",
+    "text": "明天上午10:30-11:00 和设计过一遍首页改版",
+    "language": "zh",
+    "suits": [
+      "addToCalendar"
+    ],
+    "acceptable": [],
+    "note": "带时间段的安排"
+  },
+  {
+    "id": "open-124",
+    "text": "¥2,399.00",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "单个价格"
+  },
+  {
+    "id": "open-125",
+    "text": "hr-recruiting+2027@careers.example.com",
+    "language": "none",
+    "suits": [
+      "writeEmail"
+    ],
+    "acceptable": [],
+    "note": "带加号和子域名的邮箱"
+  },
+  {
+    "id": "open-126",
+    "text": "Heads up: the elevator in the east wing will be out of service from Monday while the cables are replaced.",
+    "language": "en",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "英文通知，提到星期一但主要是要看懂"
+  }
+]

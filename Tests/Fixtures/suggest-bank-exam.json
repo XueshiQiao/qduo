@@ -1,0 +1,1255 @@
+[
+  {
+    "id": "exam-001",
+    "text": "Breaking Bad",
+    "language": "en",
+    "suits": [
+      "searchTitle"
+    ],
+    "acceptable": [
+      "translateToChinese",
+      "lookupWord"
+    ],
+    "note": "剧名"
+  },
+  {
+    "id": "exam-002",
+    "text": "請先登入會員，才能查看優惠內容。",
+    "language": "zh-Hant",
+    "suits": [
+      "toSimplified"
+    ],
+    "acceptable": [],
+    "note": "繁体网页提示"
+  },
+  {
+    "id": "exam-003",
+    "text": "3.14159*6.5^2",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "圆面积算式"
+  },
+  {
+    "id": "exam-004",
+    "text": "{\"id\": 5, \"name\": \"lamp\",}",
+    "language": "none",
+    "suits": [],
+    "acceptable": [
+      "formatJSON",
+      "explainCode"
+    ],
+    "note": "末尾多逗号，不是合法 JSON"
+  },
+  {
+    "id": "exam-005",
+    "text": "https://example.com/recipes/42?utm_source=pinterest&utm_medium=pin",
+    "language": "none",
+    "suits": [
+      "cleanURL",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "带 utm"
+  },
+  {
+    "id": "exam-006",
+    "text": "5280 ÷ 22 ÷ 8",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "日薪时薪换算"
+  },
+  {
+    "id": "exam-007",
+    "text": "10,000 × (1 + 2.5%)^3",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "复利算式"
+  },
+  {
+    "id": "exam-008",
+    "text": "INV-2027-000391",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "发票号"
+  },
+  {
+    "id": "exam-009",
+    "text": "ERROR 1062 (23000): Duplicate entry 'alex' for key 'users.uk_nickname' ",
+    "language": "none",
+    "suits": [
+      "explainError"
+    ],
+    "acceptable": [],
+    "note": "数据库报错"
+  },
+  {
+    "id": "exam-010",
+    "text": "[王磊, 2026年修订版]",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "方括号里的署名，不是 JSON"
+  },
+  {
+    "id": "exam-011",
+    "text": "뿌듯하다",
+    "language": "ko",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "韩语形容词"
+  },
+  {
+    "id": "exam-012",
+    "text": "電影院內禁止飲食與錄影",
+    "language": "zh-Hant",
+    "suits": [
+      "toSimplified"
+    ],
+    "acceptable": [],
+    "note": "繁体告示"
+  },
+  {
+    "id": "exam-013",
+    "text": "268.00+35.50-20",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "账单加减"
+  },
+  {
+    "id": "exam-014",
+    "text": "3.",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "列表序号"
+  },
+  {
+    "id": "exam-015",
+    "text": "%s",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "格式占位符，不是网址编码"
+  },
+  {
+    "id": "exam-016",
+    "text": "苏州市姑苏区东北街178号",
+    "language": "zh",
+    "suits": [
+      "openMap"
+    ],
+    "acceptable": [],
+    "note": "拙政园地址"
+  },
+  {
+    "id": "exam-017",
+    "text": "[12]",
+    "language": "none",
+    "suits": [],
+    "acceptable": [
+      "formatJSON"
+    ],
+    "note": "文中的引用序号，虽然也是合法数组"
+  },
+  {
+    "id": "exam-018",
+    "text": "std::vector<int> v{5, 2, 9};\nstd::sort(v.begin(), v.end(), [](int a, int b) { return a > b; });",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "C++ 排序"
+  },
+  {
+    "id": "exam-019",
+    "text": "macOS 27.0.1",
+    "language": "en",
+    "suits": [],
+    "acceptable": [],
+    "note": "系统版本号"
+  },
+  {
+    "id": "exam-020",
+    "text": "## 三、风险与对策",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "Markdown 标题"
+  },
+  {
+    "id": "exam-021",
+    "text": "~/Desktop/截屏 2026-12-28 下午4.12.09.png",
+    "language": "none",
+    "suits": [
+      "openPath"
+    ],
+    "acceptable": [],
+    "note": "含空格和中文的截图路径"
+  },
+  {
+    "id": "exam-022",
+    "text": "C#",
+    "language": "none",
+    "suits": [],
+    "acceptable": [
+      "lookupWord"
+    ],
+    "note": "语言名"
+  },
+  {
+    "id": "exam-023",
+    "text": "Segmentation fault (core dumped)",
+    "language": "en",
+    "suits": [
+      "explainError"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "崩溃提示"
+  },
+  {
+    "id": "exam-024",
+    "text": "chen.yu-han@uni.example.org",
+    "language": "none",
+    "suits": [
+      "writeEmail"
+    ],
+    "acceptable": [],
+    "note": "带点和连字符"
+  },
+  {
+    "id": "exam-025",
+    "text": "€120 × 3 + €15",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "带欧元符号"
+  },
+  {
+    "id": "exam-026",
+    "text": "PPT 我今晚改完发群里",
+    "language": "mixed",
+    "suits": [],
+    "acceptable": [],
+    "note": "中英混合聊天，没有要记的具体时间点"
+  },
+  {
+    "id": "exam-027",
+    "text": "{\"user\":{\"nick\":\"momo\",\"prefs\":{\"theme\":\"dark\",\"fontSize\":14}},\"ts\":1798761600}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "嵌套对象"
+  },
+  {
+    "id": "exam-028",
+    "text": "@media (prefers-color-scheme: dark) {\n  :root { --bg: #111418; --fg: #e8e8e8; }\n}",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "CSS 媒体查询"
+  },
+  {
+    "id": "exam-029",
+    "text": "遍历订单列表，若金额大于一百则打九折",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "中文描述的逻辑"
+  },
+  {
+    "id": "exam-030",
+    "text": "https://example.com/docs/guide?utm_source=chatgpt.com#install",
+    "language": "none",
+    "suits": [
+      "cleanURL",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "带来源标记和锚点"
+  },
+  {
+    "id": "exam-031",
+    "text": "c0ffee7",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "短提交号"
+  },
+  {
+    "id": "exam-032",
+    "text": "I tried restarting the router twice, but the printer still refuses to show up on my laptop.",
+    "language": "en",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "英文求助句子"
+  },
+  {
+    "id": "exam-033",
+    "text": "FAQ",
+    "language": "en",
+    "suits": [],
+    "acceptable": [
+      "lookupWord"
+    ],
+    "note": "全大写缩写"
+  },
+  {
+    "id": "exam-034",
+    "text": "{\"homepage\":\"https://example.com/?utm_source=app\",\"retry\":3}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "值里有网址的对象，整体仍是 JSON"
+  },
+  {
+    "id": "exam-035",
+    "text": "Your subscription will renew automatically unless you cancel at least 24 hours before the end of the current period.",
+    "language": "en",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "订阅条款句子"
+  },
+  {
+    "id": "exam-036",
+    "text": "R%26D%20budget%20%282027%29",
+    "language": "none",
+    "suits": [
+      "urlDecode"
+    ],
+    "acceptable": [],
+    "note": "编码过的英文和符号"
+  },
+  {
+    "id": "exam-037",
+    "text": "辛苦啦，周末愉快～",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "寒暄"
+  },
+  {
+    "id": "exam-038",
+    "text": "{\"success\":false,\"errorCode\":\"E1042\",\"errorMessage\":\"token expired\"}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [
+      "explainError"
+    ],
+    "note": "JSON 形式的错误返回"
+  },
+  {
+    "id": "exam-039",
+    "text": "{\"width\":1920,\"height\":1080,\"fps\":59.94}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "单行对象"
+  },
+  {
+    "id": "exam-040",
+    "text": "Priya Raghunathan",
+    "language": "en",
+    "suits": [],
+    "acceptable": [],
+    "note": "英文人名"
+  },
+  {
+    "id": "exam-041",
+    "text": "km/h",
+    "language": "none",
+    "suits": [],
+    "acceptable": [
+      "lookupWord"
+    ],
+    "note": "单位符号"
+  },
+  {
+    "id": "exam-042",
+    "text": "memoization",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [],
+    "note": "编程术语，想知道含义"
+  },
+  {
+    "id": "exam-043",
+    "text": "select {\ncase msg := <-inbox:\n\thandle(msg)\ncase <-ctx.Done():\n\treturn ctx.Err()\n}",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "Go select"
+  },
+  {
+    "id": "exam-044",
+    "text": "司马晓峰",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "中文人名"
+  },
+  {
+    "id": "exam-045",
+    "text": "return",
+    "language": "en",
+    "suits": [],
+    "acceptable": [
+      "lookupWord",
+      "explainCode"
+    ],
+    "note": "单个关键字"
+  },
+  {
+    "id": "exam-046",
+    "text": "금요일 오전 11시에 화상 면접이 있습니다.",
+    "language": "ko",
+    "suits": [
+      "addToCalendar",
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "韩语面试时间"
+  },
+  {
+    "id": "exam-047",
+    "text": "volunteer@example.org",
+    "language": "none",
+    "suits": [
+      "writeEmail"
+    ],
+    "acceptable": [],
+    "note": "单独邮箱"
+  },
+  {
+    "id": "exam-048",
+    "text": "這款耳機的續航時間大約是三十個小時。",
+    "language": "zh-Hant",
+    "suits": [
+      "toSimplified"
+    ],
+    "acceptable": [],
+    "note": "繁体产品描述"
+  },
+  {
+    "id": "exam-049",
+    "text": "去年秋天，我第一次自己規劃了一趟七天的單車環湖旅行。出發前做了很多功課，路線、住宿、補給點都列成表格，自以為萬無一失，結果第一天下午就遇到爆胎。我雖然帶了備用內胎，卻從來沒有實際換過，蹲在路邊研究了一個多小時，最後是一位路過的阿伯幫忙才搞定。那天抵達民宿時天已經全黑，晚餐只剩便利商店的飯糰。這件事讓我明白，清單上有帶工具，不代表自己會用。後面幾天我調整了節奏：每天只排六十公里左右，中午最熱的時段找地方休息，下午四點前一定要決定當晚住哪裡。第四天遇到連續上坡，原本擔心體力撐不住，沒想到放慢速度、每半小時停下來喝水，反而比想像中輕鬆。沿途最難忘的不是任何一個景點，而是清晨五點多湖面起霧的樣子，以及雜貨店老闆硬塞給我的兩根香蕉。回家後我做的第一件事，是在陽台上把補胎和換胎完整練習了三遍。",
+    "language": "zh-Hant",
+    "suits": [
+      "summarize",
+      "toSimplified"
+    ],
+    "acceptable": [],
+    "note": "三百多字繁体游记"
+  },
+  {
+    "id": "exam-050",
+    "text": "15% * 2480",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "百分数在前"
+  },
+  {
+    "id": "exam-051",
+    "text": "《ノルウェイの森》",
+    "language": "ja",
+    "suits": [
+      "searchTitle"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "日文书名"
+  },
+  {
+    "id": "exam-052",
+    "text": "on the fence",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "英文习语"
+  },
+  {
+    "id": "exam-053",
+    "text": "南京市玄武区中山陵景区",
+    "language": "zh",
+    "suits": [
+      "openMap"
+    ],
+    "acceptable": [],
+    "note": "具体地点"
+  },
+  {
+    "id": "exam-054",
+    "text": "document.querySelectorAll(\"img[loading='lazy']\").forEach(node => observer.observe(node));",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "一行 JavaScript"
+  },
+  {
+    "id": "exam-055",
+    "text": "0x1F + 0x0A",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [
+      "explainCode"
+    ],
+    "note": "十六进制相加"
+  },
+  {
+    "id": "exam-056",
+    "text": "One Hundred Years of Solitude",
+    "language": "en",
+    "suits": [
+      "searchTitle"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "书名"
+  },
+  {
+    "id": "exam-057",
+    "text": "rsync -avz --delete --exclude 'node_modules' ./dist/ deploy@www.example.com:/srv/www/",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "同步部署命令"
+  },
+  {
+    "id": "exam-058",
+    "text": "北京首都国际机场T3航站楼",
+    "language": "zh",
+    "suits": [
+      "openMap"
+    ],
+    "acceptable": [],
+    "note": "具体地点"
+  },
+  {
+    "id": "exam-059",
+    "text": "88*0.75+12",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "混合运算"
+  },
+  {
+    "id": "exam-060",
+    "text": "https://news.example.org/a/20261230?yclid=55821&mc_cid=ab12&mc_eid=cd34",
+    "language": "none",
+    "suits": [
+      "cleanURL",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "邮件和广告标识"
+  },
+  {
+    "id": "exam-061",
+    "text": "Can we move our 1:1 to Thursday at 4:30pm?",
+    "language": "en",
+    "suits": [
+      "addToCalendar",
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "改会议时间"
+  },
+  {
+    "id": "exam-062",
+    "text": "！？",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "单纯标点"
+  },
+  {
+    "id": "exam-063",
+    "text": "WITH ranked AS (\n  SELECT dept, name, salary,\n         RANK() OVER (PARTITION BY dept ORDER BY salary DESC) AS pos\n  FROM staff\n)\nSELECT * FROM ranked WHERE pos <= 3;",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "SQL 窗口函数"
+  },
+  {
+    "id": "exam-064",
+    "text": "今年公司食堂做了一次减少剩饭的尝试，前后持续了八个月。行政部让我把过程写下来，方便其他办公区照着做或者避开我们走过的弯路。\n起因很简单：后厨每天倒掉的食物装满三个大桶，清运费在涨，员工也在内部论坛上抱怨菜品单一、分量不合适。最初的办法是贴标语，“光盘行动，从我做起”之类的海报贴满了取餐区，两周后称重，数字几乎没有变化。第二个办法是对剩饭多的人口头提醒，结果引发了更大的不满，有同事直接改点外卖。\n之后我们决定先弄清楚剩的到底是什么。连续两周，在回收台把剩菜按主食、荤菜、素菜、汤分开称重，同时请大家扫码填一个三道题的小问卷。结果让人意外：剩得最多的不是某道难吃的菜，而是米饭和汤。米饭是因为打饭阿姨默认给一大勺，想少要的人不好意思开口；汤是因为统一盛好摆在台面上，很多人顺手端一碗却根本不喝。素菜的问题集中在两三道提前很久炒好、放到发黄的叶菜上。\n针对这些发现，改动都很小。米饭改成小、中、大三种碗自己拿，不够可以免费再添；汤改成自助盛取；叶菜改为分三批现炒，宁可让后来的人等两分钟。另外，每天上午十点在群里公布当天菜单，想吃什么、来不来，点一个表情就行，后厨据此估计备餐量。\n过程中也出过问题。自助盛汤头几天地面很滑，加了防滑垫和接水盘才解决。分批现炒增加了厨师的工作量，一开始对方很抵触，后来我们把早上的备菜时间提前，又取消了两道几乎没人点的凉菜，工作量基本持平。菜单投票的参与率从第一周的七成掉到三成，现在改为只有周五的特色菜需要报名。\n八个月后，日均剩余食物从大约九十公斤降到三十五公斤左右，采购支出下降了一成多。问卷里对食堂的评分从三分出头升到四分。省下来的钱一部分用来增加了水果供应。\n我个人的体会是，与其要求人改变习惯，不如先看看现有的安排在逼着大家做什么。没有人喜欢浪费，很多时候只是默认选项不合适。如果别的办公区要照搬，建议先花两周称重，不要直接抄我们的结论，因为人群不同，剩下的东西很可能完全不一样。下一步我们想试试晚餐按预订做，目前晚餐的浪费比例仍然是午餐的两倍。",
+    "language": "zh",
+    "suits": [
+      "summarize"
+    ],
+    "acceptable": [],
+    "note": "一千字左右的食堂改进总结"
+  },
+  {
+    "id": "exam-065",
+    "text": "￥0.00",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "单个金额"
+  },
+  {
+    "id": "exam-066",
+    "text": "이번 업데이트에서는 다크 모드와 글자 크기 조절 기능이 추가되었습니다.",
+    "language": "ko",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "韩语更新说明"
+  },
+  {
+    "id": "exam-067",
+    "text": "orders_2027@shop.example.com",
+    "language": "none",
+    "suits": [
+      "writeEmail"
+    ],
+    "acceptable": [],
+    "note": "带下划线和年份"
+  },
+  {
+    "id": "exam-068",
+    "text": "[{\"flight\":\"XX1234\",\"gate\":\"B7\",\"delayMin\":25}]",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "单元素对象数组"
+  },
+  {
+    "id": "exam-069",
+    "text": "《重庆森林》",
+    "language": "zh",
+    "suits": [
+      "searchTitle"
+    ],
+    "acceptable": [],
+    "note": "电影名"
+  },
+  {
+    "id": "exam-070",
+    "text": "12月31日",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [
+      "addToCalendar"
+    ],
+    "note": "只有日期没有事情"
+  },
+  {
+    "id": "exam-071",
+    "text": "会议纪要（终版）.docx",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [
+      "openPath"
+    ],
+    "note": "只有文件名"
+  },
+  {
+    "id": "exam-072",
+    "text": "nfigurat",
+    "language": "en",
+    "suits": [],
+    "acceptable": [],
+    "note": "单词中间截出来的一段"
+  },
+  {
+    "id": "exam-073",
+    "text": "23:59",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "单独时刻"
+  },
+  {
+    "id": "exam-074",
+    "text": "暂不更新",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "按钮文字"
+  },
+  {
+    "id": "exam-075",
+    "text": "目前共有 128 人报名，其中 19 人待审核。",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "带数字的陈述句"
+  },
+  {
+    "id": "exam-076",
+    "text": "本周六下午两点到五点，社区旧物市集，南门广场",
+    "language": "zh",
+    "suits": [
+      "addToCalendar"
+    ],
+    "acceptable": [
+      "openMap"
+    ],
+    "note": "有时间的活动"
+  },
+  {
+    "id": "exam-077",
+    "text": "https://github.com/apple/swift-evolution",
+    "language": "none",
+    "suits": [
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "纯网址"
+  },
+  {
+    "id": "exam-078",
+    "text": "申し訳ございませんが、ただいま満席のため、三十分ほどお待ちいただくことになります。",
+    "language": "ja",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "日语店员用语"
+  },
+  {
+    "id": "exam-079",
+    "text": "ModuleNotFoundError: No module named 'requests' ",
+    "language": "none",
+    "suits": [
+      "explainError"
+    ],
+    "acceptable": [],
+    "note": "Python 导入报错"
+  },
+  {
+    "id": "exam-080",
+    "text": "((7+5)*3-6)/2=",
+    "language": "none",
+    "suits": [
+      "calculate"
+    ],
+    "acceptable": [],
+    "note": "嵌套括号带等号"
+  },
+  {
+    "id": "exam-081",
+    "text": "198.51.100.0/24",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "网段写法，像除法但不是"
+  },
+  {
+    "id": "exam-082",
+    "text": "了",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "单个汉字"
+  },
+  {
+    "id": "exam-083",
+    "text": "[\"苹果\",\"香蕉\",null,42,true]",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "混合类型数组"
+  },
+  {
+    "id": "exam-084",
+    "text": "SELECT",
+    "language": "en",
+    "suits": [],
+    "acceptable": [
+      "lookupWord",
+      "explainCode"
+    ],
+    "note": "单个关键字大写"
+  },
+  {
+    "id": "exam-085",
+    "text": "ベランダで野菜を育て始めて二年目の夏が終わった。一年目は、日当たりさえよければ何でも育つと思い込み、トマトもきゅうりも葉物も同じように世話をして、ほとんどを枯らしてしまった。原因を調べてみると、問題は水のやり方だった。私は毎朝決まった量を与えていたが、夏のコンクリートの上では鉢の土が昼までに乾いてしまい、逆に梅雨の時期には根が腐るほど湿っていた。二年目は、指を土に差し込んで乾き具合を確かめてから水をやるようにし、鉢の下には台を置いて熱がこもらないようにした。それから欲張るのをやめ、育てるのはミニトマトとしそとねぎの三種類に絞った。結果は驚くほど違い、七月から九月の初めまで、ほぼ毎日何かを収穫できた。もちろん、虫に葉を食べられたり、台風の前に慌てて鉢を部屋に入れたりと、苦労も多かった。それでも、夕食の直前にしそを三枚摘んでくる時間は、想像していたよりずっと豊かだ。来年は土の再利用に挑戦し、古い根を取り除いて日光で消毒する方法を試してみたいと思っている。",
+    "language": "ja",
+    "suits": [
+      "summarize",
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "四百多字日语随笔"
+  },
+  {
+    "id": "exam-086",
+    "text": "400-000-0000",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "客服电话，像减法但不是"
+  },
+  {
+    "id": "exam-087",
+    "text": "腊月二十八晚上六点，全家在外婆家吃年夜饭",
+    "language": "zh",
+    "suits": [
+      "addToCalendar"
+    ],
+    "acceptable": [],
+    "note": "农历日期的安排"
+  },
+  {
+    "id": "exam-088",
+    "text": "导出为 PDF",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "菜单项"
+  },
+  {
+    "id": "exam-089",
+    "text": "给家里的照片做备份，很多人的做法是买一块移动硬盘，想起来的时候拷一次。这样做的问题在于，硬盘和电脑往往放在同一个房间，一次漏水或失窃就会同时丢掉两份；而且“想起来的时候”通常意味着半年甚至更久。比较稳妥的原则是：同一份数据至少保留三份，存放在两种不同的介质上，其中一份放在别的地方。\n落实到家庭场景并不复杂。电脑里的原件算第一份；一块常年插着、由系统自动备份的外置硬盘算第二份；第三份可以是网盘，也可以是放在办公室抽屉里、每季度带回家更新一次的另一块硬盘。关键是让前两份的更新完全自动化，不依赖任何人的记性。\n还有两点经常被忽略。一是同步不等于备份：如果网盘只是实时同步文件夹，你误删的照片在云端也会跟着消失，需要确认它保留历史版本和回收站，并且保留时间足够长。二是备份要定期试着恢复。每隔半年随机挑几张几年前的照片，从备份里取出来打开看看，能发现很多平时察觉不到的问题，比如硬盘早就停止写入、账号续费失败，或者某个文件夹从一开始就没有被选中。\n最后，整理和备份最好分开做。先保证所有原始文件都有三份，再慢慢挑选、归类、删除废片。顺序反过来，很容易在整理到一半的时候出意外。",
+    "language": "zh",
+    "suits": [
+      "summarize"
+    ],
+    "acceptable": [],
+    "note": "五百多字备份建议"
+  },
+  {
+    "id": "exam-090",
+    "text": "/Volumes/Backup/photos-2025.zip",
+    "language": "none",
+    "suits": [
+      "openPath"
+    ],
+    "acceptable": [],
+    "note": "外接盘上的文件"
+  },
+  {
+    "id": "exam-091",
+    "text": "flâner",
+    "language": "fr",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "法语动词"
+  },
+  {
+    "id": "exam-092",
+    "text": "边际效应",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "中文术语"
+  },
+  {
+    "id": "exam-093",
+    "text": "title=%E8%AF%BB%E4%B9%A6%E7%AC%94%E8%AE%B0&page=2",
+    "language": "none",
+    "suits": [
+      "urlDecode"
+    ],
+    "acceptable": [],
+    "note": "编码过的查询串"
+  },
+  {
+    "id": "exam-094",
+    "text": "E/AndroidRuntime: FATAL EXCEPTION: main\nProcess: com.example.notes, PID: 12894\njava.lang.IllegalStateException: Fragment not attached to a context.\n\tat com.example.notes.EditorFragment.save(EditorFragment.kt:57)",
+    "language": "none",
+    "suits": [
+      "explainError"
+    ],
+    "acceptable": [],
+    "note": "安卓崩溃日志"
+  },
+  {
+    "id": "exam-095",
+    "text": "已取消",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "表格状态"
+  },
+  {
+    "id": "exam-096",
+    "text": "京都市東山区清水1丁目294",
+    "language": "ja",
+    "suits": [
+      "openMap"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "清水寺地址"
+  },
+  {
+    "id": "exam-097",
+    "text": "{\n  \"rules\": {\n \"no-console\": \"warn\",\n      \"eqeqeq\": [\"error\", \"always\"]\n  }\n}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [
+      "explainCode"
+    ],
+    "note": "缩进乱的代码检查配置"
+  },
+  {
+    "id": "exam-098",
+    "text": "{\"formula\":\"(a+b)*2\",\"result\":null}",
+    "language": "none",
+    "suits": [
+      "formatJSON"
+    ],
+    "acceptable": [],
+    "note": "值里有算式的对象"
+  },
+  {
+    "id": "exam-099",
+    "text": "https%3A%2F%2Fexample.com%2Fhelp%2Ffaq",
+    "language": "none",
+    "suits": [
+      "urlDecode"
+    ],
+    "acceptable": [
+      "openLink"
+    ],
+    "note": "整段被编码的网址，要先解码"
+  },
+  {
+    "id": "exam-100",
+    "text": "/Users/alex/Movies/crash-report.mov",
+    "language": "none",
+    "suits": [
+      "openPath"
+    ],
+    "acceptable": [],
+    "note": "文件名像报错但只是路径"
+  },
+  {
+    "id": "exam-101",
+    "text": "FROM python:3.13-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY . .\nCMD [\"python\", \"server.py\"]",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "Dockerfile"
+  },
+  {
+    "id": "exam-102",
+    "text": "reconcile",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [],
+    "note": "单个英文动词"
+  },
+  {
+    "id": "exam-103",
+    "text": "/usr/local/bin/",
+    "language": "none",
+    "suits": [
+      "openPath"
+    ],
+    "acceptable": [],
+    "note": "目录路径"
+  },
+  {
+    "id": "exam-104",
+    "text": "那要不然我们",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "聊天半句话"
+  },
+  {
+    "id": "exam-105",
+    "text": "editor@example.org,",
+    "language": "none",
+    "suits": [
+      "writeEmail"
+    ],
+    "acceptable": [],
+    "note": "末尾多选了逗号"
+  },
+  {
+    "id": "exam-106",
+    "text": "#FF8800",
+    "language": "none",
+    "suits": [],
+    "acceptable": [],
+    "note": "颜色值"
+  },
+  {
+    "id": "exam-107",
+    "text": "@functools.lru_cache(maxsize=None)\ndef count_ways(steps: int) -> int:\n    return 1 if steps <= 1 else count_ways(steps - 1) + count_ways(steps - 2)",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "Python 递归缓存"
+  },
+  {
+    "id": "exam-108",
+    "text": "ephemeral",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [],
+    "note": "单个英文形容词"
+  },
+  {
+    "id": "exam-109",
+    "text": "Merci de composter votre billet avant de monter dans le train.",
+    "language": "fr",
+    "suits": [
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "法语车站提示"
+  },
+  {
+    "id": "exam-110",
+    "text": "(albeit)",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [],
+    "note": "划词时带上了括号"
+  },
+  {
+    "id": "exam-111",
+    "text": "記得幫我帶一把傘，外面雨很大。",
+    "language": "zh-Hant",
+    "suits": [
+      "toSimplified"
+    ],
+    "acceptable": [],
+    "note": "繁体聊天"
+  },
+  {
+    "id": "exam-112",
+    "text": "https://example.org/tag/%E6%91%84%E5%BD%B1",
+    "language": "none",
+    "suits": [
+      "urlDecode",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "路径里有中文编码"
+  },
+  {
+    "id": "exam-113",
+    "text": "每周 2～3 次",
+    "language": "zh",
+    "suits": [],
+    "acceptable": [],
+    "note": "频率范围"
+  },
+  {
+    "id": "exam-114",
+    "text": "もったいない",
+    "language": "ja",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "日语常用词"
+  },
+  {
+    "id": "exam-115",
+    "text": "《活着》",
+    "language": "zh",
+    "suits": [
+      "searchTitle"
+    ],
+    "acceptable": [],
+    "note": "书名"
+  },
+  {
+    "id": "exam-116",
+    "text": "https://example.com/product/B07XK?ref_=pd_rd_i&pf_rd_r=9QZ&utm_term=lamp",
+    "language": "none",
+    "suits": [
+      "cleanURL",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "电商推荐追踪参数"
+  },
+  {
+    "id": "exam-117",
+    "text": "https://tickets.example.org/show/901?from=poster&fbclid=PAAab12cd34&utm_campaign=spring",
+    "language": "none",
+    "suits": [
+      "cleanURL",
+      "openLink"
+    ],
+    "acceptable": [],
+    "note": "带多种跟踪参数"
+  },
+  {
+    "id": "exam-118",
+    "text": "221B Baker Street, London NW1 6XE",
+    "language": "en",
+    "suits": [
+      "openMap"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "英文门牌地址"
+  },
+  {
+    "id": "exam-119",
+    "text": "extension Array where Element: Hashable {\n    func uniqued() -> [Element] {\n        var seen = Set<Element>()\n        return filter { seen.insert($0).inserted }\n    }\n}",
+    "language": "none",
+    "suits": [
+      "explainCode"
+    ],
+    "acceptable": [],
+    "note": "Swift 扩展"
+  },
+  {
+    "id": "exam-120",
+    "text": "Uncaught (in promise) SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+    "language": "none",
+    "suits": [
+      "explainError"
+    ],
+    "acceptable": [],
+    "note": "浏览器控制台报错"
+  },
+  {
+    "id": "exam-121",
+    "text": "4月3日上午9点半去车管所换驾照",
+    "language": "zh",
+    "suits": [
+      "addToCalendar"
+    ],
+    "acceptable": [],
+    "note": "个人安排"
+  },
+  {
+    "id": "exam-122",
+    "text": "feedback@example.com",
+    "language": "none",
+    "suits": [
+      "writeEmail"
+    ],
+    "acceptable": [],
+    "note": "单独邮箱"
+  },
+  {
+    "id": "exam-123",
+    "text": "~/.config/git/ignore",
+    "language": "none",
+    "suits": [
+      "openPath"
+    ],
+    "acceptable": [],
+    "note": "配置文件路径"
+  },
+  {
+    "id": "exam-124",
+    "text": "%ED%9A%8C%EC%9D%98%EB%A1%9D.pdf",
+    "language": "none",
+    "suits": [
+      "urlDecode"
+    ],
+    "acceptable": [],
+    "note": "编码过的韩文文件名"
+  },
+  {
+    "id": "exam-125",
+    "text": "bite the bullet",
+    "language": "en",
+    "suits": [
+      "lookupWord"
+    ],
+    "acceptable": [
+      "translateToChinese"
+    ],
+    "note": "英文习语"
+  },
+  {
+    "id": "exam-126",
+    "text": "I have been teaching adults to swim for about nine years, and the most common thing I hear on the first evening is some version of \"I am too old for this.\" The second most common is \"I just sink.\" Neither turns out to be true very often. What is true is that adults arrive with habits that children do not have. They hold their breath, lift their heads to look where they are going, and kick as hard as they can from the first moment. Each of these makes perfect sense on land and works against them in water.\n\nSo we spend the first two sessions doing things that hardly look like swimming. People stand in the shallow end and practice breathing out slowly with their faces under the surface. Then they hold the wall and let their legs float up without kicking at all. Only when someone can do this without grabbing for the floor do we let go. It feels slow, and a few people are impatient, but the ones who skip ahead almost always have to come back.\n\nThe other change I made a few years ago was to stop demonstrating so much. Watching a fluent swimmer mostly convinces beginners that they are a different species. Now I ask someone who started eight weeks earlier to show the drill instead. Their kick is uneven and they sometimes get water up their nose, and the whole class relaxes. Progress that looks reachable is far more useful to a nervous person than perfect technique.",
+    "language": "en",
+    "suits": [
+      "summarize",
+      "translateToChinese"
+    ],
+    "acceptable": [],
+    "note": "两百多词英文随笔"
+  }
+]

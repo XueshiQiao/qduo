@@ -84,6 +84,82 @@ the config for them. Three parts, all in `Sources/Core/AgentSetup/` plus the
 Tests: `Tests/AgentSetupTests.swift`; the CLI runs there against a fake running
 app (`FakeApp`).
 
+## When an action is worth recommending (`suggest`)
+
+Issue #41. Code in `Sources/PopBar/Suggest/`, the shape checks (math, JSON, code)
+in `Packages/QDuoPluginKit/Sources/Conditions/TextShape.swift`.
+
+- `when` decides whether an action is SHOWN, unknown = shown. `suggest` decides
+  whether it is RECOMMENDED, unknown = not. A model may write only the second.
+- What applies: the action's own `suggest`, else its plugin's, else
+  `BuiltinSuggest` (known from the kind or a shipped prompt), else nothing.
+- **A condition is one of two things, and there is no third**: a rule, which code
+  decides, or only a sentence, which Jev decides. Either answer is final: a rule
+  is never a first sieve for Jev. An action without a condition is never
+  recommended, however often it is used (habit was tried and dropped: see
+  `SuggestRanker`).
+- **What comes with QDuo is for everybody**: no language is written into it.
+  "Foreign" is what is not the person's first language (`UserLanguages`: the one
+  chosen for QDuo, then the Mac's) or the action's own target, and the shipped prompts are made from the same list. An action shipped
+  without a condition is listed in `BuiltinSuggest.hasNoneOnPurpose`, and a test
+  finds one that is in neither place.
+- **The standard questions**: `Tests/Fixtures/suggest-bank-*.json`, marked by
+  somebody who did not see the rules. Improve rules on the `open` files only.
+  `exam` is not to be opened while working on a rule; its test prints a score
+  and no question. Once looked at, rename it to another `open` and have a new
+  exam written by somebody else.
+- **The Recommended button** (`SuggestRing`) is put in after every `when`, in
+  `WhenGate`. It shows the first recommendation itself, name and icon, and a
+  click runs it; the others unfold from it. Its id stays `qduo.suggest`, the
+  action's own is in `standsForID`, and `toRun` gives the action back.
+  Every recommended action has a small star on its icon (`Badge.suggested`), and
+  the button has no ›: the others are its equals, not its contents. Which
+  three: `SuggestRanker`, the user's own first, then the narrower condition, then
+  the order of the list. They are shown in the order of the list. The others
+  unfold by themselves for a narrow condition, until forty showings in a month
+  go unused.
+- **What the user has not added takes part too** (`ActionCatalog`): every
+  template and every action of an installed plugin that has a condition. A new
+  action only needs one in
+  `BuiltinSuggest` or its manifest; one that suits any text stays out. What a
+  person decides rather than the text (translate, explain, look up) is left out
+  once an action of their own suits it. Switched off one by one in the overview
+  (`suggest.muted`).
+- **A path is looked up on disk once per popup** (`SelectedFile`): no path action
+  is recommended for what is not there, and "Open File" (`openFile`) takes the
+  name and icon of the app that opens the file, in memory only. What a terminal
+  would run is shown in Finder instead. It is built in because a plugin may
+  never open a `file:` address (`URLOpenPolicy`).
+- Every recommendation carries its reason and who judged it (`suggestReason`:
+  a rule or Jev), shown at the bottom of the bar's dropdown, or as the button's
+  tooltip when there is only one.
+- Of two actions with the same name only one is recommended, the one that needs
+  no model first.
+- Plugins that come with QDuo are not put on the ring (`PluginRing.comesWithQDuo`).
+- **Going on from a result** (#42, `NextSteps`, `PopBarSession`): a result the
+  panel shows is judged like a selection, by a gate of its own. Each step is
+  clicked, Back returns, Replace always writes to the selection, and the
+  history notes what a step went on from (`after`, `afterTitle`).
+- **Plugin or built in**: what turns a text into another text is a plugin that
+  comes with QDuo (`plugins/builtin`: convert, currency, decode, extract). What
+  needs the Mac is built in: `openFile` at a line (`FileOpener.open`), `addEvent`
+  (`EventDraft` writes an .ics file and the calendar app asks; no calendar
+  permission), `qrCode`. A manifest must have a rule, so what Jev judges is built in.
+- **Jev** (`JevClient`) is asked as every popup opens, all sentences in one
+  request, also when a rule found something. At about 430 tokens a question
+  50,000 of them cost a dollar, so nothing is saved by waiting (2027-01-01). At
+  most the first 500 characters are sent, and never what `SuggestPrivacy` keeps
+  back. The answer takes 0.3 s on an open connection, which a beginning drag
+  opens (`getReady`). It may not move anything: what is recommended keeps its
+  place, the bar grows out of its left end, and with the pointer on the
+  recommendations it is dropped. Off by default; the key is in the Keychain.
+- `scripts/suggest-selftest.py <QDuo-Debug.app> --button` tries the button with
+  your real actions and a copy of your history, and draws it in every style.
+- `scripts/suggest-selftest.py <QDuo-Debug.app>` has your real default model write
+  conditions for made-up actions and draws the editor to pictures, isolated from
+  your config. Run it after changing the writer's instructions: the unit tests
+  use a fake model and cannot tell whether a real one understands them.
+
 ## Releasing
 
 `scripts/bump-version.sh` bumps the version (CalVer `YY.MM.<build>`), commits and
