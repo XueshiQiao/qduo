@@ -70,6 +70,13 @@ struct PluginPromptView: View {
                     .frame(height: multiline ? 76 : 28)
                     .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
+                if !prompt.menus.isEmpty {
+                    HStack(spacing: 12) {
+                        ForEach(prompt.menus.indices, id: \.self) { PromptMenuPicker(prompt: prompt, index: $0) }
+                        Spacer(minLength: 0)
+                    }
+                    .controlSize(.small)
+                }
                 HStack {
                     Text(L(multiline ? "plugins.prompt.keys.multiline" : "plugins.prompt.keys"))
                         .font(.system(size: 11)).foregroundStyle(.secondary)
@@ -83,6 +90,41 @@ struct PluginPromptView: View {
             }
         }
         .frame(width: width, alignment: .leading)
+    }
+}
+
+/// One menu of a `PluginPrompt`: its name, and the picked item to click on. The
+/// second line of an item is only in the open menu, where there is room.
+private struct PromptMenuPicker: View {
+    let prompt: PluginPrompt
+    let index: Int
+    @State private var picked: Int
+
+    init(prompt: PluginPrompt, index: Int) {
+        self.prompt = prompt
+        self.index = index
+        _picked = State(initialValue: prompt.menus[index].picked)
+    }
+
+    var body: some View {
+        let menu = prompt.menus[index]
+        HStack(spacing: 4) {
+            Text(menu.title).font(.system(size: 11)).foregroundStyle(.secondary)
+            Menu {
+                Picker(menu.title, selection: $picked) {
+                    ForEach(menu.items.indices, id: \.self) { item in
+                        Text(menu.items[item].title + (menu.items[item].subtitle.map { "  —  " + $0 } ?? "")).tag(item)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } label: {
+                Text(menu.items[picked].title).font(.system(size: 12))
+            }
+            .fixedSize()
+            .accessibilityLabel(menu.title)
+        }
+        .onChange(of: picked) { prompt.menus[index].picked = $0 }
     }
 }
 

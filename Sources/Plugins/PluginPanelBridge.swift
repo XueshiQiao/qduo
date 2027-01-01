@@ -79,11 +79,14 @@ final class PluginPanelBridge: PluginCallUI {
         session.panel.applyPhase(.result(session.panel.model.streamingText))
     }
 
-    func pluginInput(title: String?, placeholder: String?, multiline: Bool,
-                     reply: @escaping (Result<String, RPCError>) -> Void) {
+    func pluginInput(title: String?, placeholder: String?, multiline: Bool, menus: [InputMenu],
+                     reply: @escaping (Result<InputAnswer, RPCError>) -> Void) {
         let prompt = PluginPrompt(
             kind: .input(title: title, placeholder: placeholder, multiline: multiline),
-            input: { reply(.success($0)) },
+            menus: menus.map { menu in
+                PluginPrompt.Menu(title: menu.title, items: menu.items.map { ($0.title, $0.subtitle) }, picked: menu.selected)
+            },
+            input: { reply(.success(InputAnswer(text: $0, picked: $1))) },
             cancel: { reply(.failure(RPCError(.userCancelled, "closed"))) })
         guard let session = current else {
             if askLater(prompt, closed: { reply(.failure(RPCError(.interfaceClosed, "nobody answered for 5 minutes"))) }) { return }

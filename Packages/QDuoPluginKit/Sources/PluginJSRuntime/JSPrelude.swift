@@ -452,7 +452,7 @@ function makeQduo(call) {
         const o = options || {};
         return request('ui.choose', pick(o, ['title', 'multiple'], { call, items })).then(v => (o.multiple ? v : v[0]));
       },
-      input(options) { return request('ui.input', pick(options, ['title', 'placeholder', 'multiline'], { call })); },
+      input(options) { return request('ui.input', pick(options, ['title', 'placeholder', 'multiline', 'menus'], { call })); },
       addButton(button) { notify('ui.addButton', pick(button, ['data'], { call, title: button.title, action: button.action })); },
       notify(title, body) { notify('ui.notify', pick({ body }, ['body'], { call, title: String(title) })); }
     }),

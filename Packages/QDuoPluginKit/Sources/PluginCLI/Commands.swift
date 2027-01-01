@@ -126,6 +126,12 @@ public enum PluginCommand: Equatable, Sendable {
             o.chooseAnswers.append(index)
         }
         o.inputAnswers = try args.options("--input")
+        for pick in try args.options("--pick") {
+            guard let eq = pick.lastIndex(of: "="), eq != pick.startIndex, let index = Int(pick[pick.index(after: eq)...]), index >= 0 else {
+                throw UsageError("--pick takes <menu>=<item index>")
+            }
+            o.menuPicks[String(pick[..<eq])] = index
+        }
         o.aiReplies = try args.options("--ai-reply")
         o.aiLive = args.flag("--ai-live")
         if o.aiLive && !o.aiReplies.isEmpty { throw UsageError("use either --ai-live or --ai-reply, not both") }
@@ -181,6 +187,8 @@ public struct RunOptions: Equatable, Sendable {
     public var chooseAnswers: [Int]
     /// Answers for ui.input, in order.
     public var inputAnswers: [String]
+    /// The item picked in a menu of ui.input, by the menu's id.
+    public var menuPicks: [String: Int] = [:]
     /// What each ai.* request returns, in order; the last one repeats.
     public var aiReplies: [String]
     public var aiLive: Bool

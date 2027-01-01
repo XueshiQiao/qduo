@@ -78,6 +78,18 @@ final class PluginPromptTests: XCTestCase {
         XCTAssertFalse(list.asksForText || list.holdsTypedText)
     }
 
+    func testAnAnswerBringsThePickedItems() {
+        let twoItems: [(title: String, subtitle: String?)] = [("a", nil), ("b", "more")]
+        var answer: (text: String, picked: [Int])?
+        let prompt = PluginPrompt(kind: .input(title: nil, placeholder: nil, multiline: true),
+                                  menus: [.init(title: "P", items: twoItems, picked: 0), .init(title: "W", items: twoItems, picked: 1)],
+                                  input: { answer = ($0, $1) }, cancel: {})
+        prompt.menus[0].picked = 1
+        prompt.answer("why")
+        XCTAssertEqual(answer?.text, "why")
+        XCTAssertEqual(answer?.picked, [1, 1])
+    }
+
     func testThePopupLeavesTheKeyboardAloneUntilItAsksForText() {
         let window = PopupWindow(contentRect: .zero, styleMask: [.fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: true)
         XCTAssertFalse(window.canBecomeKey)

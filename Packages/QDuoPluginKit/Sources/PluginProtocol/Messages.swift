@@ -257,7 +257,7 @@ public enum PluginRequest: Equatable, Sendable {
     case uiAddButton(call: CallID, title: String, action: String, data: JSONValue?)
     case uiNotify(call: CallID, title: String, body: String?)
     case uiChoose(call: CallID, title: String?, items: [ChooseItem], multiple: Bool)
-    case uiInput(call: CallID, title: String?, placeholder: String?, multiline: Bool)
+    case uiInput(call: CallID, title: String?, placeholder: String?, multiline: Bool, menus: [InputMenu])
 
     case effectCopy(call: CallID, text: String)
     case effectOpenURL(call: CallID, url: String, inPreview: Bool)
@@ -319,7 +319,8 @@ public enum PluginRequest: Equatable, Sendable {
             case "ui.input":
                 let f = try Fields(params)
                 return .uiInput(call: try f.call(), title: try f.optionalString("title"),
-                                placeholder: try f.optionalString("placeholder"), multiline: try f.optionalBool("multiline") ?? false)
+                                placeholder: try f.optionalString("placeholder"), multiline: try f.optionalBool("multiline") ?? false,
+                                menus: try InputMenu.readAll(f))
             case "effect.copy":
                 let f = try Fields(params)
                 return .effectCopy(call: try f.call(), text: try f.string("text"))
@@ -377,7 +378,7 @@ public enum PluginRequest: Equatable, Sendable {
     public var call: CallID? {
         switch self {
         case .uiAppend(let c, _), .uiSet(let c, _), .uiProgress(let c, _, _), .uiAddButton(let c, _, _, _),
-             .uiNotify(let c, _, _), .uiChoose(let c, _, _, _), .uiInput(let c, _, _, _),
+             .uiNotify(let c, _, _), .uiChoose(let c, _, _, _), .uiInput(let c, _, _, _, _),
              .effectCopy(let c, _), .effectOpenURL(let c, _, _), .effectQuickLook(let c, _),
              .effectRevealInFinder(let c, _), .effectSpeak(let c, _), .aiComplete(let c, _), .aiStream(let c, _),
              .secretsGet(let c, _):
@@ -433,6 +434,60 @@ public struct ChooseItem: Equatable, Sendable {
     public var value: JSONValue
     public init(title: String, subtitle: String?, value: JSONValue) {
         self.title = title; self.subtitle = subtitle; self.value = value
+    }
+}
+
+/// A pop-up menu under the text field of `ui.input`: something to settle with
+/// the text, like where it goes. One item is always picked.
+public struct InputMenu: Equatable, Sendable {
+    /// The name its picked value has in the answer.
+    public var id: String
+    public var title: String
+    public var items: [ChooseItem]
+    /// The item picked to begin with.
+    public var selected: Int
+    public init(id: String, title: String, items: [ChooseItem], selected: Int = 0) {
+        self.id = id; self.title = title; self.items = items; self.selected = selected
+    }
+
+    static func readAll(_ f: Fields) throws -> [InputMenu] {
+        guard let given = f.optionalValue("menus"), given != .null else { return [] }
+        guard case .array(let raw) = given else { throw f.bad("menus", "an array") }
+        if raw.count > PluginLimits.maxInputMenus { throw RPCError(.limitExceeded, "menus: at most \(PluginLimits.maxInputMenus)") }
+        var menus: [InputMenu] = []
+        for one in raw {
+            let m = try Fields(one)
+            let id = try m.string("id", nonEmpty: true)
+            if menus.contains(where: { $0.id == id }) { throw f.bad("menus", "menus with different ids") }
+            let items = try m.array("items")
+            if items.isEmpty { throw m.bad("items", "a non-empty array") }
+            if items.count > PluginLimits.maxChooseItems { throw RPCError(.limitExceeded, "items: at most \(PluginLimits.maxChooseItems)") }
+            // `exactly`: a plugin can send 1e300, which would be a crash.
+            guard let selected = Int(exactly: try m.optionalNumber("selected") ?? 0), items.indices.contains(selected) else { throw m.bad("selected", "the index of an item") }
+            menus.append(InputMenu(id: id, title: try m.string("title"), items: try items.map { item in
+                let i = try Fields(item)
+                return ChooseItem(title: try i.string("title"), subtitle: try i.optionalString("subtitle"), value: try i.value("value"))
+            }, selected: selected))
+        }
+        return menus
+    }
+}
+
+/// What the user typed, and the item picked in each menu, in their order.
+public struct InputAnswer: Equatable, Sendable {
+    public var text: String
+    public var picked: [Int]
+    public init(text: String, picked: [Int] = []) { self.text = text; self.picked = picked }
+
+    /// The text alone when there were no menus, as before there could be any.
+    public func json(for menus: [InputMenu]) -> JSONValue {
+        if menus.isEmpty { return .string(text) }
+        var values: [String: JSONValue] = [:]
+        for (index, menu) in menus.enumerated() {
+            let item = picked.indices.contains(index) && menu.items.indices.contains(picked[index]) ? picked[index] : menu.selected
+            values[menu.id] = menu.items[item].value
+        }
+        return ["text": .string(text), "menus": .object(values)]
     }
 }
 

@@ -135,9 +135,9 @@ final class SupervisorEdgeCaseTests: XCTestCase {
     func testInputAnswer() {
         let (p, _, c) = started()
         p.say(.request(id: .number(10), method: "ui.input", params: ["call": .string(c.rawValue)]))
-        services.inputReplies[0](.success("more detail"))
+        services.inputReplies[0](.success(InputAnswer(text: "more detail")))
         XCTAssertEqual(resultReply(p, for: .number(10)), "more detail")
-        services.inputReplies[0](.success("again"))
+        services.inputReplies[0](.success(InputAnswer(text: "again")))
         XCTAssertEqual(p.responses().count, 1, "a second answer is dropped")
     }
 
@@ -406,9 +406,9 @@ class HostServicesProxy: HostServices {
                 reply: @escaping (Result<[JSONValue], RPCError>) -> Void) {
         inner.choose(call, title: title, items: items, multiple: multiple, reply: reply)
     }
-    func input(_ call: CallID, title: String?, placeholder: String?, multiline: Bool,
-               reply: @escaping (Result<String, RPCError>) -> Void) {
-        inner.input(call, title: title, placeholder: placeholder, multiline: multiline, reply: reply)
+    func input(_ call: CallID, title: String?, placeholder: String?, multiline: Bool, menus: [InputMenu],
+               reply: @escaping (Result<InputAnswer, RPCError>) -> Void) {
+        inner.input(call, title: title, placeholder: placeholder, multiline: multiline, menus: menus, reply: reply)
     }
     func perform(_ effect: Effect, for call: CallID, reply: @escaping (Result<Void, RPCError>) -> Void) { inner.perform(effect, for: call, reply: reply) }
     func runAI(_ request: AIRequest, stream: Bool, for call: CallID, onCumulative: @escaping (String) -> Void,

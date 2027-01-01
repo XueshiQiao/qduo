@@ -60,7 +60,7 @@ enum PromptSelfTest {
 
     private static func ask(_ session: PopBarSession, _ answered: @escaping (String) -> Void = { _ in }) async {
         session.showPluginPanel()
-        session.panel.model.pluginPrompt = PluginPrompt(kind: .input(title: "t", placeholder: "p", multiline: true), input: answered, cancel: {})
+        session.panel.model.pluginPrompt = PluginPrompt(kind: .input(title: "t", placeholder: "p", multiline: true), input: { text, _ in answered(text) }, cancel: {})
         session.panel.applyPhase(.result(""))
         await pause(250)
     }

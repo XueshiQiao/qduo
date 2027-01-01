@@ -38,7 +38,7 @@ itself; its install window warns the user that it runs with their rights.
 Options of `plugin run`: `--context '<json>'` (links, app, browser… as QDuo
 would send them; `"locale": "zh-Hans"` or `"en"` to try a language — by
 default it is the user's QDuo language, as in the app), `--data '<json>'` (a button's data), `--choose <index>` and
-`--input <text>` (answers to `ui.choose` / `ui.input`, in order, repeatable),
+`--input <text>` (answers to `ui.choose` / `ui.input`, in order, repeatable), `--pick <menu>=<index>` (a menu of `ui.input`),
 `--ai-reply <text>` (what the model answers; repeatable) or `--ai-live` (the
 user's real model, see below), `--fake-secret <id>=<value>`, `--timeout <s>`.
 
@@ -189,7 +189,9 @@ message is shown to the user, so write it for them.
   `signal` (aborted on cancel/close/timeout), and the `context` fields granted.
 - `qduo.ui`: `append(md)`, `set(md)`, `progress(message, fraction)`,
   `choose(items, {title, multiple})`, `input({title, placeholder, multiline})`
-  (Return sends, and with `multiline` Shift-Return starts a new line; the answer may be empty),
+  (Return sends, and with `multiline` Shift-Return starts a new line; the answer may be empty). With `menus: [{id, title, items, selected}]`, up to 4 pop-up
+  menus under the field (items as for `choose`), it gives `{text, menus: {<id>: <value>}}`
+  instead of the text; QDuo 26.12.44 and older ignore them and give the text,
   `addButton({title, action, data})` (a new call of `actions[action]` with
   `data` as the third argument), `notify(title, body)` (≤ 3 per call).
 - `qduo.ai.complete({ system, text })` → `{ text, model }`;

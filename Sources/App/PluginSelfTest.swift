@@ -343,10 +343,10 @@ enum PluginSelfTest {
                           reply: @escaping (Result<[PluginModel.JSONValue], RPCError>) -> Void) {
             reply(.success(items.first.map { [$0.value] } ?? []))
         }
-        func pluginInput(title: String?, placeholder: String?, multiline: Bool,
-                         reply: @escaping (Result<String, RPCError>) -> Void) {
+        func pluginInput(title: String?, placeholder: String?, multiline: Bool, menus: [InputMenu],
+                         reply: @escaping (Result<InputAnswer, RPCError>) -> Void) {
             run.inputsAsked += 1
-            reply(input.map { .success($0) } ?? .failure(RPCError(.userCancelled, "no input")))
+            reply(input.map { .success(InputAnswer(text: $0, picked: menus.map(\.selected))) } ?? .failure(RPCError(.userCancelled, "no input")))
         }
         func pluginPerform(_ effect: Effect, reply: @escaping (Result<Void, RPCError>) -> Void) { reply(.success(())) }
     }

@@ -71,16 +71,23 @@ public final class ScriptedServices: HostServices {
         reply(.success([items[index].value]))
     }
 
-    /// The next `--input`; with none left, `.userCancelled`.
-    public func input(_ call: CallID, title: String?, placeholder: String?, multiline: Bool,
-                      reply: @escaping (Result<String, RPCError>) -> Void) {
+    /// The next `--input`; with none left, `.userCancelled`. Its menus stand as
+    /// `--pick <menu>=<index>` says, else as the plugin set them.
+    public func input(_ call: CallID, title: String?, placeholder: String?, multiline: Bool, menus: [InputMenu],
+                      reply: @escaping (Result<InputAnswer, RPCError>) -> Void) {
         guard !options.inputAnswers.isEmpty else {
             record(.note("ui.input: no --input answer left, so the user closed the field"))
             return reply(.failure(RPCError(.userCancelled, "no --input answer left")))
         }
-        let text = options.inputAnswers.removeFirst()
-        record(.answered(method: "ui.input", with: .string(text)))
-        reply(.success(text))
+        for (id, index) in options.menuPicks {
+            guard let menu = menus.first(where: { $0.id == id }) else { return reply(.failure(.invalidParams("--pick \(id): there is no such menu"))) }
+            guard menu.items.indices.contains(index) else {
+                return reply(.failure(.invalidParams("--pick \(id)=\(index) is out of range 0…\(menu.items.count - 1)")))
+            }
+        }
+        let answer = InputAnswer(text: options.inputAnswers.removeFirst(), picked: menus.map { options.menuPicks[$0.id] ?? $0.selected })
+        record(.answered(method: "ui.input", with: answer.json(for: menus)))
+        reply(.success(answer))
     }
 
     /// Effects are recorded, never performed (nothing is copied, opened or spoken).

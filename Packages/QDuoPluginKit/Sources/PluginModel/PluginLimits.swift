@@ -24,6 +24,7 @@ public enum PluginLimits {
     public static let maxOpenURLPerCall = 3
     public static let maxNotificationsPerCall = 3
     public static let maxChooseItems = 500
+    public static let maxInputMenus = 4
     public static let callWallClockLimit: TimeInterval = 30 * 60
     public static let cancelGrace: TimeInterval = 5
 

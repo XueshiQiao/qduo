@@ -309,7 +309,7 @@ final class SupervisorIntegrationTests: XCTestCase {
         func addButton(_ call: CallID, title: String, action: String, data: JSONValue?) {}
         func notify(_ call: CallID, title: String, body: String?) {}
         func choose(_ call: CallID, title: String?, items: [ChooseItem], multiple: Bool, reply: @escaping (Result<[JSONValue], RPCError>) -> Void) {}
-        func input(_ call: CallID, title: String?, placeholder: String?, multiline: Bool, reply: @escaping (Result<String, RPCError>) -> Void) {}
+        func input(_ call: CallID, title: String?, placeholder: String?, multiline: Bool, menus: [InputMenu], reply: @escaping (Result<InputAnswer, RPCError>) -> Void) {}
         func perform(_ effect: Effect, for call: CallID, reply: @escaping (Result<Void, RPCError>) -> Void) { reply(.success(())) }
         func runAI(_ request: AIRequest, stream: Bool, for call: CallID, onCumulative: @escaping (String) -> Void,
                    reply: @escaping (Result<AIAnswer, RPCError>) -> Void) -> Cancellable {

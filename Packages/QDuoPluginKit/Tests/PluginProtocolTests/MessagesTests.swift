@@ -166,7 +166,32 @@ final class PluginRequestTests: XCTestCase {
                        .uiChoose(call: CallID("c"), title: nil, items: [ChooseItem(title: "A", subtitle: nil, value: 1),
                                                                         ChooseItem(title: "B", subtitle: "b", value: "x")], multiple: false))
         XCTAssertEqual(parse("ui.input", ["call": "c", "title": "Ask", "multiline": true]),
-                       .uiInput(call: CallID("c"), title: "Ask", placeholder: nil, multiline: true))
+                       .uiInput(call: CallID("c"), title: "Ask", placeholder: nil, multiline: true, menus: []))
+    }
+
+    func testInputMenus() {
+        let items: JSONValue = [["title": "A", "subtitle": "a", "value": 1], ["title": "B", "value": "x"]]
+        func ask(_ menus: JSONValue) -> PluginRequest? { parse("ui.input", ["call": "c", "menus": menus]) }
+        let read = [ChooseItem(title: "A", subtitle: "a", value: 1), ChooseItem(title: "B", subtitle: nil, value: "x")]
+        XCTAssertEqual(ask([["id": "place", "title": "P", "items": items, "selected": 1]]),
+                       .uiInput(call: CallID("c"), title: nil, placeholder: nil, multiline: false,
+                                menus: [InputMenu(id: "place", title: "P", items: read, selected: 1)]))
+        XCTAssertEqual(ask(.null), .uiInput(call: CallID("c"), title: nil, placeholder: nil, multiline: false, menus: []))
+        let one: JSONValue = ["id": "a", "title": "P", "items": items]
+        for wrong: JSONValue in ["text", [one, one], [["id": "", "title": "P", "items": items]], [["id": "a", "title": "P", "items": []]],
+                                 [["id": "a", "title": "P", "items": items, "selected": 2]], [["id": "a", "title": "P", "items": items, "selected": 1e300]],
+                                 [["id": "a", "title": "P", "items": items, "selected": 0.5]], [["id": "a", "title": "P", "items": [["title": "A"]]]]] {
+            XCTAssertNil(ask(wrong), "\(wrong)")
+        }
+        let five: JSONValue = .array((0..<5).map { ["id": .string("m\($0)"), "title": "P", "items": items] })
+        XCTAssertNil(ask(five))
+    }
+
+    func testAnInputAnswerHasMenusOnlyWhenThereWereAny() {
+        let menu = InputMenu(id: "place", title: "P", items: [ChooseItem(title: "A", subtitle: nil, value: 1), ChooseItem(title: "B", subtitle: nil, value: 2)], selected: 1)
+        XCTAssertEqual(InputAnswer(text: "t").json(for: []), "t")
+        XCTAssertEqual(InputAnswer(text: "t", picked: [0]).json(for: [menu]), ["text": "t", "menus": ["place": 1]])
+        XCTAssertEqual(InputAnswer(text: "t").json(for: [menu]), ["text": "t", "menus": ["place": 2]])
     }
 
     func testFractionMustBeBetweenZeroAndOne() {

@@ -105,11 +105,24 @@ export interface UI {
   choose<T extends JSONValue>(items: ChooseItem<T>[], options: { title?: string; multiple: true }): Promise<T[]>
   /** Shows a text field; resolves with what the user typed. */
   input(options?: { title?: string; placeholder?: string; multiline?: boolean }): Promise<string>
+  /** The same with up to 4 pop-up menus under the field. `menus` of the answer
+   *  has the picked item's value under each menu's id. */
+  input(options: { title?: string; placeholder?: string; multiline?: boolean; menus: InputMenu[] }):
+    Promise<{ text: string; menus: Record<string, JSONValue> }>
   /** A button under the result. Clicking it calls `actions[action](input, qduo, data)`
    *  as a NEW call (trigger "button"); the current one may be long gone. */
   addButton(button: { title: string; action: string; data?: JSONValue }): void
   /** A system notification. At most 3 per call. */
   notify(title: string, body?: string): void
+}
+
+export interface InputMenu {
+  id: string
+  title: string
+  /** An item's subtitle is shown after its title while the menu is open. */
+  items: ChooseItem[]
+  /** Index of the item picked to begin with; the first when left out. */
+  selected?: number
 }
 
 export interface ChooseItem<T extends JSONValue = JSONValue> {

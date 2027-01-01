@@ -105,7 +105,7 @@ final class FakeServices: HostServices {
     var buttons: [(CallID, String, String, JSONValue?)] = []
     var notifications: [(CallID, String, String?)] = []
     var chooseReplies: [(Result<[JSONValue], RPCError>) -> Void] = []
-    var inputReplies: [(Result<String, RPCError>) -> Void] = []
+    var inputReplies: [(Result<InputAnswer, RPCError>) -> Void] = []
     var effects: [(Effect, CallID)] = []
     var effectResult: Result<Void, RPCError> = .success(())
     var aiRequests: [(AIRequest, Bool, CallID)] = []
@@ -122,8 +122,8 @@ final class FakeServices: HostServices {
     func notify(_ call: CallID, title: String, body: String?) { notifications.append((call, title, body)) }
     func choose(_ call: CallID, title: String?, items: [ChooseItem], multiple: Bool,
                 reply: @escaping (Result<[JSONValue], RPCError>) -> Void) { chooseReplies.append(reply) }
-    func input(_ call: CallID, title: String?, placeholder: String?, multiline: Bool,
-               reply: @escaping (Result<String, RPCError>) -> Void) { inputReplies.append(reply) }
+    func input(_ call: CallID, title: String?, placeholder: String?, multiline: Bool, menus: [InputMenu],
+               reply: @escaping (Result<InputAnswer, RPCError>) -> Void) { inputReplies.append(reply) }
     func perform(_ effect: Effect, for call: CallID, reply: @escaping (Result<Void, RPCError>) -> Void) {
         effects.append((effect, call)); reply(effectResult)
     }

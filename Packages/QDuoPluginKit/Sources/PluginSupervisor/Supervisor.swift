@@ -19,8 +19,8 @@ public protocol HostServices: AnyObject {
     /// `.interfaceClosed` when the user closes the panel.
     func choose(_ call: CallID, title: String?, items: [ChooseItem], multiple: Bool,
                 reply: @escaping (Result<[JSONValue], RPCError>) -> Void)
-    func input(_ call: CallID, title: String?, placeholder: String?, multiline: Bool,
-               reply: @escaping (Result<String, RPCError>) -> Void)
+    func input(_ call: CallID, title: String?, placeholder: String?, multiline: Bool, menus: [InputMenu],
+               reply: @escaping (Result<InputAnswer, RPCError>) -> Void)
 
     // Effects (already permission-checked)
     func perform(_ effect: Effect, for call: CallID, reply: @escaping (Result<Void, RPCError>) -> Void)
@@ -705,9 +705,9 @@ public final class PluginSupervisor {
                 self.services.choose(c, title: title, items: items, multiple: multiple) { done($0.map(JSONValue.array)) }
                 return nil
             }
-        case .uiInput(let c, let title, let placeholder, let multiline):
+        case .uiInput(let c, let title, let placeholder, let multiline, let menus):
             wait(call!, id!) { done in
-                self.services.input(c, title: title, placeholder: placeholder, multiline: multiline) { done($0.map(JSONValue.string)) }
+                self.services.input(c, title: title, placeholder: placeholder, multiline: multiline, menus: menus) { done($0.map { $0.json(for: menus) }) }
                 return nil
             }
         case .effectCopy(let c, let text): effect(.copy(text), c, answer)

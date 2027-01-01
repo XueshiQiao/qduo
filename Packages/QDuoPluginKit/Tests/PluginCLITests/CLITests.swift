@@ -38,7 +38,7 @@ final class CommandParsingTests: XCTestCase {
 
     func testRunOptions() throws {
         let args = ["run", "./p", "translate", "--text", "hello world", "--context", #"{"app":{"bundleID":"a.b","name":"B"}}"#,
-                    "--data", #"{"n":1}"#, "--choose", "0", "--choose", "2", "--input", "more", "--ai-reply", "A", "--ai-reply", "B",
+                    "--data", #"{"n":1}"#, "--choose", "0", "--choose", "2", "--input", "more", "--pick", "place=2", "--ai-reply", "A", "--ai-reply", "B",
                     "--fake-secret", "apiKey=test", "--fake-secret", "other=x=y", "--timeout", "30"]
         guard case .run(let o) = try PluginCommand.parse(args).get().command else { return XCTFail() }
         XCTAssertEqual(o.folder, "./p")
@@ -48,6 +48,7 @@ final class CommandParsingTests: XCTestCase {
         XCTAssertEqual(o.data, ["n": 1])
         XCTAssertEqual(o.chooseAnswers, [0, 2])
         XCTAssertEqual(o.inputAnswers, ["more"])
+        XCTAssertEqual(o.menuPicks, ["place": 2])
         XCTAssertEqual(o.aiReplies, ["A", "B"])
         XCTAssertEqual(o.fakeSecrets, ["apiKey": "test", "other": "x=y"])
         XCTAssertEqual(o.timeout, 30)
@@ -276,11 +277,25 @@ final class ScriptedServicesTests: XCTestCase {
 
     func testInputAnswers() {
         let s = services { $0.inputAnswers = ["x"] }
-        var got: [Result<String, RPCError>] = []
-        s.input(CallID("c"), title: nil, placeholder: nil, multiline: false) { got.append($0) }
-        s.input(CallID("c"), title: nil, placeholder: nil, multiline: false) { got.append($0) }
-        XCTAssertEqual(try got[0].get(), "x")
+        var got: [Result<InputAnswer, RPCError>] = []
+        s.input(CallID("c"), title: nil, placeholder: nil, multiline: false, menus: []) { got.append($0) }
+        s.input(CallID("c"), title: nil, placeholder: nil, multiline: false, menus: []) { got.append($0) }
+        XCTAssertEqual(try got[0].get(), InputAnswer(text: "x"))
         guard case .failure = got[1] else { return XCTFail() }
+    }
+
+    func testInputMenusStandAsPickedOrAsSet() {
+        func item(_ value: JSONValue) -> ChooseItem { ChooseItem(title: "t", subtitle: nil, value: value) }
+        let menus = [InputMenu(id: "place", title: "P", items: [item("a"), item("b")]), InputMenu(id: "who", title: "W", items: [item(1), item(2)], selected: 1)]
+        var got: [Result<InputAnswer, RPCError>] = []
+        let s = services { $0.inputAnswers = ["x"]; $0.menuPicks = ["place": 1] }
+        s.input(CallID("c"), title: nil, placeholder: nil, multiline: false, menus: menus) { got.append($0) }
+        XCTAssertEqual(try got[0].get().json(for: menus), ["text": "x", "menus": ["place": "b", "who": 2]])
+        for wrongPick in [["place": 2], ["nowhere": 0]] {
+            let wrong = services { $0.inputAnswers = ["x"]; $0.menuPicks = wrongPick }
+            wrong.input(CallID("c"), title: nil, placeholder: nil, multiline: false, menus: menus) { got.append($0) }
+            guard case .failure = got.last else { return XCTFail("\(wrongPick)") }
+        }
     }
 
     func testEffectsAreRecordedNotPerformed() {

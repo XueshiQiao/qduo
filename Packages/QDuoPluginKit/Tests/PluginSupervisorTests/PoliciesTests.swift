@@ -116,7 +116,7 @@ final class PermissionGateTests: XCTestCase {
                                  .uiProgress(call: id, message: nil, fraction: nil),
                                  .uiAddButton(call: id, title: "t", action: "a", data: nil),
                                  .uiChoose(call: id, title: nil, items: [ChooseItem(title: "a", subtitle: nil, value: 1)], multiple: false),
-                                 .uiInput(call: id, title: nil, placeholder: nil, multiline: false),
+                                 .uiInput(call: id, title: nil, placeholder: nil, multiline: false, menus: []),
                                  .effectSpeak(call: id, text: "x")] {
             XCTAssertEqual(check(gate(), r, &c), .allow, "\(r)")
         }

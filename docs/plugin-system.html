@@ -252,7 +252,7 @@ com.example.claude-handoff/     ← 进程插件
 <tr><td><code>qduo.ui.append(text)</code>、<code>qduo.ui.set(markdown)</code></td><td>结果面板一边生成一边显示。</td></tr>
 <tr><td><code>qduo.ui.progress(message, fraction?)</code></td><td>面板里显示进度。</td></tr>
 <tr><td><code>await qduo.ui.choose(items, options)</code></td><td>面板里显示一个列表让用户挑，返回用户挑的值；用户关掉面板时抛出「用户取消」。</td></tr>
-<tr><td><code>await qduo.ui.input({ title, placeholder, multiline })</code></td><td>面板里显示一个输入框，返回用户填的文字。比如「交给 Agent 之前补充一句要求」。</td></tr>
+<tr><td><code>await qduo.ui.input({ title, placeholder, multiline, menus })</code></td><td>面板里显示一个输入框，返回用户填的文字。比如「交给 Agent 之前补充一句要求」。给了 <code>menus</code>（最多 4 个下拉框，每个有 <code>id</code>、<code>title</code>、<code>items</code>、<code>selected</code>）时，输入框下面多一排下拉框，返回 <code>{ text, menus }</code>，<code>menus</code> 里是每个下拉框选中的值。</td></tr>
 <tr><td><code>qduo.ui.addButton({ title, action, data })</code></td><td>在结果面板底部加一个按钮。用户点了，就以 <code>data</code> 作为参数，重新调用插件里名叫 <code>action</code> 的函数。这是新的一次调用，不依赖插件进程还活着。</td></tr>
 <tr><td><code>qduo.ui.notify(title, body)</code></td><td>发一条系统通知。长任务做完时常用。一次调用最多 3 条。</td></tr>
 <tr><td><code>qduo.openURL(url, { in: "browser" | "preview" })</code></td><td>打开链接。要打开的协议必须在 <code>permissions.openURL</code> 里逐个写明，网页也一样（写 <code>"https"</code>）：否则一个没有网络权限的插件，可以把选中的文字拼进网址打开，借浏览器发出去，安装弹窗上却什么都没写。<code>file</code> 和 QDuo 自己的 URL scheme 一律拒绝。每次调用最多打开 3 次。</td></tr>

@@ -464,8 +464,8 @@ protocol PluginCallUI: AnyObject {
     func pluginNotify(title: String, body: String?)
     func pluginChoose(title: String?, items: [ChooseItem], multiple: Bool,
                       reply: @escaping (Result<[PluginModel.JSONValue], RPCError>) -> Void)
-    func pluginInput(title: String?, placeholder: String?, multiline: Bool,
-                     reply: @escaping (Result<String, RPCError>) -> Void)
+    func pluginInput(title: String?, placeholder: String?, multiline: Bool, menus: [InputMenu],
+                     reply: @escaping (Result<InputAnswer, RPCError>) -> Void)
     func pluginPerform(_ effect: Effect, reply: @escaping (Result<Void, RPCError>) -> Void)
 }
 

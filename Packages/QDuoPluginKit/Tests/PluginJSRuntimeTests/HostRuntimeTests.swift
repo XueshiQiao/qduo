@@ -233,6 +233,20 @@ final class HostRuntimeCallTests: XCTestCase {
         XCTAssertEqual(result(h, id), .text("2-yes"))
     }
 
+    func testInputMenusGoOutAndComeBack() {
+        let h = HostHarness()
+        _ = h.initialize("""
+        module.exports = { actions: { go: async (input, qduo) => {
+          const a = await qduo.ui.input({ menus: [{ id: 'place', title: 'P', items: [{ title: 'A', value: 'a' }] }] })
+          return `${a.text}-${a.menus.place}`
+        } } }
+        """)
+        let (id, _) = h.run()
+        XCTAssertEqual(h.transport.requests("ui.input").first?.1?.objectValue?["menus"], [["id": "place", "title": "P", "items": [["title": "A", "value": "a"]]]])
+        h.reply("ui.input", ["text": "why", "menus": ["place": "a"]])
+        XCTAssertEqual(result(h, id), .text("why-a"))
+    }
+
     func testUserCancelRejectsTheAwait() {
         let h = HostHarness()
         _ = h.initialize("""

@@ -66,11 +66,11 @@ final class AppPluginServices: HostServices, SupervisorDelegate {
         DispatchQueue.main.async { ui.pluginChoose(title: title, items: items, multiple: multiple, reply: answer) }
     }
 
-    func input(_ call: CallID, title: String?, placeholder: String?, multiline: Bool,
-               reply: @escaping (Result<String, RPCError>) -> Void) {
+    func input(_ call: CallID, title: String?, placeholder: String?, multiline: Bool, menus: [InputMenu],
+               reply: @escaping (Result<InputAnswer, RPCError>) -> Void) {
         guard let ui = uis[call] else { return reply(.failure(RPCError(.interfaceClosed, "the panel is closed"))) }
         let answer = back(reply)
-        DispatchQueue.main.async { ui.pluginInput(title: title, placeholder: placeholder, multiline: multiline, reply: answer) }
+        DispatchQueue.main.async { ui.pluginInput(title: title, placeholder: placeholder, multiline: multiline, menus: menus, reply: answer) }
     }
 
     // MARK: Effects

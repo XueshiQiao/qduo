@@ -104,6 +104,7 @@ public enum PluginCLI {
           validate <folder>         check the manifest, the files and the exports
           run <folder> <action> --text <text|->
               [--context <json>] [--data <json>] [--choose <index>]… [--input <text>]…
+              [--pick <menu>=<index>]…
               [--ai-reply <text>]… | [--ai-live]  [--fake-secret <id=value>]… [--timeout <s>]
           run <folder> --translate <id> --to <lang> [--from <lang>] --text <text>
           run <folder> <action> --when --text <text>
