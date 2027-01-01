@@ -2,16 +2,27 @@ import Foundation
 import PluginModel
 import Conditions
 
-/// The "Recommended" button: a group at a fixed place on the first ring that
-/// holds copies of up to three actions. The actions stay where they are.
+/// The "Recommended" button, at a fixed place on the first ring. It holds copies
+/// of up to three actions; the actions stay where they are.
+///
+///     nothing to recommend → "Recommended", pale; a click does nothing
+///     one                  → that action itself: its name, its icon, and a click
+///                            runs it
+///     two or three         → the first, in the same way; the others unfold from it
 enum SuggestRing {
 
     static let groupID = "qduo.suggest"
 
-    static func group(_ suggestion: Suggestion) -> PopBarActionConfig {
-        var group = PopBarActionConfig(id: groupID, title: L("suggest.group.title"), iconSymbol: "sparkles", kind: .group)
-        group.children = suggestion.actions
-        return group
+    /// Always under the one id: to the ring it is one slice that changes, not one
+    /// that goes and another that comes.
+    static func button(_ suggestion: Suggestion) -> PopBarActionConfig {
+        guard var first = suggestion.actions.first else {
+            return PopBarActionConfig(id: groupID, title: L("suggest.group.title"), iconSymbol: "sparkles", kind: .group)
+        }
+        first.standsForID = first.id
+        first.id = groupID
+        first.children = Array(suggestion.actions.dropFirst())
+        return first
     }
 
     /// The first ring with the button in it. `keepsEmpty`: it is there with
@@ -21,7 +32,7 @@ enum SuggestRing {
                         manifests: [String: PluginManifest]) -> [PopBarActionConfig] {
         let rest = actions.filter { $0.id != groupID && !moves($0, manifests: manifests) }
         if suggestion.actions.isEmpty, !keepsEmpty { return rest }
-        return isLast ? rest + [group(suggestion)] : [group(suggestion)] + rest
+        return isLast ? rest + [button(suggestion)] : [button(suggestion)] + rest
     }
 
     /// An action on the first ring that appears only over its own sort of text
@@ -111,7 +122,6 @@ struct SuggestWorked {
         var added = new.actions.filter { !stay.contains($0.id) }[...]
         var merged = new
         merged.actions = old.actions.compactMap { stay.contains($0.id) ? $0 : added.popFirst() } + added
-        if let best = old.bestID, stay.contains(best) { merged.bestID = best }
         return merged
     }
 }
@@ -139,6 +149,18 @@ enum SuggestBreadth {
 }
 
 extension PopBarActionConfig {
-    /// The "Recommended" button itself.
+    /// The "Recommended" button, whatever is in it.
     var isSuggestGroup: Bool { id == SuggestRing.groupID }
+    /// The "Recommended" button with an action in it.
+    var hasSuggestion: Bool { isSuggestGroup && standsForID != nil }
+
+    /// The action to run for a click on this one.
+    var toRun: PopBarActionConfig {
+        guard let standsForID else { return self }
+        var action = self
+        action.id = standsForID
+        action.standsForID = nil
+        action.children = []
+        return action
+    }
 }

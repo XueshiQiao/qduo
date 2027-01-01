@@ -364,7 +364,7 @@ final class PopBarPanel {
             if !model.style.isWheel { DispatchQueue.main.async { [weak self] in self?.growToTheRight(isNew: false) } }
             return
         }
-        guard !model.style.isWheel, group.hasChildren else { return }
+        guard !model.style.isWheel, group.hasSuggestion else { return }
         guard panel.isVisible else {
             // Known from before, so it came before the bar did, which is placed
             // with it in.

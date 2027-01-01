@@ -51,8 +51,6 @@ final class PopBarPanelModel: ObservableObject {
 
     /// The recommendations are out when the popup appears (ring styles).
     var opensSuggestions = false
-    /// The recommended action the capsule's button names, when one is clear.
-    var headlineID: String?
     /// The pointer is on the "Recommended" button or what it holds.
     var isPointingAtSuggestions = false
 
@@ -299,7 +297,6 @@ struct PopBarContentView: View {
             ForEach(Array(row.enumerated()), id: \.element.id) { index, action in
                 if index > 0 { separator }
                 CapsuleActionButton(action: action, model: model,
-                                    headline: action.isSuggestGroup ? action.children.first { $0.id == model.headlineID } : nil,
                                     iconSize: model.capsuleIconSize, labelSize: model.capsuleLabelSize)
             }
         }
@@ -600,9 +597,6 @@ private struct NoRemoteImageProvider: ImageProvider {
 private struct CapsuleActionButton: View {
     let action: PopBarActionConfig
     let model: PopBarPanelModel
-    /// "Recommended" with one clear favourite: the button carries its name and
-    /// a click runs it. Pointing at it still shows them all.
-    let headline: PopBarActionConfig?
     let iconSize: Double
     let labelSize: Double
     /// Watched so the ink follows a dark/light switch (see `SystemDarkMode`).
@@ -614,8 +608,8 @@ private struct CapsuleActionButton: View {
 
     private var isGroup: Bool { action.hasChildren }
     /// "Recommended" with something in it is lit, and pale with nothing.
-    private var isLit: Bool { action.isSuggestGroup && action.hasChildren }
-    private var isIdle: Bool { action.isSuggestGroup && !action.hasChildren }
+    private var isLit: Bool { action.hasSuggestion }
+    private var isIdle: Bool { action.isSuggestGroup && !action.hasSuggestion }
 
     /// The tile grows with its contents. At the default sizes (15 / 9) it is the
     /// 52 × 40 tile the bar always had.
@@ -627,9 +621,7 @@ private struct CapsuleActionButton: View {
         Button {
             // A group that only unfolds answers a click by opening its dropdown;
             // one that is an action too runs it (issue #16).
-            if let headline {
-                model.onAction?(headline)
-            } else if action.kind != .group {
+            if action.kind != .group {
                 model.onAction?(action)
             } else if isGroup {
                 model.onGroupHover?(action, frame)
@@ -642,11 +634,10 @@ private struct CapsuleActionButton: View {
                 // the caption down — the "高低不一" the bar showed. Pinning the
                 // icon's vertical band keeps every icon at the same position and
                 // every caption on the same baseline, independent of the glyph.
-                // An app's own icon says more than the sparkles.
-                ActionIconView(headline?.iconImage?.hasPrefix(AppIconStore.prefix) == true ? headline ?? action : action, size: iconSize)
+                ActionIconView(action, size: iconSize)
                     .frame(height: iconSlot)
                 HStack(spacing: 2) {
-                    Text(headline?.title ?? action.title)
+                    Text(action.title)
                         .font(.system(size: labelSize, weight: hovering || isLit ? .semibold : .medium))
                         .lineLimit(1)
                     // Marks a group: it opens a dropdown rather than running.
@@ -685,7 +676,7 @@ private struct CapsuleActionButton: View {
         }
         .onHover { inside in
             hovering = inside
-            if action.isSuggestGroup, isGroup { model.isPointingAtSuggestions = inside }
+            if action.hasSuggestion { model.isPointingAtSuggestions = inside }
             if isGroup {
                 if inside { model.onGroupHover?(action, frame) } else { model.onGroupHoverEnd?(action.id) }
             } else if inside {
@@ -694,7 +685,7 @@ private struct CapsuleActionButton: View {
         }
         // A group's name is on the button already, and a tooltip would sit on
         // top of its dropdown.
-        .help(isGroup ? "" : isIdle ? L("suggest.group.empty") : action.title)
+        .help(isGroup ? "" : isIdle ? L("suggest.group.empty") : action.title + (action.suggestReason.map { L("suggest.why.colon") + $0 } ?? ""))
     }
 }
 

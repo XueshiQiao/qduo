@@ -222,6 +222,9 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
     var isSuggested = false
     /// Why it is recommended, and who said so. Only in memory as well.
     var suggestReason: String?
+    /// In the "Recommended" button, which has an id of its own: the id of the
+    /// action it shows. Only in memory.
+    var standsForID: String?
 
     /// Marks an action of any other kind as a group while it has no children
     /// yet (or no longer): without it, a group that was given something to do on

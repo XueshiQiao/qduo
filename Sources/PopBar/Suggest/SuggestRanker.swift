@@ -34,10 +34,9 @@ struct SuggestCandidate: Equatable {
 /// What to recommend for one selection.
 struct Suggestion: Equatable {
     /// At most three, in the order of the action list, so that the same action
-    /// is always in about the same place.
+    /// is always in about the same place. The first is on the button itself: who
+    /// wants another there moves it up in the list.
     var actions: [PopBarActionConfig] = []
-    /// The first choice among them.
-    var bestID: String?
     /// Sure enough to open by itself.
     var isClear = false
 }
@@ -78,7 +77,7 @@ enum SuggestRanker {
         }
         func order(_ index: Int) -> [Int] { [candidates[index].isOffered ? 1 : 0, candidates[index].isSpecific ? 0 : 1, index] }
         let best = single.sorted { order($0).lexicographicallyPrecedes(order($1)) }.prefix(limit)
-        guard let first = best.first else { return Suggestion() }
+        guard !best.isEmpty else { return Suggestion() }
         let chosen = best.sorted().map { candidates[$0] }
         return Suggestion(actions: chosen.map { candidate in
                               var action = candidate.action
@@ -86,7 +85,6 @@ enum SuggestRanker {
                               action.suggestReason = candidate.reason
                               return action
                           },
-                          bestID: candidates[first].action.id,
                           isClear: isWelcome(chosen, in: context))
     }
 

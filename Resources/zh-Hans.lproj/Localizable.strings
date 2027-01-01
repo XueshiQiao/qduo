@@ -1150,7 +1150,7 @@
 "suggest.overview.answer" = "会推荐这 %d 个";
 "suggest.overview.answer.none" = "不会推荐任何动作";
 "suggest.overview.answer.none.detail" = "没有哪个动作的条件适合这段文字。普通的文字本来就该这样。";
-"suggest.overview.answer.many" = "最多出现 3 个，条件越具体的越靠前。";
+"suggest.overview.answer.many" = "最多出现 3 个。在动作列表里排得最靠前的直接显示在那一格，其余的从它旁边展开。";
 "when.regex.brief" = "文字符合特定的格式";
 
 /* Recommendation conditions (issue #41) */
@@ -1166,7 +1166,7 @@
 "suggest.group.title" = "推荐";
 "suggest.group.empty" = "这段文字没有可推荐的动作";
 "suggest.page.enabled" = "弹出时显示「推荐」";
-"suggest.page.enabled.detail" = "多一个「推荐」按钮，里面最多放 3 个条件符合的动作。";
+"suggest.page.enabled.detail" = "第一个符合条件的动作会直接显示在这一格，点一下就执行。另外最多还有 2 个，从它旁边展开。";
 "suggest.page.position" = "位置";
 "suggest.page.position.first" = "最前面";
 "suggest.page.position.last" = "最后面";

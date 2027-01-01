@@ -152,10 +152,7 @@ enum SuggestSelfTest {
         panel.refreshActions(actions)
         try? await Task.sleep(nanoseconds: 1_000_000_000)
         guard let old = panel.frameOnScreen, let before = picture() else { print("FAIL the bar did not open"); return false }
-        var group = PopBarActionConfig(title: "推荐", iconSymbol: "sparkles", kind: .group)
-        group.id = SuggestRing.group(Suggestion()).id
-        group.children = [DefaultActions.openURL("豆瓣评分", "film", "https://www.douban.com/search?q={text}")]
-        panel.replaceSuggestions(group)
+        panel.replaceSuggestions(SuggestRing.button(Suggestion(actions: [DefaultActions.openURL("豆瓣评分", "film", "https://www.douban.com/search?q={text}")])))
         // At once, not a pass later: a frame in between would be seen as a jump.
         let new = panel.frameOnScreen ?? .zero
         let after = picture()
@@ -205,12 +202,13 @@ enum SuggestSelfTest {
             try? await Task.sleep(nanoseconds: 300_000_000)
             shoot("before")
             let before = worked.suggestion.actions.map(\.id)
-            session.add(worked.questions.mapValues { $0 == L("suggest.builtin.appointment") || text.count < 9 ? 0.99 : 0 }, to: worked)
+            session.add(worked.questions.mapValues { (name == "empty" ? $0.contains("电影") : $0 == L("suggest.builtin.appointment")) ? 0.99 : 0 }, to: worked)
             for step in ["060", "180", "400", "900"] {
                 try? await Task.sleep(nanoseconds: step == "900" ? 500_000_000 : step == "400" ? 220_000_000 : step == "180" ? 120_000_000 : 60_000_000)
                 shoot(step)
             }
-            let after = panel.model.actions.first(where: \.isSuggestGroup)?.children.map(\.id) ?? []
+            let button = panel.model.actions.first(where: \.isSuggestGroup)
+            let after = button.map { [$0.toRun.id] + $0.children.map(\.id) } ?? []
             let isRight = Array(after.prefix(before.count)) == before && after.count >= min(wanted, before.count + 1) && after.count > before.count
             print("\(isRight ? "PASS" : "FAIL") an answer to a ring with \(before.count) recommended: \(after.count) now")
             if !isRight { passed = false }
@@ -253,11 +251,11 @@ enum SuggestSelfTest {
             if let answers = await SuggestEngine.shared.askJev(about: text, for: worked) {
                 jev = ", jev \(Int((ProcessInfo.processInfo.systemUptime - asked) * 1000)) ms " + answers.values.map { String(format: "%.2f", $0) }.joined(separator: "/")
                 worked = worked.answered(answers)
-                if let index = actions.firstIndex(where: \.isSuggestGroup) { actions[index] = SuggestRing.group(worked.suggestion) }
-                else if !worked.suggestion.actions.isEmpty { actions.insert(SuggestRing.group(worked.suggestion), at: 0) }
+                if let index = actions.firstIndex(where: \.isSuggestGroup) { actions[index] = SuggestRing.button(worked.suggestion) }
+                else if !worked.suggestion.actions.isEmpty { actions.insert(SuggestRing.button(worked.suggestion), at: 0) }
             }
             shown[text] = (actions, worked)
-            let names = worked.suggestion.actions.map { $0.title + ($0.id == worked.suggestion.bestID ? "*" : "") }.joined(separator: " / ")
+            let names = worked.suggestion.actions.map(\.title).joined(separator: " / ")
             print("note \(text.prefix(24)) [\(worked.context.textClass)] → \(names.isEmpty ? "nothing" : names)\(worked.suggestion.isClear ? " (opens)" : ""), \(String(format: "%.1f", taken)) ms\(jev)")
             let wanted = names.isEmpty && !PopBarPreferences.style.isWheel ? 0 : 1
             if actions.filter(\.isSuggestGroup).count != wanted { print("FAIL the button"); passed = false }
@@ -266,7 +264,7 @@ enum SuggestSelfTest {
         if await !walk(state: state, report: report) { passed = false }
         if await !late(state: state, report: report) { passed = false }
         for style in PopBarStyle.allCases {
-            for (name, text) in [("word", "serendipity"), ("nothing", "好的，我看一下"), ("file", "~/.config/qduo/config.json"), ("code", "let total = prices.reduce(0, +)\nprint(total)")] {
+            for (name, text) in [("word", "serendipity"), ("one", "霸王别姬"), ("nothing", "好的，我看一下"), ("file", "~/.config/qduo/config.json"), ("code", "let total = prices.reduce(0, +)\nprint(total)")] {
                 guard let (actions, worked) = shown[text] else { continue }
                 let model = PopBarPanelModel()
                 model.loadAppearance()
@@ -274,10 +272,10 @@ enum SuggestSelfTest {
                 model.drawsDonutInline = true
                 model.actions = SuggestRing.placing(worked.suggestion, in: actions, isLast: false, keepsEmpty: style.isWheel, manifests: [:])
                 model.opensSuggestions = worked.suggestion.isClear
-                model.headlineID = worked.suggestion.isClear ? worked.suggestion.bestID : nil
                 render(AnyView(PopBarContentView(model: model).padding(20)), to: report + "/button-\(style.rawValue)-\(name).png")
-                if style == .capsule, !worked.suggestion.actions.isEmpty {
-                    render(AnyView(CapsuleSubmenuView(items: worked.suggestion.actions, model: CapsuleSubmenuModel()).padding(20)),
+                let button = SuggestRing.button(worked.suggestion)
+                if style == .capsule, button.hasChildren {
+                    render(AnyView(CapsuleSubmenuView(items: button.children, lead: button, model: CapsuleSubmenuModel()).padding(20)),
                            to: report + "/dropdown-\(name).png")
                 }
             }

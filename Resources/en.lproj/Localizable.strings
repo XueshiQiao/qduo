@@ -1151,7 +1151,7 @@
 "suggest.overview.answer" = "Would recommend %d";
 "suggest.overview.answer.none" = "Nothing would be recommended";
 "suggest.overview.answer.none.detail" = "No action has a condition that suits this text. For ordinary text that is as it should be.";
-"suggest.overview.answer.many" = "The ring will show three at most: the narrower the condition, the earlier it comes.";
+"suggest.overview.answer.many" = "The popup shows three at most. The one highest in your action list is on the button itself, the others unfold from it.";
 "when.regex.brief" = "the text has a certain form";
 
 /* Recommendation conditions (issue #41) */
@@ -1167,7 +1167,7 @@
 "suggest.group.title" = "For This";
 "suggest.group.empty" = "Nothing to recommend for this text";
 "suggest.page.enabled" = "Show recommendations in the popup";
-"suggest.page.enabled.detail" = "One button that holds up to three actions whose condition suits the selected text.";
+"suggest.page.enabled.detail" = "The first action whose condition suits the selected text takes this place, and a click runs it. Up to two others unfold from it.";
 "suggest.page.position" = "Position";
 "suggest.page.position.first" = "First";
 "suggest.page.position.last" = "Last";

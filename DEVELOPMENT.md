@@ -109,9 +109,13 @@ in `Packages/QDuoPluginKit/Sources/Conditions/TextShape.swift`.
   and no question. Once looked at, rename it to another `open` and have a new
   exam written by somebody else.
 - **The Recommended button** (`SuggestRing`) is put in after every `when`, in
-  `WhenGate`. `SuggestRanker` orders them: the user's own first, then the narrower
-  condition, then the order of the list. It opens by itself for a narrow
-  condition, until forty showings in a month go unused.
+  `WhenGate`. It shows the first recommendation itself, name and icon, and a
+  click runs it; the others unfold from it. Its id stays `qduo.suggest`, the
+  action's own is in `standsForID`, and `toRun` gives the action back. Which
+  three: `SuggestRanker`, the user's own first, then the narrower condition, then
+  the order of the list. They are shown in the order of the list. The others
+  unfold by themselves for a narrow condition, until forty showings in a month
+  go unused.
 - **What the user has not added takes part too** (`ActionCatalog`): every
   template and every action of an installed plugin that has a condition. A new
   action only needs one in
@@ -125,7 +129,8 @@ in `Packages/QDuoPluginKit/Sources/Conditions/TextShape.swift`.
   would run is shown in Finder instead. It is built in because a plugin may
   never open a `file:` address (`URLOpenPolicy`).
 - Every recommendation carries its reason and who judged it (`suggestReason`:
-  a rule or Jev), shown at the bottom of the bar's dropdown.
+  a rule or Jev), shown at the bottom of the bar's dropdown, or as the button's
+  tooltip when there is only one.
 - Of two actions with the same name only one is recommended, the one that needs
   no model first.
 - Plugins that come with QDuo are not put on the ring (`PluginRing.comesWithQDuo`).

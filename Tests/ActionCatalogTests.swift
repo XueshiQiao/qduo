@@ -161,7 +161,7 @@ final class ActionCatalogTests: XCTestCase {
         var translate = DefaultActions.ai("翻译", "x", "p")
         translate.id = "translate"
         translate.children = [DefaultActions.ai("LM", "x", "p")]
-        let usable = NextSteps.usable([SuggestRing.group(Suggestion()), tools, translate, PopBarActionConfig(title: "设置", iconSymbol: "x", kind: .settings)])
+        let usable = NextSteps.usable([SuggestRing.button(Suggestion()), tools, translate, PopBarActionConfig(title: "设置", iconSymbol: "x", kind: .settings)])
         XCTAssertEqual(usable.map(\.title), ["工具", "翻译"])
         XCTAssertEqual(usable[0].children.map(\.title), ["大写"])
         XCTAssertEqual(NextOffer(input: "x", all: usable, openGroupID: "translate").openActions.map(\.title), ["翻译", "LM"], "a group that runs is in it itself")

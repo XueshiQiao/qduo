@@ -423,7 +423,7 @@ struct WheelActionsView: View {
         // a model answered.
         .onChange(of: suggestionCue) { cue in
             guard let group = cue.group else { return }
-            if cue.opens {
+            if cue.opens, group.hasChildren {
                 openByItself(cue)
             } else if group.hasChildren, hovered == group.id {
                 openSubmenu(for: group, mid: middle(of: cue.index, count: cue.count))
@@ -1376,7 +1376,7 @@ struct WheelActionsView: View {
         case .parent(let i):
             guard actions.indices.contains(i) else { return }
             let action = actions[i]
-            onPointAtSuggestions(action.isSuggestGroup && action.hasChildren)
+            onPointAtSuggestions(action.hasSuggestion)
             // Cutting the corner toward a child: this slice is on the way, not the
             // destination. Leave everything as it is.
             if isPassingThrough(action.id) {
@@ -1608,8 +1608,8 @@ struct WheelActionsView: View {
     private var hasSubmenus: Bool { actions.contains { $0.hasChildren || $0.isSuggestGroup } }
 
     /// "Recommended" is lit with something in it, and pale with nothing.
-    private func isLit(_ action: PopBarActionConfig) -> Bool { action.isSuggestGroup && action.hasChildren }
-    private func shown(_ action: PopBarActionConfig) -> Double { action.isSuggestGroup && !action.hasChildren ? 0.35 : 1 }
+    private func isLit(_ action: PopBarActionConfig) -> Bool { action.hasSuggestion }
+    private func shown(_ action: PopBarActionConfig) -> Double { action.isSuggestGroup && !action.hasSuggestion ? 0.35 : 1 }
 
     /// The square the wheel draws into — wide enough for the submenu whenever any
     /// action owns one (see `WheelLayout.expandedDiameter` for why it is not resized

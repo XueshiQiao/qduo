@@ -129,7 +129,6 @@ final class PopBarSession {
         jevTask = nil
         panel.model.isPointingAtSuggestions = false
         panel.model.opensSuggestions = new?.suggestion.isClear ?? false
-        panel.model.headlineID = new?.suggestion.isClear == true ? new?.suggestion.bestID : nil
         askedAt = nil
         if let new, SuggestEngine.shared.canAskJev, !new.questions.isEmpty { askJev(about: new) }
     }
@@ -164,10 +163,7 @@ final class PopBarSession {
         PopupCounter.add(recommended: answered.fittingIDs.filter { !asked.fittingIDs.contains($0) }, origin: origin)
         worked = answered
         model.opensSuggestions = answered.suggestion.isClear
-        // The name on the bar's button changes only where there was none: a longer
-        // one would push the buttons after it.
-        if asked.suggestion.actions.isEmpty { model.headlineID = answered.suggestion.isClear ? answered.suggestion.bestID : nil }
-        panel.replaceSuggestions(SuggestRing.group(answered.suggestion))
+        panel.replaceSuggestions(SuggestRing.button(answered.suggestion))
     }
 
     /// Show (or recycle) this window's capsule in its `.actions` phase, anchored at
@@ -389,8 +385,9 @@ final class PopBarSession {
     /// never cancelled by a selection or action in another window.
     ///
     /// `result`: run on this, a result, instead of the selection.
-    func runAction(_ action: PopBarActionConfig, on result: String? = nil, pluginData: PluginModel.JSONValue? = nil,
+    func runAction(_ picked: PopBarActionConfig, on result: String? = nil, pluginData: PluginModel.JSONValue? = nil,
                    pluginTrigger: PluginContext.Trigger? = nil) {
+        let action = picked.toRun
         if let worked {
             let place = worked.suggestion.actions.firstIndex { $0.id == action.id }.map { "\($0 + 1)" } ?? "none"
             Self.log.info("picked from \(action.isSuggested ? "recommended" : "the list"); recommended \(worked.suggestion.actions.count), this one: \(place), opened by itself: \(worked.suggestion.isClear), text \(worked.context.textClass)"

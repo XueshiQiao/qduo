@@ -24,7 +24,6 @@ final class SuggestRankerTests: XCTestCase {
         let found = pick([candidate("sum", .doesNotFit), candidate("word", .fits), candidate("any", .general), candidate("film", .needsModel),
                           candidate("late", .cannotTell), candidate("off", .never)])
         XCTAssertEqual(found.actions.map(\.id), ["word"])
-        XCTAssertEqual(found.bestID, "word")
         XCTAssertTrue(found.isClear)
         XCTAssertTrue(found.actions[0].isSuggested)
     }
@@ -52,7 +51,7 @@ final class SuggestRankerTests: XCTestCase {
     }
 
     func testOnesOwnComeBeforeOnesNotAdded() {
-        XCTAssertEqual(pick([candidate("theirs", .fits, isOffered: true), candidate("own", .fits)]).bestID, "own")
+        XCTAssertEqual(pick([candidate("a", .fits), candidate("b", .fits), candidate("c", .fits, isSpecific: false), candidate("theirs", .fits, isOffered: true)]).actions.map(\.id), ["a", "b", "c"])
     }
 
     func testItStopsOpeningByItselfWhenNobodyClicks() {
@@ -116,14 +115,29 @@ final class SuggestRankerTests: XCTestCase {
         XCTAssertTrue(found.suggestion.isClear)
         let placed = SuggestRing.placing(found.suggestion, in: ring, isLast: false, keepsEmpty: true, manifests: [:])
         XCTAssertEqual(placed.map(\.id), [SuggestRing.groupID, "outer", "group"])
-        XCTAssertEqual(placed[0].children.map(\.id), ["word"])
+        XCTAssertEqual([placed[0].title, placed[0].iconSymbol], [ring[1].children[0].title, ring[1].children[0].iconSymbol], "the action itself is on the button")
+        XCTAssertTrue(placed[0].children.isEmpty, "one alone unfolds nothing")
         XCTAssertEqual(placed[2].children.count, 2, "a copy: the action stays in its group")
+    }
+
+    func testTheFirstIsOnTheButtonAndTheOthersUnfoldFromIt() {
+        let found = pick([candidate("a", .fits), candidate("b", .fits), candidate("c", .fits)])
+        let button = SuggestRing.button(found)
+        XCTAssertEqual(button.id, SuggestRing.groupID)
+        XCTAssertTrue(button.hasSuggestion)
+        XCTAssertEqual(button.children.map(\.id), ["b", "c"])
+        XCTAssertEqual(button.toRun, found.actions[0], "a click runs, and the history gets, the action itself")
+        XCTAssertEqual(button.children[0].toRun, found.actions[1])
+        let text = String(decoding: try! JSONEncoder().encode(button), as: UTF8.self)
+        XCTAssertFalse(text.contains("standsFor"))
     }
 
     func testTheButtonKeepsItsPlaceWithNothingInIt() {
         let placed = SuggestRing.placing(worked("今天下午开会", ring).suggestion, in: ring, isLast: true, keepsEmpty: true, manifests: [:])
         XCTAssertEqual(placed.map(\.id), ["outer", "group", SuggestRing.groupID])
         XCTAssertTrue(placed[2].children.isEmpty)
+        XCTAssertFalse(placed[2].hasSuggestion)
+        XCTAssertEqual(placed[2].kind, .group, "a click has nothing to run")
     }
 
     func testOnTheCapsuleAnEmptyButtonIsNotThere() {
@@ -148,7 +162,7 @@ final class SuggestRankerTests: XCTestCase {
         XCTAssertEqual(asked.questions, ["film": "一部电影的名字"])
         let answered = asked.answered(["film": 0.95]).suggestion
         XCTAssertEqual(answered.actions.map(\.id), asked.suggestion.actions.map(\.id) + ["film"])
-        XCTAssertEqual(answered.bestID, asked.suggestion.bestID, "the first choice is on the bar's button and stays")
+        XCTAssertEqual(SuggestRing.button(answered).title, SuggestRing.button(asked.suggestion).title, "what is on the button stays there")
         XCTAssertEqual(asked.answered(["film": 0.3]).suggestion, asked.suggestion)
     }
 
