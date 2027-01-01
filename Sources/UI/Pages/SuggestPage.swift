@@ -89,11 +89,7 @@ struct SuggestPage: View {
     @ViewBuilder
     private var jev: some View {
         Toggle(isOn: setting(\.asksJev)) {
-            VStack(alignment: .leading, spacing: 2) {
-                iconLabel("brain", .purple, L("suggest.jev.title"))
-                Text(L("suggest.jev.detail")).font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            featureLabel("brain", .purple, L("suggest.jev.title"), L("suggest.jev.detail"))
         }
         if SuggestPreferences.asksJev {
             HStack {
