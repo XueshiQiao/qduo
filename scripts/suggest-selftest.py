@@ -5,8 +5,9 @@ made-up actions, each rule is asked about texts the model never saw, and the
 editor and the Actions page are drawn to pictures.
 
 It runs isolated, like scripts/plugin-selftest.sh: with a copy of your config
-(for the AI model settings) holding only the actions below. Your config file and a
-running QDuo are not touched; the script checks the file afterwards.
+(for the AI model settings) holding only the actions below, and a history of its
+own. Your config file, your history and a running QDuo are not touched; the script
+checks the config file afterwards.
 
 Usage: scripts/suggest-selftest.py <QDuo-Debug.app> [report folder]
 """
@@ -58,7 +59,8 @@ def main() -> int:
         (root_dir / "config").mkdir()
         (root_dir / "config/config.json").write_text(json.dumps(isolated_config(), ensure_ascii=False, indent=2))
         finished_run = subprocess.run([str(executable_path), "--suggest-selftest", str(report_dir)],
-                                      env={**os.environ, "QDUO_SELFTEST_ROOT": str(root_dir)},
+                                      env={**os.environ, "QDUO_SELFTEST_ROOT": str(root_dir),
+                                           "QDUO_HISTORY_DB": str(root_dir / "history.sqlite")},
                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=TIME_LIMIT_SECONDS)
     finally:
         shutil.rmtree(root_dir, ignore_errors=True)

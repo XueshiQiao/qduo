@@ -15,6 +15,8 @@ struct ActionsPage: View {
     /// Where the action in the editor came from, for analytics: set when a new
     /// one is opened, nil when an existing one is.
     @State private var editingSource: Analytics.ActionSource?
+    /// Runs of the last month by action id, for the hints at the top.
+    @State private var runCounts: [String: Int] = [:]
     @State private var previewFallback = PopBarPreferences.previewFallbackToSearch
     @State private var previewEngine = PopBarPreferences.previewSearchEngine
     @ObservedObject private var aiTip = AISetupTipStore.shared
@@ -45,7 +47,7 @@ struct ActionsPage: View {
                         })
                 }
             }
-            TidyHintSection(actions: actions)
+            TidyHintSection(actions: actions, counts: runCounts)
             actionsSection
             // Only shown once such an action exists — a setting for a feature you
             // are not using is noise.
@@ -53,6 +55,10 @@ struct ActionsPage: View {
             SuggestPageSection(actions: actions, llm: llm)
         }
         .formStyle(.grouped)
+        .task { runCounts = await TidyHintSection.loadCounts() }
+        .onReceive(NotificationCenter.default.publisher(for: .historyDidChange)) { _ in
+            Task { runCounts = await TidyHintSection.loadCounts() }
+        }
         .navigationTitle(L("page.actions"))
         .toolbar {
             ToolbarItem {

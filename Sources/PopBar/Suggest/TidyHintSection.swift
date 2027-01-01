@@ -1,30 +1,29 @@
 import SwiftUI
 
 /// The hints at the top of the Actions page; nothing when there are none.
+///
+/// `counts` comes from the page (`loadCounts`), which is always there: a section
+/// with nothing in it never appears, so it cannot start its own loading.
 struct TidyHintSection: View {
 
     @ObservedObject var actions: ActionStore
-    @State private var counts: [String: Int] = [:]
+    let counts: [String: Int]
     @State private var dismissed = Set(UserDefaults.standard.stringArray(forKey: Self.dismissedKey) ?? [])
 
     private static let dismissedKey = "suggest.dismissedTidyHints"
 
     var body: some View {
         let hints = TidyHint.find(in: actions.actions, counts: counts, dismissed: dismissed)
-        Group {
-            if !hints.isEmpty {
-                Section(L("tidy.header")) {
-                    ForEach(hints) { hint in row(hint) }
-                }
+        if !hints.isEmpty {
+            Section(L("tidy.header")) {
+                ForEach(hints) { hint in row(hint) }
             }
         }
-        .task { await load() }
-        .onReceive(NotificationCenter.default.publisher(for: .historyDidChange)) { _ in Task { await load() } }
     }
 
-    private func load() async {
-        guard HistoryPreferences.enabled else { counts = [:]; return }
-        counts = await HistoryStore.shared.actionCounts(since: Date().addingTimeInterval(-Double(TidyHint.days) * 86_400))
+    static func loadCounts() async -> [String: Int] {
+        guard HistoryPreferences.enabled else { return [:] }
+        return await HistoryStore.shared.actionCounts(since: Date().addingTimeInterval(-Double(TidyHint.days) * 86_400))
     }
 
     private func row(_ hint: TidyHint) -> some View {

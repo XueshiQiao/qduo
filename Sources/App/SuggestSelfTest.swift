@@ -59,6 +59,7 @@ enum SuggestSelfTest {
     }
 
     private static func steps(state: AppState, report: String) async -> Bool {
+        favourInHistory("t5")
         drawPages(state: state, report: report)
         guard let config = state.llm.defaultConfig() else { print("FAIL no default model with a key"); return false }
         print("note model \(config.provider) / \(config.model)")
@@ -113,6 +114,18 @@ enum SuggestSelfTest {
         return SuggestJudge.verdict(.fits(suggest), facts: AppSelectionFacts(text: text, appBundleID: nil, linkHint: false, isEditable: true),
                                     evaluator: ConditionEvaluator(now: clock, regex: TimedRegexMatcher(now: clock, onFirstTimeout: { _ in })),
                                     deadline: clock() + 0.5)
+    }
+
+    /// Twenty runs of an action inside a group, so the page has a hint to draw.
+    /// Only into a history of the self-test's own.
+    private static func favourInHistory(_ id: String) {
+        guard ProcessInfo.processInfo.environment["QDUO_HISTORY_DB"] != nil else { return }
+        for minute in 0..<20 {
+            HistoryStore.shared.insert(HistoryRecord(
+                createdAt: Date().addingTimeInterval(-60 * Double(minute)), trigger: "selection", appBundleID: nil, appName: nil,
+                actionID: id, actionKind: "transform", actionTitle: "x", actionSymbol: "x", actionJSON: "{}", category: "text",
+                input: "x", outcomeType: "text", output: "x", extras: [:], deliverMode: nil, delivered: nil, status: "ok"))
+        }
     }
 
     // MARK: - Pictures
