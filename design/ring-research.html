@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QDuo · 两级菜单设计研究</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.72 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#f9f9f7;color:#202638}main{max-width:1120px;margin:0 auto;padding:35px 34px 80px}h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4vw,44px);letter-spacing:-1.5px;line-height:1.22;margin:20px 0 13px}h2{font-size:25px;letter-spacing:-.6px;line-height:1.35;margin:44px 0 10px}h3{font-size:16px}p{color:#50596c}header{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#6a7180;border-bottom:1px solid #d9dce3;padding-bottom:14px}header strong{font-size:18px;color:#1777dc;letter-spacing:-.4px}a{color:#125fc0;text-decoration:none}a:hover{text-decoration:underline}header a{margin-left:16px}section{scroll-margin-top:16px}.intro{max-width:880px;font-size:16px}.pair{margin:26px 0 16px;display:grid;grid-template-columns:1fr 1fr;background:radial-gradient(ellipse at 14% 0,#ffefdc,transparent 64%),radial-gradient(ellipse at 80% 95%,#bce5e9,transparent 50%),linear-gradient(145deg,#e9eaf7,#c4d2f9);border-radius:23px;overflow:hidden}.pair figure{margin:0;min-width:0;padding:14px 10px 0;text-align:center}.pair figure+figure{border-left:1px solid #ffffffd9}.pair figcaption{font-size:13px;font-weight:590;color:#48536a}.pair svg{width:100%;display:block;max-height:392px}.pair text{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;text-anchor:middle}.pair .sample{font-family:"Songti SC",serif;font-size:17px}
+.points{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin:20px 0}.points p{margin-top:5px;font-size:14px}
+.graph{display:grid;grid-template-columns:1fr 1fr;background:#20283b;color:white;border-radius:20px;padding:20px 8px 6px;margin:18px 0 12px;text-align:center;font-size:14px}.graph svg{display:block;width:100%;max-height:243px}.graph small{font-size:12px;color:#c5cde0}small{font-size:13px;color:#606a7a}ul{padding:0;list-style:none}li{display:grid;grid-template-columns:1fr 2fr 2fr;gap:26px;padding:19px 0;border-top:1px solid #d9dce3;break-inside:avoid}li p{font-size:14px}li a{display:inline-block;font-size:12px;margin-right:11px}li h3{line-height:1.5;margin-bottom:4px}.listTitle{display:grid;grid-template-columns:1fr 2fr 2fr;gap:26px;color:#616b80;margin:26px 0 0;font-size:13px}.listTitle+ul{margin-top:8px}.rule{padding-left:15px;border-left:3px solid #4385f8;margin:18px 0}.rule p{font-size:14px}.note{border-top:1px solid #ddd;padding-top:17px;font-size:13px}strong{font-weight:630}
+@media(max-width:740px){main{padding:18px 16px 50px}.pair,.graph,.points,li{grid-template-columns:1fr}.pair figure+figure{border-top:1px solid white;border-left:0}li{gap:6px}.listTitle{display:none}.graph{gap:10px}h2{font-size:21px;margin-top:32px}header a{margin-left:9px}li p:last-child{color:#1c4c8b}.points{gap:12px}}@media print{body{print-color-adjust:exact}section,.pair,.graph{break-inside:avoid}header nav{display:none}}
+</style>
+<main>
+<header><strong>QDuo</strong><nav><a href="#paths">鼠标路径</a><a href="#rings">圆环案例</a><a href="#others">跨类参考</a></nav></header>
+<h1>一级找动作，二级看差别</h1>
+<p class="intro">最值得保留的是 QDuo 自己的二级圆弧。它展开时，用户还看得见自己刚选的分组。下一步可以把父项的状态、子项的全名和结果去向同时说清楚，让选中的那一行继续可读。</p>
+<section>
+<div class="pair">
+<figure><figcaption>选中一行文字，先看一级动作</figcaption><svg viewBox="-219 -230 438 380" id="startView"></svg></figure>
+<figure><figcaption>展开「润色」，指向「保留术语」</figcaption><svg viewBox="-219 -230 438 380" id="endView"></svg></figure>
+</div>
+<div class="points">
+<div><h3>一级保留短名</h3><p>有二级的动作，在外沿给一个向外的提示。鼠标移入整个分组就能展开，不用瞄准箭头。</p></div>
+<div><h3>父项和子项有不同的高亮</h3><p>父项只留蓝色文字和短弧。二级连成一片，指针所在的那一项才填满蓝色。</p></div>
+<div><h3>长说明留在弧外</h3><p>只为当前子项显示全名和去向。说明不接收点击，不能盖住别的动作。空间不够时移到空闲一侧。</p></div>
+</div>
+<p><small>这是把调研结果画在一起的静态提案。双弧适合一行文字。选区跨行、贴边或位置不明时，保留整环的布局选择。上一版双弧移动过几个动作，正式使用前需要验证换位置带来的代价。</small></p>
+</section>
+<section id="paths">
+<h2>为什么五个子动作值得单独测试</h2>
+<p>用现有完整圆环的默认尺寸，让鼠标从分组中心直奔最右边的子动作。两张图只改变了子动作数量。淡蓝色是原来的分组，虚线是它和相邻动作之间的边界。</p>
+<div class="graph"><div><strong>四项 · 先走出主环</strong><svg id="fourView" viewBox="-195 -188 390 202"></svg></div><div><strong>五项 · 先穿过相邻扇区</strong><svg id="fiveView" viewBox="-195 -188 390 202"></svg></div></div>
+<p>一级七等分。主环外半径为 114 pt，指针从 84 pt 处出发。二级中心半径为 146 pt，每个子动作占 60 pt 弧长。四项时，直线在距圆心约 116.6 pt 处越过边界，刚好进入两圈之间的空隙。五项时，交点移到约 100.2 pt，仍在主环里。</p>
+<div class="rule"><p>这条线只表示几何路径。QDuo 已经会判断鼠标是否在向外移动，避免斜穿相邻动作时切走菜单。起点、速度、转弯和停顿都会影响结果。把常用项放在分组正前方，五项以上优先测两端，暂不设数量上限。</p></div>
+<small>尺寸取自 WheelActionsView.swift 和 WheelSubmenu.swift。图中把父项转到正上方，计算对象是现有完整圆环，不能直接套到上面的双弧。</small>
+</section>
+<section>
+<h2>AI 怎样进入这个菜单</h2>
+<p>在「润色」里没找到想要的写法，可以点「自定义」，写下“保留英文功能名，改成自然的中文”。先用选中的这句话试一次，看到结果再决定要不要存进「润色」。如果只是想用这一次，复制或替换就结束。</p>
+<div class="rule"><p>鼠标经过时只显示已知的动作信息，不上传原文。需要模型处理时，点选后再调用。生成插件时先看它要执行的步骤和权限，再决定是否安装。新动作默认进当前分组，不挪动用户已有的一级位置。</p></div>
+</section>
+<section><h2>上次四个方向，我会怎样排优先级</h2>
+<div class="rule">
+<p><strong>先改现有玻璃圆环。</strong> 它能保留用户已经记住的方向。优先加上长命令的完整说明，并拉开父项与子项的高亮差异。即使最后不换造型，这两处也有用。</p>
+<p><strong>新造型先试双弧。</strong> 它直接让开单行选区。要测的是相同七个动作在方向变动之后，用户是否还能快速选中，且外弧在不同位置能否继续避开正文。</p>
+<p><strong>分瓣作为备选。</strong> 独立扇区边界清楚，保留短名后可以同整环对比。原来的纯图标版会把辨认相似动作的负担留给用户。</p>
+<p><strong>悬浮半环暂缓。</strong> 上一版只摆了五项，另外三版有七项，不能直接把视觉上更轻归功于造型。先统一动作数、文字和可点击范围再比。</p>
+</div></section>
+<section id="rings"><h2>九组圆环和弧形工具</h2><p>下表把实际看到的细节和给 QDuo 的建议分开。原图链接会打开来源网站，部分是历史版本。</p></section>
+<section id="others"><h2>十三个跨类参考</h2><p>判断标准一样。能否少挡原文，能否看懂下一步，能否分清临时预览与真正执行，长名称是否还读得完。</p></section>
+<section><h2>什么结果会让我改变建议</h2>
+<p>用相同的七个动作和同一段文字，对比现有整环与双弧。分别测单行、三行、屏幕边缘和长插件名。先让第一次使用的人找分组，再让用熟的人从主环斜移到二级两端，记录误切分组次数、首次点对所需时间和原文遮挡。若双弧少挡字但常让人找错方向，就把它留作可选外观。</p>
+</section>
+<p class="note">依据公开界面截图、官方说明、演示画面和 QDuo 项目里的截图与菜单代码。这里没有安装或实操第三方软件，也没有把演示图当成用户测试。文中提到的参数来自当前代码默认值。图稿与建议没有改变 App 行为。</p>
+</main>
+<script>
+const iconPaths = {
+  复制:'M9 8h10q2 0 2 2v10q0 2-2 2H9q-2 0-2-2V10q0-2 2-2ZM4 16q-1 0-1-2V4q0-2 2-2h10q2 0 2 2v1',
+  翻译:'M3 3h13q2 0 2 2v9q0 2-2 2h-5l-4 4v-4H4q-2 0-2-2V5q0-2 2-2M7 13l3-7 3 7m-5-2h4m9-3v9q0 2-2 2h-1v3l-4-3h-2',
+  润色:'m3 18 11-11 3 3L6 21H3Zm8-8 3 3m5-11v5m-2.5-2.5h5M6 4v5M3.5 6.5h5M18 15v6m-3-3h6',
+  解释:'M9 17c0-4-4-4.2-4-9a7 7 0 0 1 14 0c0 4.8-4 5-4 9ZM9 20h6m-5 2.5h4',
+  朗读:'M2 9h4l5-4v14l-5-4H2Zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14',
+  搜索:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l6 6',
+  工具:'M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2ZM2 10h20',
+  '问 AI':'M10 4C9 10 8 11 2 12c6 1 7 2 8 9 1-7 2-8 8-9-6-1-7-2-8-8ZM19 1v7m-3.5-3.5h7M18 16v6m-3-3h6',
+  网页:'M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0Zm-6-4-2.5 5.5L8 16l2.5-5.5Z',
+  设置:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+  简体:'M12 2v20M3 6h18v10H3Z',
+  英文:'M3 20 10 3h2l7 17M6 14h10',
+  日文:'M5 3h14v18H5ZM5 12h14',
+  对照:'M3 4h18v16H3ZM12 4v16M6 9h3m-3 4h3m6-4h3m-3 4h3',
+  精简:'M3 4h18M3 9h11M3 14h15M3 19h8',
+  正式:'M3 7h18v13H3ZM8 7V4h8v3M3 12q9 4 18 0m-9 1v3',
+  自然:'M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0ZM8 14q4 5 8 0M9 8v2m6-2v2',
+  纠错:'M3 13l5 5L21 5',
+  自定义:'M12 3v18M3 12h18',
+  正文:'M3 5h18M3 10h14M3 15h18M3 20h10',
+  壁纸:'M2 4h20v16H2ZM2 17l7-7 5 5 3-3 5 5M17 8h.01',
+  浅色:'M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4',
+  深色:'M21 14A9.5 9.5 0 0 1 10 3a9.6 9.6 0 1 0 11 11Z',
+  提示:'M5 2v18l5-5 4 7 3-1.5-4-7.5h7Z',
+  分瓣:'M12 2v5m0 10v5m10-10h-5M7 12H2m3-7 3.5 3.5m7 7L19 19M5 19l3.5-3.5m7-7L19 5M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0ZM17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0Z',
+  双弧:'M3 8q9-11 18 0M3 16q9 11 18 0M3 12h18',
+  浮珠:'M5 12a2 2 0 1 0-4 0 2 2 0 1 0 4 0Zm9-8a2 2 0 1 0-4 0 2 2 0 1 0 4 0Zm9 8a2 2 0 1 0-4 0 2 2 0 1 0 4 0Zm-9 8a2 2 0 1 0-4 0 2 2 0 1 0 4 0ZM6 6l1-1m10 0 1 1M6 18l1 1m10 0 1-1',
+  玻璃:'M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0ZM17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0ZM22 16q-1 4-6 6'
+};
+
+const caseRows=[
+ [
+  "Kando",
+  "在同一套菜单里，既能看见从父项到子项的连线，也有把名称放在图标外侧的主题。",
+  "把当前一项的全名移到弧外，避免一圈文字互相碰撞。",
+  "https://kando.menu/usage/",
+  "https://kando.menu/_astro/accordion-slide6.jrvKcWrM.webp",
+  "https://kando.menu/_astro/accordion-slide5.Dbu5CRjg.webp"
+ ],
+ [
+  "Logitech Actions Ring",
+  "文件夹打开后，返回图标留在弧内。应用图标沿弧排，名字水平向两侧展开。AI 动作也有自己的分组。",
+  "借水平全名和清楚的父项。QDuo 保留主环，省掉返回按钮。图中有配置界面，不能据此推断运行时的全部交互。",
+  "https://support.logi.com/hc/en-us/articles/17844647906967-Logi-Options-Actions-Ring",
+  "https://www.logitech.com/assets/70074/60/actions_ring_1.jpg",
+  "https://www.logitech.com/content/dam/support/logi-options-plus/actions-ring/add-actions.png"
+ ],
+ [
+  "OneNote 旧版触控菜单",
+  "有子项的命令在外沿另有一段带方向的窄弧，展开后能看到色块和笔宽。",
+  "沿用 QDuo 的分组提示，让它朝向二级展开的位置。整块父项都能触发，不要求点中小箭头。",
+  "https://howtomicrosoftofficetutorials.blogspot.com/2016/12/use-radial-menus-to-display-commands-in.html",
+  "https://2.bp.blogspot.com/-5mMscum2gGc/U_RwNHqgBMI/AAAAAAAASqY/0sAtt315DVM/s1600/OneNote%2BMetro%2BHighlighter%2BRound%2BMenu.png"
+ ],
+ [
+  "Concepts",
+  "选中的笔刷从轮缘突出，笔画和粗细直接画在扇区里。内侧显示当前颜色和参数。",
+  "给确定性文字操作看一小段真实变化，如「hello world → helloWorld」。中文名称保持水平。",
+  "https://concepts.app/en/ios/manual/yourworkspace",
+  "https://cdn.tophatch.com/img/5.0/manual/image53.png"
+ ],
+ [
+  "Apple Pencil Pro",
+  "工具只围住笔尖的一侧。笔刷、橡皮和当前颜色各自保留辨识特征。",
+  "借让开工作区的形状。Mac 上用选区位置决定留白，不照搬手握笔时的方向。",
+  "https://www.apple.com/apple-pencil/",
+  "https://i.gzn.jp/img/2024/05/16/apple-pencil-pro-review/05.jpg"
+ ],
+ [
+  "Procreate QuickMenu",
+  "六个工具虽然围绕中心排列，但每个都是横向文字按钮，长命令仍然可读。",
+  "保留径向选择，同时让长标题横排。六块常驻文字放在文章上太占地方。",
+  "https://help.procreate.com/procreate/handbook/5.4/interface-gestures/quickmenu",
+  "https://cdn.sanity.io/images/skm640rd/production/c2ae8d107b3aac8e9597115fe7ea6731f6dec95e-1000x750.jpg"
+ ],
+ [
+  "Pie Menu",
+  "Figma 版有八瓣，Things 版七瓣，Obsidian 版五瓣。短名称适合圆心，长名称已贴近两侧扇区。",
+  "选中时整瓣着色很清楚。自定义动作只看图标难分辨，默认保留短名。三张图都不能证明它的二级体验。",
+  "https://www.pie-menu.com/",
+  "https://www.pie-menu.com/v2/app-example-obsidian.webp",
+  "https://www.pie-menu.com/v2/app-example-figma.webp",
+  "https://www.pie-menu.com/v2/app-example-things.webp"
+ ],
+ [
+  "Radial",
+  "部分图标旁有小箭头。官方说明进入子菜单会替换当前层。Ask Radial 展开执行步骤，编辑、运行和保存彼此分开。",
+  "借执行前可见的步骤。普通二级动作保留父项，减少回退。",
+  "https://getradial.app/docs/guides/sub-menus",
+  "https://getradial.app/docs/assets/images/radial-styled-8af3ac8c288d9211a3587e0be3812659.webp",
+  "https://getradial.app/"
+ ],
+ [
+  "Pieoneer",
+  "整圈连续，只有指针所在的扇区亮起。中心显示应用名。",
+  "安静的底色和局部高亮值得借。应用图标之间容易辨认，几个相似的改写动作则需要文字。",
+  "https://appahead.studio/apps/pieoneer/",
+  "https://appahead.studio/assets/images/app-screenshots/pieoneer-v1-en-3.png"
+ ],
+ [
+  "Final Cut Pro",
+  "白色播放头保留当前位置，另一条彩色线跟着鼠标浏览素材。",
+  "父分组保留细弧，子动作才用实色。鼠标离开后撤掉临时反馈，不改变默认动作。",
+  "https://support.apple.com/guide/final-cut-pro/skimmer-ver8e3f32f0/mac",
+  "https://help.apple.com/assets/67D9BB6EF3F2DD7E7F074900/67D9BB720309A630C60A4BEA/en_US/c9956079c3f0038d161612531ec8e281.png"
+ ],
+ [
+  "Things 3",
+  "快速录入里查找项目，匹配项下面保留用已输入的字新建项目的入口。",
+  "在「更多」里搜不到合适的动作时，直接拿输入的要求试一次。每个分组都常驻一个加号会浪费位置。",
+  "https://culturedcode.com/things/support/articles/2249437/",
+  "https://culturedcode.com/frozen/2025/11/quickentry-regular-poster.jpg"
+ ],
+ [
+  "Apple 写作工具",
+  "上方可写要求，校对和重写是大按钮，语气与摘要格式分组排列。只读选区不提供替换。",
+  "二级用人能分清的选项，例如「正式」「自然」。把“替换”留给可写回的场景。",
+  "https://support.apple.com/guide/mac-help/writing-tools-write-improve-summarize-mchldcd6c260/mac",
+  "https://help.apple.com/assets/679AD2D1E874AD22770DE1E0/679AD2D56EA7B10C9E01288F/en_GB/198e7ad26e5399e826c470d8bccdfebf.png"
+ ],
+ [
+  "Photoshop",
+  "选区工具条把生成式填充写成文字，几种修改选区的功能收在同一按钮下。",
+  "可以在原位置提示适用的命令。避免每次改排整圈，尤其别把刚要点的按钮换掉。",
+  "https://helpx.adobe.com/photoshop/desktop/get-started/learn-the-basics/boost-workflows-with-the-contextual-task-bar.html",
+  "https://cod.pressbooks.pub/app/uploads/sites/140/2023/01/genfill1-1.jpg"
+ ],
+ [
+  "Dropover",
+  "拖动文件靠近目标时出现一排动作，指向哪一个，暂存区就显示对应的名字。",
+  "选择过程中补充动作全名和去向。保留 QDuo 点击执行的习惯，避免移过按钮就执行。",
+  "https://dropoverapp.com/kb/instant-actions",
+  "https://dropoverapp.com/assets/images/articles/5-2_instant-actions.gif"
+ ],
+ [
+  "Alfred Universal Actions",
+  "一侧是可以搜索的操作，另一侧始终显示被处理的原文。",
+  "二级装不下的插件可进「更多」按名字找，保留输入摘要。常用动作无需经过搜索。",
+  "https://www.alfredapp.com/help/features/universal-actions/",
+  "https://www.alfredapp.com/help/features/universal-actions/universal-actions-text-action.png"
+ ],
+ [
+  "CleanShot X",
+  "小浮窗直接放复制和保存，注释、旋转、另存等再展开。",
+  "完成 AI 处理后，突出复制与替换。翻译前不必把所有去向都列成按钮。",
+  "https://cleanshot.com/features"
+ ],
+ [
+  "Raycast AI",
+  "纠错结果有文字差异提示和粘贴入口。编辑命令时可以单独指定结果去向。",
+  "QDuo 已有对比和写回。可在执行前多显示一句「先对比」或「直接替换」。",
+  "https://manual.raycast.com/ai/ai-commands"
+ ],
+ [
+  "Notion AI",
+  "选区下面接着输入框，生成结果后可以替换或插入到下方。",
+  "自定义要求和长结果需要横向空间，留到选定动作之后。",
+  "https://dorik.com/blog/how-to-use-notion-ai",
+  "https://cdn.cmsfly.com/635bcad9b8a74e0091632998/fixed-spelling-and-grammar-with-notion-ai-ll1aFw.webp"
+ ],
+ [
+  "Linear",
+  "从命令菜单进入状态选择，顶部还写着正在操作的事项，下面只剩同类选项。",
+  "二级只比较同一个问题的不同答案。不要把翻译语言、AI 模型和结果去向混成一排。",
+  "https://linear.app/changelog/2020-05-26-setting-an-issue-s-status",
+  "https://webassets.linear.app/images/ornj730p/production/92f75f4d9ba9c8a606f7e845082b0aad215b2cbf-2193x1359.jpg"
+ ],
+ [
+  "PopClip",
+  "复制和粘贴直接写名称，其他操作用图标。浮条在选中文字上方。",
+  "动作可以有不同的信息量。保留它对原文的避让，一级继续按方向选择。",
+  "https://www.popclip.app/",
+  "https://www.popclip.app/hero-1.png"
+ ],
+ [
+  "Slack",
+  "公开图里可以看到表情分类、搜索和常用回应。只看了消息界面的局部。",
+  "只借少量常用项和完整目录分开的思路。没有足够材料评价它的分组手感。",
+  "https://slack.com/help/articles/4406393601683-Manage-your-emoji-preferences"
+ ],
+ [
+  "macOS 程序坞的文件夹",
+  "旧版设置中能看到扇形、网格和列表选项。此次看到的是设置和列表，扇形展开原图没有加载。",
+  "内容多时可换展示方式。仅凭这张图，我不会推荐它的扇形设计。",
+  "https://support.apple.com/en-au/guide/mac-help/mchl231f08fb/27/mac/27",
+  "https://images.macworld.com/images/weblogs/graphics/131902-stacksmenus1052.jpg"
+ ]
+];
+function addCases(sectionId,caseItems){
+  const allCaseMarkup=caseItems.map(([appName,observation,verdict,...refLinks])=>{
+    const linksMarkup=refLinks.map((refUrl,linkIndex)=>'<a target="_blank" rel="noreferrer" href="'+refUrl+'">'+(linkIndex===0?'来源':refUrl==='https://getradial.app/'?'产品页':('图 '+linkIndex))+' ↗</a>').join('');
+    return '<li><div><h3>'+appName+'</h3>'+linksMarkup+'</div><p>'+observation+'</p><p>'+verdict+'</p></li>';
+  }).join('');
+  document.getElementById(sectionId).insertAdjacentHTML('beforeend','<div class="listTitle"><span>产品与出处</span><span>实际界面与使用说明</span><span>QDuo 可以怎样取舍</span></div><ul>'+allCaseMarkup+'</ul>');
+}
+addCases('rings',caseRows.slice(0,9));
+addCases('others',caseRows.slice(9));
+const polarPoint=(angleDeg,radiusVal)=>[Math.sin(angleDeg*Math.PI/180)*radiusVal,-Math.cos(angleDeg*Math.PI/180)*radiusVal];
+function arcLine(midDeg,spanDeg,radiusVal,lineWidth,lineColor,capName='round'){
+  return '<path d="M'+polarPoint(midDeg-spanDeg/2,radiusVal)+'A'+radiusVal+' '+radiusVal+' 0 0 1 '+polarPoint(midDeg+spanDeg/2,radiusVal)+'" fill="none" stroke="'+lineColor+'" stroke-linecap="'+capName+'" stroke-width="'+lineWidth+'"/>';
+}
+function textIcon(itemName,iconKey,angleDeg,radiusVal,inkColor){
+  const [itemX,itemY]=polarPoint(angleDeg,radiusVal);
+  return '<g transform="translate('+itemX+' '+itemY+')" fill="'+inkColor+'"><path transform="translate(-8.5 -16) scale(.71)" d="'+iconPaths[iconKey]+'" fill="none" stroke="'+inkColor+'" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/><text font-size="11.5" y="15" font-weight="550">'+itemName+'</text></g>';
+}
+function drawProposal(stageId,showOptions){
+  const brandBlue='#1473e5',inkColor='#23304a',paperColor='#fafcff';
+  const itemList=[['复制',-51],['润色',0],['朗读',51],['解释',128],['工具',162.7],['翻译',197.3],['搜索',232]];
+  let vectorArt='<rect x="-168" y="-14" width="336" height="28" rx="4" fill="#afcfff"/><text class="sample" fill="#1b2b45" y="6">开启 Auto Save 后，文档会自动保存。</text>';
+  let glassBase=arcLine(0,106,93,60,paperColor)+arcLine(180,106,93,60,paperColor);
+  if(showOptions) glassBase+=arcLine(0,94,155,52,paperColor);
+  vectorArt+='<g style="filter:drop-shadow(0 3px 6px #29376129)">'+glassBase+'</g>';
+  for(const [itemName,angleDeg] of itemList){
+    const isHot=showOptions&&itemName==='润色';
+    vectorArt+=textIcon(itemName,itemName,angleDeg,93,isHot?brandBlue:inkColor);
+    if(isHot)vectorArt+=arcLine(angleDeg,13,119,3,brandBlue);
+    else if(['润色','工具','翻译'].includes(itemName))vectorArt+='<path transform="rotate('+angleDeg+')" d="M-3-115L0-118 3-115" stroke="#516688" stroke-width="1.7" fill="none" stroke-linecap="round"/>';
+  }
+  if(showOptions){
+    const childList=[['精简','精简'],['正式','正式'],['保留术语','翻译'],['自然','自然'],['自定义','自定义']];
+    vectorArt+=arcLine(0,21,155,46,brandBlue,'butt');
+    childList.forEach(([childName,iconKey],itemIndex)=>{
+      const angleDeg=(itemIndex-2)*23.5;
+      vectorArt+=textIcon(childName,iconKey,angleDeg,155,itemIndex===2?'white':inkColor);
+      if(itemIndex>0)vectorArt+='<path d="M'+polarPoint(angleDeg-11.75,138)+'L'+polarPoint(angleDeg-11.75,172)+'" stroke="#d2dcec"/>';
+    });
+    vectorArt+='<rect x="-106" y="-221" width="212" height="29" rx="14.5" fill="#1c2b43"/><text y="-202" font-size="12" fill="white">保留英文功能名并润色 · 先对比</text><path d="M-4-193L0-188 4-193" fill="#1c2b43"/><path transform="translate(21 -165)" d="M0 0v18l5-4 4 8 4-2-4-8h7Z" stroke="white" stroke-width="1.5" fill="#12161c"/>';
+  }
+  document.getElementById(stageId).innerHTML=vectorArt;
+}
+function drawPath(stageId,childCount){
+  const stepDeg=60/146*180/Math.PI;
+  const edgeDeg=180/7;
+  const [ endX,endY ]=polarPoint((childCount-1)*stepDeg/2,146);
+  const factorCross=84/(endX/Math.tan(Math.PI/7)+endY+84);
+  let vectorArt=arcLine(0,164,84,60,'#414c64','butt')+arcLine(0,2*edgeDeg,84,60,'#4668a6','butt');
+  for(let itemIndex=0;itemIndex<childCount;itemIndex++){
+    vectorArt+=arcLine((itemIndex-(childCount-1)/2)*stepDeg,stepDeg-1,146,52,itemIndex===childCount-1?'#91d9d1':'#687790','butt');
+  }
+  vectorArt+='<path stroke="#edf3ff" stroke-width="1.5" stroke-dasharray="3 3" d="M0 0L'+polarPoint(edgeDeg,177)+'"/><path stroke="#ffdc7b" stroke-width="3" d="M0-84L'+endX+' '+endY+'"/><circle cx="0" cy="-84" r="5" fill="#ffdc7b"/><circle cx="'+endX+'" cy="'+endY+'" r="5" fill="#1a3542"/><circle cx="'+factorCross*endX+'" cy="'+(-84+factorCross*(endY+84))+'" r="5" stroke="#fff" stroke-width="1.5" fill="#e06e55"/><text x="-173" y="-12" font-size="12" fill="#c9d9f1">橙点为交点</text>';
+  document.getElementById(stageId).innerHTML=vectorArt;
+}
+drawProposal('startView',false);
+drawProposal('endView',true);
+drawPath('fourView',4);
+drawPath('fiveView',5);
+</script>
+</html>
