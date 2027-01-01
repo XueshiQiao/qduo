@@ -956,7 +956,7 @@
 "plugins.long.stop" = "Started %@ — click to stop";
 "plugins.long.stopShort" = "click to stop";
 "plugins.confirm.permissions.process" = "Besides the text, QDuo also gives it:";
-"plugins.page.add" = "Add Plugin";
+"plugins.page.add" = "Add…";
 "plugins.page.add.install" = "Install from a Folder or File…";
 "plugins.page.add.install.prompt" = "Install";
 "plugins.page.add.dev" = "Develop from a Folder…";
