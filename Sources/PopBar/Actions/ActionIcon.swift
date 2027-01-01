@@ -23,13 +23,15 @@ struct ActionIconView: View {
 
     /// A mark in the icon's corner: a plugin action that cannot run (its
     /// plugin is switched off, missing, or no longer has the action), or one
-    /// whose plugin is in development (docs/plugin-system.html, section 13).
-    enum Badge: Equatable { case warning, development }
+    /// whose plugin is in development (docs/plugin-system.html, section 13), or
+    /// one that is recommended for the selected text.
+    enum Badge: Hashable { case warning, development, suggested }
 
     /// Set by the app (PluginRuntime); nil in the tests.
     static var badgeFor: ((PopBarActionConfig) -> Badge?)?
 
-    init(symbol: String, image: String? = nil, size: CGFloat, weight: Font.Weight = .medium) {
+    init(symbol: String, image: String? = nil, size: CGFloat, weight: Font.Weight = .medium, badge: Badge? = nil) {
+        self.badge = badge
         self.symbol = symbol
         self.image = image
         self.size = size
@@ -38,12 +40,23 @@ struct ActionIconView: View {
 
     init(_ action: PopBarActionConfig, size: CGFloat, weight: Font.Weight = .medium) {
         self.init(symbol: action.iconSymbol, image: action.iconImage, size: size, weight: weight)
-        badge = action.kind == .plugin ? Self.badgeFor?(action) : nil
+        badge = Self.badge(of: action)
+    }
+
+    static func badge(of action: PopBarActionConfig) -> Badge? {
+        (action.kind == .plugin ? badgeFor?(action) : nil) ?? (action.isSuggested ? .suggested : nil)
     }
 
     var body: some View {
         icon.overlay(alignment: .topTrailing) {
-            if let badge {
+            if badge == .suggested {
+                // The sign of the empty "Recommended" button.
+                Image(systemName: "sparkles")
+                    .font(.system(size: max(6.5, size * 0.5), weight: .bold))
+                    .foregroundStyle(Color.blue)
+                    .offset(x: size * 0.5, y: -size * 0.28)
+                    .accessibilityLabel(L("suggest.group.title"))
+            } else if let badge {
                 Image(systemName: badge == .warning ? "exclamationmark.triangle.fill" : "hammer.fill")
                     .font(.system(size: max(7, size * 0.5), weight: .bold))
                     .foregroundStyle(badge == .warning ? Color.orange : Color.secondary)

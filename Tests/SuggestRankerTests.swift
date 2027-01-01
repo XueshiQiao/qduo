@@ -120,6 +120,23 @@ final class SuggestRankerTests: XCTestCase {
         XCTAssertEqual(placed[2].children.count, 2, "a copy: the action stays in its group")
     }
 
+    func testRecommendationsCarryTheStarWhereverTheyAre() {
+        let button = SuggestRing.button(pick([candidate("a", .fits), candidate("b", .fits)]))
+        XCTAssertEqual(ActionIconView.badge(of: button), .suggested)
+        XCTAssertEqual(SubmenuItem(button.children[0]).badge, .suggested)
+        XCTAssertNil(ActionIconView.badge(of: DefaultActions.calculatorAction()))
+        XCTAssertNil(ActionIconView.badge(of: SuggestRing.button(Suggestion())), "the empty one is a star already")
+    }
+
+    /// "Trim" on a web page pasted into the page: three clicks, and nothing to see.
+    func testAPageThatIsOnlyReadTakesNoResult() {
+        XCTAssertTrue(SelectionSource.isOnlyRead(isEditable: false, role: "AXWebArea"))
+        XCTAssertTrue(SelectionSource.isOnlyRead(isEditable: false, role: "AXGroup"))
+        XCTAssertFalse(SelectionSource.isOnlyRead(isEditable: true, role: "AXWebArea"), "a page that is an editor")
+        XCTAssertFalse(SelectionSource.isOnlyRead(isEditable: false, role: "AXTextArea"), "a terminal denies it and takes typing")
+        XCTAssertFalse(SelectionSource.isOnlyRead(isEditable: nil, role: nil))
+    }
+
     func testTheFirstIsOnTheButtonAndTheOthersUnfoldFromIt() {
         let found = pick([candidate("a", .fits), candidate("b", .fits), candidate("c", .fits)])
         let button = SuggestRing.button(found)

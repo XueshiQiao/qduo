@@ -192,8 +192,11 @@ enum SuggestSelfTest {
             let panel = session.panel
             panel.hideForSelfTest()
             session.show(text: text, url: nil, source: nil, // Not where the one before it was: pictures are found by their place.
-                         anchor: CGPoint(x: screen.midX + (name == "empty" ? -250 : 250), y: screen.midY), actions: actions)
+                         anchor: CGPoint(x: screen.midX + (NSEvent.mouseLocation.x > screen.midX ? -1 : 1) * (name == "empty" ? 350 : 650), y: screen.midY), actions: actions)
+            var wasTouched = false
             func shoot(_ step: String) {
+                // Somebody may be using the Mac, and a ring under the pointer answers to it.
+                if panel.frameOnScreen?.contains(NSEvent.mouseLocation) == true { wasTouched = true }
                 guard let view = NSApp.windows.first(where: { $0.isVisible && $0.frame == panel.frameOnScreen })?.contentView,
                       let drawn = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
                 view.cacheDisplay(in: view.bounds, to: drawn)
@@ -210,7 +213,7 @@ enum SuggestSelfTest {
             let button = panel.model.actions.first(where: \.isSuggestGroup)
             let after = button.map { [$0.toRun.id] + $0.children.map(\.id) } ?? []
             let isRight = Array(after.prefix(before.count)) == before && after.count >= min(wanted, before.count + 1) && after.count > before.count
-            print("\(isRight ? "PASS" : "FAIL") an answer to a ring with \(before.count) recommended: \(after.count) now")
+            print("\(isRight ? "PASS" : "FAIL") an answer to a ring with \(before.count) recommended: \(after.count) now\(wasTouched ? ", with the pointer over it" : "")")
             if !isRight { passed = false }
             session.teardown()
         }

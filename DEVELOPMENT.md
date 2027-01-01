@@ -111,7 +111,9 @@ in `Packages/QDuoPluginKit/Sources/Conditions/TextShape.swift`.
 - **The Recommended button** (`SuggestRing`) is put in after every `when`, in
   `WhenGate`. It shows the first recommendation itself, name and icon, and a
   click runs it; the others unfold from it. Its id stays `qduo.suggest`, the
-  action's own is in `standsForID`, and `toRun` gives the action back. Which
+  action's own is in `standsForID`, and `toRun` gives the action back.
+  Every recommended action has a small star on its icon (`Badge.suggested`), and
+  the button has no ›: the others are its equals, not its contents. Which
   three: `SuggestRanker`, the user's own first, then the narrower condition, then
   the order of the list. They are shown in the order of the list. The others
   unfold by themselves for a narrow condition, until forty showings in a month

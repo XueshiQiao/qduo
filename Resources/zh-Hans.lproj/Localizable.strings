@@ -286,7 +286,7 @@
 "popbar.editor.keys.unrecognized" = "这个键不能用，请换一个键。保存按钮现在是灰的，就是因为这个原因。";
 "popbar.replace.result" = "用这段结果替换选中的文字";
 "popbar.replace.lost" = "选区已经变了或失去了焦点，所以没有替换。结果已复制到剪贴板。";
-"popbar.replace.unavailable" = "这段文字没法替换（它不在本 app 能写入的输入框里）。结果已复制到剪贴板。";
+"popbar.replace.unavailable" = "这段文字不能在原处改，所以结果已经复制好了，去要用的地方粘贴就行。";
 "popbar.compare.view.diff" = "对比";
 "popbar.compare.view.result" = "结果";
 "popbar.compare.original" = "原文";

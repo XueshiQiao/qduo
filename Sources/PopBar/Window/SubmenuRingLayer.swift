@@ -468,7 +468,7 @@ final class SubmenuRingLayerView: NSView {
         let shadow = spec.glyphShadow ? glyphShadow : nil
         let content = VStack(spacing: 2) {
             if spec.showIcons {
-                ActionIconView(symbol: item.symbol, image: item.image, size: 13)
+                ActionIconView(symbol: item.symbol, image: item.image, size: 13, badge: item.badge)
                     .frame(height: 16)
             }
             if spec.showLabels {
@@ -578,6 +578,7 @@ extension SubmenuItem {
         var title: String
         var symbol: String
         var image: String?
+        var badge: ActionIconView.Badge?
     }
-    var key: Key { Key(title: title, symbol: symbol, image: image) }
+    var key: Key { Key(title: title, symbol: symbol, image: image, badge: badge) }
 }

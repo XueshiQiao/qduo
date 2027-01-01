@@ -884,7 +884,7 @@ struct WheelActionsView: View {
     private var layerGroupPointer: some View {
         // The parent stays known while the ring folds away (`submenu` is kept), so
         // the pointer fades out where it was.
-        let i = submenu.flatMap { open in actions.firstIndex { $0.id == open.parentID } }
+        let i = submenu.flatMap { open in actions.firstIndex { $0.id == open.parentID && marksGroup($0) } }
         let color = skin == .liquid ? NSColor(brandGradientColors.top).cgColor : NSColor.controlAccentColor.cgColor
         return RingPointerLayer(visible: expanded && i != nil,
                                 degrees: i.map { angles($0).mid.degrees } ?? -90,
@@ -896,7 +896,7 @@ struct WheelActionsView: View {
     @ViewBuilder
     private var swiftUIGroupPointer: some View {
         let d = canvas, o = layout.outerRadius
-        if expanded, let id = submenu?.parentID, let i = actions.firstIndex(where: { $0.id == id }) {
+        if expanded, let id = submenu?.parentID, let i = actions.firstIndex(where: { $0.id == id && marksGroup($0) }) {
             let mid = angles(i).mid.degrees
             let pt = { (deg: Double, r: CGFloat) -> CGPoint in
                 let a = deg * .pi / 180
@@ -925,7 +925,7 @@ struct WheelActionsView: View {
             Text(action.title)
                 .lineLimit(1)
                 .truncationMode(.tail)
-            if action.hasChildren {
+            if marksGroup(action) {
                 Text("›").opacity(0.7).layoutPriority(1)
             }
         }
@@ -939,7 +939,7 @@ struct WheelActionsView: View {
     private var submenuTicks: some View {
         let d = canvas
         return ForEach(Array(actions.enumerated()), id: \.element.id) { idx, action in
-            if action.hasChildren {
+            if marksGroup(action) {
                 let mid = angles(idx).mid.degrees
                 let hot = expanded && submenu?.parentID == action.id
                 RingSector(startAngle: .degrees(mid - 5.5), endAngle: .degrees(mid + 5.5),
@@ -1607,6 +1607,11 @@ struct WheelActionsView: View {
     /// ring must not change its size for it.
     private var hasSubmenus: Bool { actions.contains { $0.hasChildren || $0.isSuggestGroup } }
 
+    /// Whether a slice says that it has others inside it. The recommendations next
+    /// to the first one are its equals, not its contents: with a › on "Translate"
+    /// the other one looked like a part of it (user 2027-01-01).
+    private func marksGroup(_ action: PopBarActionConfig) -> Bool { action.hasChildren && !action.hasSuggestion }
+
     /// "Recommended" is lit with something in it, and pale with nothing.
     private func isLit(_ action: PopBarActionConfig) -> Bool { action.hasSuggestion }
     private func shown(_ action: PopBarActionConfig) -> Double { action.isSuggestGroup && !action.hasSuggestion ? 0.35 : 1 }
@@ -1691,7 +1696,7 @@ struct WheelActionsView: View {
             span: expanded ? (plan?.span ?? 0) : 0,
             mid: open?.midDegrees ?? -90,
             items: open?.children.map {
-                SubmenuItem(id: $0.id, title: $0.title, symbol: $0.iconSymbol, image: $0.iconImage)
+                SubmenuItem($0)
             } ?? [],
             isFullRing: plan?.isFullRing ?? false,
             canvas: canvas,
@@ -1711,7 +1716,7 @@ struct WheelActionsView: View {
                 let plan = SubmenuPlan(count: a.children.count, midDegrees: 0, stepDegrees: step)
                 return SubmenuPrewarmGroup(
                     items: a.children.map {
-                        SubmenuItem(id: $0.id, title: $0.title, symbol: $0.iconSymbol, image: $0.iconImage)
+                        SubmenuItem($0)
                     },
                     labelWidth: layout.submenuLabelWidth(stepDegrees: plan.step))
             })
@@ -1746,7 +1751,7 @@ struct WheelActionsView: View {
             span: expanded ? (plan?.span ?? 0) : 0,
             mid: open?.midDegrees ?? -90,
             items: open?.children.map {
-                SubmenuItem(id: $0.id, title: $0.title, symbol: $0.iconSymbol, image: $0.iconImage)
+                SubmenuItem($0)
             } ?? [],
             isFullRing: plan?.isFullRing ?? false,
             canvas: canvas,

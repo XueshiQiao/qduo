@@ -524,6 +524,15 @@ struct SubmenuItem: Identifiable, Equatable {
     let symbol: String
     /// The action's own picture, if it has one (`PopBarActionConfig.iconImage`).
     var image: String? = nil
+    var badge: ActionIconView.Badge? = nil
+
+    init(_ action: PopBarActionConfig) {
+        id = action.id
+        title = action.title
+        symbol = action.iconSymbol
+        image = action.iconImage
+        badge = action.isSuggested ? .suggested : nil
+    }
 }
 
 /// How the hovered child is marked. The two skins mark it differently: the classic
@@ -680,7 +689,7 @@ struct SubmenuRing<Material: View>: View, Animatable {
             let hot = i == hoveredIndex
             VStack(spacing: 2) {
                 if showIcons {
-                    ActionIconView(symbol: item.symbol, image: item.image, size: 13)
+                    ActionIconView(symbol: item.symbol, image: item.image, size: 13, badge: item.badge)
                         .frame(height: 16)   // fixed slot — same baseline fix as the capsule
                 }
                 if showLabels {

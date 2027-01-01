@@ -287,7 +287,7 @@
 "popbar.editor.keys.unrecognized" = "This key can't be used. Please pick another key. The Save button is greyed out because of this.";
 "popbar.replace.result" = "Replace the selection with this";
 "popbar.replace.lost" = "The selection has moved or lost focus, so nothing was replaced. The result is on the clipboard.";
-"popbar.replace.unavailable" = "This selection can't be replaced (it isn't in an editable field this app can reach). The result is on the clipboard.";
+"popbar.replace.unavailable" = "This text cannot be changed where it is, so the result was copied. Paste it where you need it.";
 "popbar.compare.view.diff" = "Compare";
 "popbar.compare.view.result" = "Result";
 "popbar.compare.original" = "Original";
