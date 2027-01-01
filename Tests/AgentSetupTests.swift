@@ -1097,6 +1097,9 @@ final class SkillInstallerTests: XCTestCase {
         XCTAssertTrue(text.hasPrefix("---\nname: qduo\ndescription: "))
         XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("references/actions.md").path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("references/plugins.md").path))
+        // The plugins it tells agents to copy are in the app, the Python one still runnable.
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("references/examples/rewrite-js/main.js").path))
+        XCTAssertTrue(FileManager.default.isExecutableFile(atPath: dir.appendingPathComponent("references/examples/save-note-python/main.py").path))
         // Every command the skill tells agents about exists.
         for command in ["info", "schema", "validate", "apply", "reload", "backups", "rollback", "providers", "languages", "install-skill", "prompt", "plugin"] {
             XCTAssertTrue(text.contains("`cli \(command)"), command)

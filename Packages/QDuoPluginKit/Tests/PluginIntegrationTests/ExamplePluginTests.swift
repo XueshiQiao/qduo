@@ -223,6 +223,48 @@ final class ExamplePluginTests: XCTestCase {
         XCTAssertEqual(quiet, .success, quietTranscript.map { $0.text() }.joined(separator: "\n"))
         XCTAssertEqual(quietTranscript.last, .outcome(.finished(.nothing, panel: nil)))
     }
+
+    // MARK: - The two in the skill, which other agents copy
+
+    /// Run from a copy, so that nothing is left in the skill QDuo ships.
+    private func runSkillExample(_ name: String, _ action: String, text: String,
+                                 _ change: (inout RunOptions) -> Void = { _ in }) throws -> (ExitCode, [TranscriptEvent]) {
+        let folder = scratch + "/" + name
+        if !FileManager.default.fileExists(atPath: folder) { try fs.copyItem(from: examples + "/../../skill/references/examples/" + name, to: folder) }
+        var options = RunOptions(folder: folder, mode: .action(action), text: text)
+        options.timeout = 30
+        change(&options)
+        return RunHarness(environment: environment()).run(options, configPath: nil)
+    }
+
+    func testTheSkillsJSExampleAsksWithMenusAndOffersButtons() throws {
+        let (code, transcript) = try runSkillExample("rewrite-js", "rewrite", text: "We ship late.") {
+            $0.inputAnswers = ["say sorry"]; $0.menuPicks = ["tone": 1]; $0.aiReplies = ["We apologise."]
+        }
+        let text = transcript.map { $0.text() }.joined(separator: "\n")
+        XCTAssertEqual(code, .success, text)
+        XCTAssertTrue(text.contains("a formal tone, about as long. say sorry"), text)
+        guard case .outcome(.finished(.keep, let panel?))? = transcript.last else { return XCTFail(text) }
+        XCTAssertEqual(panel.markdown, "We apologise.")
+
+        let (closed, closedTranscript) = try runSkillExample("rewrite-js", "rewrite", text: "x")
+        XCTAssertEqual(closed, .success)
+        XCTAssertEqual(closedTranscript.last, .outcome(.finished(.nothing, panel: nil)))
+    }
+
+    func testTheSkillsPythonExampleAsksWithAMenuAndSaves() throws {
+        let (code, transcript) = try runSkillExample("save-note-python", "save", text: "a line") {
+            $0.inputAnswers = ["try this"]; $0.menuPicks = ["file": 1]
+        }
+        let text = transcript.map { $0.text() }.joined(separator: "\n")
+        XCTAssertEqual(code, .success, text)
+        guard case .outcome(.finished(.keep, let panel?))? = transcript.last else { return XCTFail(text) }
+        XCTAssertEqual(panel.markdown, "Saved to **ideas.md**.")
+
+        let (closed, closedTranscript) = try runSkillExample("save-note-python", "save", text: "x")
+        XCTAssertEqual(closed, .success)
+        XCTAssertEqual(closedTranscript.last, .outcome(.finished(.nothing, panel: nil)))
+    }
 }
 
 final class NoApp: AppChannel {

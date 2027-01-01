@@ -80,6 +80,9 @@ enum TemplateText {
     # A QDuo process plugin. QDuo talks JSON-RPC 2.0 over standard input and
     # output, one message per line. It runs with your full permissions, so it
     # can do anything a script can. Print logs to standard error, never stdout.
+    # To ask the user something first (a text box, menus: `ui.input`), start from
+    # references/examples/save-note-python in QDuo's skill instead: waiting for
+    # an answer takes a thread per call.
     import json
     import sys
 

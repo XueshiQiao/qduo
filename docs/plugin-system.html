@@ -260,6 +260,24 @@ com.example.claude-handoff/     ← 进程插件
 <tr><td><code>qduo.speak(text)</code></td><td>用用户选的声音朗读。</td></tr>
 </table>
 
+<h3>面板的布局，插件能改到什么程度</h3>
+<p>插件不画界面，只说要什么，由 QDuo 画。从上到下的顺序是固定的，宽 450 点，没用到的部分不占地方。结果的高度按用户的设置，随内容变高或者固定，放不下就滚动：</p>
+<pre>工具栏（钉住、复制、关闭）        QDuo 自己的
+进度                              ui.progress
+标题 / 输入框 / 下拉框一排 / 按钮   ui.input（或者 ui.choose 的列表）
+结果（Markdown）或者一张图片       ui.set、ui.append、返回的结果
+按钮一排                          ui.addButton</pre>
+<table>
+<tr><th>想改什么</th><th>怎么做</th></tr>
+<tr><td>文字、下拉框的顺序、默认选哪一项</td><td>改 <code>ui.input</code> 的参数</td></tr>
+<tr><td>分几步问</td><td>连着调用几次 <code>ui.input</code> / <code>ui.choose</code>，后一步可以根据前一步的回答来定</td></tr>
+<tr><td>一个下拉框跟着另一个变</td><td>同一个框里做不到：先用 <code>ui.choose</code> 问第一个，再显示输入框</td></tr>
+<tr><td>结果的排版</td><td>Markdown：标题、列表、表格、代码、网页链接。Markdown 里的网络图片不加载</td></tr>
+<tr><td>勾选框</td><td>用只有两项的下拉框代替</td></tr>
+<tr><td>颜色、字体、尺寸、位置、滑块、日期选择、HTML</td><td>面板里做不到。进程插件是普通程序，可以自己开窗口</td></tr>
+</table>
+<p>给 AI 看的完整说明和两个能直接运行的例子在 <code>skill/references/plugins.md</code> 和 <code>skill/references/examples/</code>。</p>
+
 <h3>插件请主进程替它做的事（能力）</h3>
 <table>
 <tr><th>能力</th><th>要声明的权限</th><th>说明</th></tr>
@@ -414,7 +432,7 @@ module.exports = {
 <table>
 <tr><th>方法</th><th>类型</th><th>说明</th></tr>
 <tr><td><code>ui.append</code>、<code>ui.set</code>、<code>ui.progress</code>、<code>ui.addButton</code>、<code>ui.notify</code></td><td>通知</td><td></td></tr>
-<tr><td><code>ui.choose</code>、<code>ui.input</code></td><td>请求</td><td>等用户操作完才回复；用户关面板时回复「用户取消」</td></tr>
+<tr><td><code>ui.choose</code>、<code>ui.input</code></td><td>请求</td><td>等用户操作完才回复；用户点「取消」、关面板，或者在输入框里按 Esc 时，回复「用户取消」。<code>ui.choose</code> 总是回复一个数组；<code>ui.input</code> 没给 <code>menus</code> 时回复文字，给了就回复 <code>{ text, menus }</code></td></tr>
 <tr><td><code>effect.copy</code>、<code>effect.openURL</code>、<code>effect.quickLook</code>、<code>effect.revealInFinder</code>、<code>effect.speak</code></td><td>请求</td><td>做完回复成功或失败</td></tr>
 <tr><td><code>ai.complete</code></td><td>请求</td><td><code>{ call, system?, text | messages, model? }</code> → <code>{ text, model }</code></td></tr>
 <tr><td><code>ai.stream</code></td><td>请求</td><td>参数同上。回复之前，主进程用通知 <code>ai.delta { request: 这个 ai.stream 请求的 id, text: 新增的一段 }</code> 一段一段送回（主进程把 <code>LLMService.stream</code> 给的累计文字换算成增量）。最后的回复里是完整文字</td></tr>

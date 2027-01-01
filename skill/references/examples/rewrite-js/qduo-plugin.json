@@ -1,0 +1,17 @@
+{
+  "$schema": "https://qduo.app/schema/plugin-1.json",
+  "id": "com.example.rewrite",
+  "name": { "en": "Rewrite My Way", "zh-Hans": "按要求改写" },
+  "version": "1.0.0",
+  "description": { "en": "Asks how to rewrite the selection, then has your AI model do it.",
+                   "zh-Hans": "先问你想怎么改，再让你的 AI 模型改写选中的文字。" },
+  "author": "QDuo examples",
+  "runtime": "js",
+  "main": "main.js",
+  "apiVersion": 1,
+  "permissions": { "ai": true, "clipboard": "write" },
+  "actions": [
+    { "id": "rewrite", "title": { "en": "Rewrite…", "zh-Hans": "改写…" }, "icon": "symbol:pencil.and.outline", "timeoutSeconds": 120 },
+    { "id": "copyText", "title": { "en": "Copy", "zh-Hans": "复制" }, "icon": "symbol:doc.on.doc", "buttonOnly": true }
+  ]
+}

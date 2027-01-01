@@ -1,0 +1,18 @@
+{
+  "$schema": "https://qduo.app/schema/plugin-1.json",
+  "id": "com.example.save-note",
+  "name": { "en": "Save Note", "zh-Hans": "存成笔记" },
+  "version": "1.0.0",
+  "description": { "en": "Saves the selection with a comment of yours to one of two note files.",
+                   "zh-Hans": "把选中的文字和你写的一句话存进两个笔记文件之一。" },
+  "author": "QDuo examples",
+  "runtime": "process",
+  "command": ["./main.py"],
+  "requires": ["python3"],
+  "apiVersion": 1,
+  "permissions": { "context": ["browser"] },
+  "actions": [
+    { "id": "save", "title": { "en": "Save Note…", "zh-Hans": "存笔记…" }, "icon": "symbol:square.and.pencil", "timeoutSeconds": 60 },
+    { "id": "showAll", "title": { "en": "Show All", "zh-Hans": "看全部" }, "icon": "symbol:list.bullet", "buttonOnly": true }
+  ]
+}

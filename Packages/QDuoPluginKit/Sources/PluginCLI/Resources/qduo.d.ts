@@ -103,7 +103,8 @@ export interface UI {
    *  1 to 500 items. The call's time limit is paused while the user decides. */
   choose<T extends JSONValue>(items: ChooseItem<T>[], options?: { title?: string; multiple?: false }): Promise<T>
   choose<T extends JSONValue>(items: ChooseItem<T>[], options: { title?: string; multiple: true }): Promise<T[]>
-  /** Shows a text field; resolves with what the user typed. */
+  /** Shows a text field; resolves with what the user typed, which may be empty.
+   *  Rejects with code -32002 when the user presses Esc or closes the panel. */
   input(options?: { title?: string; placeholder?: string; multiline?: boolean }): Promise<string>
   /** The same with up to 4 pop-up menus under the field. `menus` of the answer
    *  has the picked item's value under each menu's id. */

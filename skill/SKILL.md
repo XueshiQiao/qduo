@@ -22,7 +22,9 @@ Read [`references/actions.md`](references/actions.md) before adding or changing
 actions: one example per kind, groups, outputs, per-action models.
 Read [`references/plugins.md`](references/plugins.md) before writing,
 installing or configuring a **plugin** (code that adds actions or translation
-engines; `cli plugin …`).
+engines; `cli plugin …`). It also has what a plugin can ask in the popup (a text
+box, pop-up menus, a list), how the panel is laid out, and two complete plugins
+to copy from `references/examples/`.
 
 ## The command line
 

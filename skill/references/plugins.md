@@ -25,7 +25,7 @@ itself; its install window warns the user that it runs with their rights.
 | --- | --- |
 | `cli plugin new <id> [--runtime js\|process] [--typescript] [--dir <folder>]` | Writes a working plugin from a template (manifest, code, `qduo.d.ts` types, README) into `./<id>`, or into `--dir` (which must be empty or new). |
 | `cli plugin validate <folder>` | Checks the manifest, the files, and that the code exports what the manifest names. Prints every problem at once. |
-| `cli plugin run <folder> <action> --text <text\|->` | Runs one action the way QDuo would and prints every message between QDuo and the plugin, then the result. Options below. |
+| `cli plugin run <folder> <action> --text <text\|->` | Runs one action the way QDuo would and prints every message between QDuo and the plugin, then the result. Nothing is really copied, opened or spoken. Options below. |
 | `cli plugin run <folder> --translate <translator> --to <lang> [--from <lang>] --text <text>` | Runs a translator. |
 | `cli plugin run <folder> <action> --when --text <text>` | Prints whether the action would show for this text, leaf by leaf. |
 | `cli plugin install <folder\|file.qduoplugin>` | Asks the running QDuo to install it. **QDuo shows the user a window**; nothing is installed until they agree. |
@@ -41,6 +41,11 @@ default it is the user's QDuo language, as in the app), `--data '<json>'` (a but
 `--input <text>` (answers to `ui.choose` / `ui.input`, in order, repeatable), `--pick <menu>=<index>` (a menu of `ui.input`),
 `--ai-reply <text>` (what the model answers; repeatable) or `--ai-live` (the
 user's real model, see below), `--fake-secret <id>=<value>`, `--timeout <s>`.
+Indexes count from 0. A question with no answer left counts as closed by the user.
+
+In what it prints, `→` is QDuo to the plugin, `←` the plugin to QDuo, `↩` what
+the question was answered with. A button or an effect is printed twice, as it
+was sent and as QDuo carried it out; `← panel` is what the panel then shows.
 
 Exit status of `cli plugin`: 0 done, 1 the plugin failed (error, timeout,
 crash), 2 the checks failed, 3 the command was wrong, 4 the environment (QDuo
@@ -148,6 +153,116 @@ Downloads: macOS asks the user before QDuo may read those.
   `zh-TW`, `en-GB`…).
 - A plugin needs at least one action or translator.
 
+## The panel: what a plugin can ask and show
+
+A plugin never draws. It says what it wants, and QDuo draws it in the popup's
+panel, always in this order and 450 points wide. The result grows with its
+content or has a fixed height, as the user set it, and scrolls when it is longer:
+
+```text
+┌──────────────────────────────────────────────┐
+│ pin                                copy   ✕  │  QDuo's own
+│ progress message                             │  ui.progress
+│ Title                                        │ ┐
+│ ┌──────────────────────────────────────────┐ │ │
+│ │ text box                                 │ │ │ ui.input
+│ └──────────────────────────────────────────┘ │ │   (or the list of ui.choose)
+│ Tone [Formal ⌄]   Length [The same ⌄]        │ │   menus, up to 4
+│ ↩ to send, ⇧↩ for a new line    Cancel   OK  │ ┘
+│ Result, in Markdown, or an image             │  ui.set, ui.append, the returned result
+│ [Ask again] [Copy]                           │  ui.addButton
+└──────────────────────────────────────────────┘
+```
+
+A part that is not used takes no room. The question goes when it is answered.
+
+### A text box with pop-up menus: `ui.input`
+
+```js
+const answer = await qduo.ui.input({
+  title: "How should it be rewritten?",       // over the box
+  placeholder: "For a customer…",             // in the box while it is empty
+  multiline: true,                            // three lines high; false: one line
+  menus: [                                    // optional, up to 4, drawn in this order
+    { id: "tone", title: "Tone", selected: 1, // index picked to begin with; 0 when left out
+      items: [                                // 1 to 500; `value` is any JSON value
+        { title: "As it is", value: "same" },
+        { title: "Formal", subtitle: "for customers", value: "formal" },  // the subtitle shows in the open menu
+      ] },
+  ],
+})
+// with menus:    { text: "mention the new date", menus: { tone: "formal" } }
+// without menus: "mention the new date"
+```
+
+The box has the keyboard from the start. Return sends; with `multiline`,
+Shift-Return starts a new line. The text may come back empty: say in the title
+what an empty one does, or ask again. Something is always picked in every menu.
+
+### A list to pick from: `ui.choose`
+
+```js
+const file = await qduo.ui.choose(
+  [{ title: "Inbox", subtitle: "sorted later", value: "inbox.md" }, { title: "Ideas", value: "ideas.md" }],
+  { title: "Save to" })                       // → "ideas.md"; with multiple: true → an array
+```
+
+One click answers it. Use it when picking is the whole question; use a menu of
+`ui.input` when something is settled along with a text.
+
+**When the user does not answer** (Cancel, ✕, and in the text box Esc), both
+reject with code -32002. Catch it and return nothing; not caught, the call has
+failed and its message is shown as an error. Closing the popup some other way
+ends the whole call: an open question is answered with the same error, and the
+plugin is told to stop (`input.signal`, `call.cancel`). Waiting for the user does not count against `timeoutSeconds`.
+While the box holds typed text, a click elsewhere does not close the popup.
+
+### What is there when the call ends
+
+| The action returns | The popup |
+| --- | --- |
+| text, Markdown, an image | shows it (text goes where the ring action's `output` says) |
+| `{ type: "keep" }` | keeps what `ui.set` / `ui.append` wrote |
+| nothing (`null`), after writing to the panel | keeps it too |
+| nothing, and nothing was written | closes, pinned or not; a pinned one that went on from an earlier result goes back to it |
+
+This goes for a button's call as well: a "Copy" that copies and returns nothing
+closes the popup. To leave it open, return the text again.
+
+### How far the layout goes
+
+| To get | Do |
+| --- | --- |
+| other words, another order of menus, another item picked first | the fields above |
+| several steps | one `ui.input` / `ui.choose` after another; the later may depend on the answer to the earlier |
+| a menu that changes with another menu | not in one box: ask for the first with `ui.choose`, then show the box |
+| headings, lists, tables, quotes, code, bold, web links in the result | GitHub's Markdown in `ui.set`; a single line break stays a line break; pictures linked in Markdown are not loaded |
+| a picture | return `{ type: "image", … }` |
+| something to click after the result | `ui.addButton`: a row of short titles that does not wrap, so three or so |
+| a checkbox | a menu with two items |
+| other colours, fonts, sizes, positions, a slider, a date picker, HTML | not possible in the panel |
+
+For an interface the panel cannot draw, a process plugin is an ordinary program
+and can open a window of its own, or a page in the browser.
+
+### Two complete plugins to start from
+
+Next to this file, both run by QDuo's tests:
+
+- [`examples/rewrite-js`](examples/rewrite-js/main.js): the box with two menus,
+  an AI answer that grows in the panel, two buttons under it.
+- [`examples/save-note-python`](examples/save-note-python/main.py): the box with
+  a menu from Python: threads, waiting for a reply, cancelling, a button.
+
+Copy the folder, change the `id`, and try it without QDuo's window:
+
+```bash
+"$BIN" cli plugin run examples/rewrite-js rewrite --text "We ship late." --input "say sorry" --pick tone=1 --ai-reply "We apologise."
+```
+
+`--input` is what is typed, `--pick <menu id>=<index>` an item of a menu (else
+the one picked to begin with); with no `--input` the user closed the box.
+
 ## A JS plugin
 
 ```js
@@ -187,13 +302,10 @@ message is shown to the user, so write it for them.
 
 - `input`: `text` (≤ 1 MB, `textTruncated`), `trigger`, `modifiers`, `locale`,
   `signal` (aborted on cancel/close/timeout), and the `context` fields granted.
-- `qduo.ui`: `append(md)`, `set(md)`, `progress(message, fraction)`,
-  `choose(items, {title, multiple})`, `input({title, placeholder, multiline})`
-  (Return sends, and with `multiline` Shift-Return starts a new line; the answer may be empty). With `menus: [{id, title, items, selected}]`, up to 4 pop-up
-  menus under the field (items as for `choose`), it gives `{text, menus: {<id>: <value>}}`
-  instead of the text; QDuo 26.12.44 and older ignore them and give the text,
-  `addButton({title, action, data})` (a new call of `actions[action]` with
-  `data` as the third argument), `notify(title, body)` (≤ 3 per call).
+- `qduo.ui`: what the user sees and is asked; "The panel" above has all of it:
+  `input({title, placeholder, multiline, menus})`, `choose(items, {title, multiple})`,
+  `append(md)`, `set(md)`, `progress(message, fraction)`,
+  `addButton({title, action, data})`, `notify(title, body)` (≤ 3 per call).
 - `qduo.ai.complete({ system, text })` → `{ text, model }`;
   `for await (const chunk of qduo.ai.stream({ system, text })) qduo.ui.set(chunk.text)`.
   At most 20 requests per call.
@@ -230,17 +342,55 @@ QDuo → plugin:
   `{"code": -32000, "message": "<shown to the user>"}`.
 - `translator.translate` `{call, translator, text, from, to}` (`from` may be
   `null`) → reply `{"type": "text", "text": <the translation>}`.
-- Notifications: `call.cancel {call}` (stop that call's work),
+- Notifications: `call.cancel {call}` (stop that call's work; its open requests
+  have just been answered with an error. Still reply to its `action.run`, with
+  anything, within 5 seconds, or QDuo ends the process),
   `preferences.changed {preferences}`, then `shutdown` (reply `{}`, exit).
 
-Plugin → QDuo, always with the `call` it belongs to: requests `ui.choose`,
-`ui.input`, `ai.complete`, `ai.stream`, `storage.get` / `set` / `delete` /
-`keys`, `secrets.get`, `effect.copy`, `effect.openURL`, `effect.quickLook`,
-`effect.revealInFinder`, `effect.speak` (QDuo replies); notifications
-`ui.append`, `ui.set`, `ui.progress`, `ui.addButton`, `ui.notify`, `log`. Handle calls concurrently (a thread per
-call) if one can wait on the user. `cli plugin new --runtime process` writes a
-working Python skeleton; `plugins/examples/claude-handoff` in the QDuo
-repository is a complete long-task example.
+Plugin → QDuo. `call` is the one from `action.run`. Notifications have no `id`
+and no reply:
+
+| Method | Params (`?`: may be left out) |
+| --- | --- |
+| `ui.set` | `call, markdown` |
+| `ui.append` | `call, text` |
+| `ui.progress` | `call, message?, fraction?` (0 to 1) |
+| `ui.addButton` | `call, title, action, data?` |
+| `ui.notify` | `call, title, body?` |
+| `log` | `level` (`debug`, `info`, `warn`, `error`), `message` |
+
+Requests carry an `id` of the plugin's choosing; QDuo replies with that `id` and
+a `result`, or an `error` with a `code` (below):
+
+| Method | Params | `result` |
+| --- | --- | --- |
+| `ui.input` | `call, title?, placeholder?, multiline?, menus?` | the text; with `menus`, `{"text": …, "menus": {"<id>": <value>}}` |
+| `ui.choose` | `call, items, title?, multiple?` | always an array of the picked values |
+| `ai.complete` | `call, system?, text` or `messages, model?` | `{"text", "model"}` |
+| `ai.stream` | the same | the same at the end; before it, notifications `ai.delta` `{request, text, reset}` with each new part (`reset`: start over) |
+| `effect.copy`, `effect.speak` | `call, text` | `null` |
+| `effect.openURL` | `call, url, in?` (`browser`, `preview`) | `null` |
+| `effect.quickLook`, `effect.revealInFinder` | `call, path` | `null` |
+| `storage.get`, `storage.delete` | `key` | the value or `null`; `null` |
+| `storage.set` | `key, value` | `null` |
+| `storage.keys` | | an array |
+| `secrets.get` | `call, id` | the secret or `null` |
+
+Asking with the box and one menu, on the wire:
+
+```text
+→ {"jsonrpc":"2.0","id":7,"method":"action.run","params":{"call":"c1","action":"save","context":{"text":"a line","locale":"en",…},"data":null}}
+← {"jsonrpc":"2.0","id":1,"method":"ui.input","params":{"call":"c1","title":"Anything to add?","multiline":true,"menus":[{"id":"file","title":"Save to","items":[{"title":"Inbox","value":"inbox.md"},{"title":"Ideas","value":"ideas.md"}]}]}}
+→ {"jsonrpc":"2.0","id":1,"result":{"text":"try this","menus":{"file":"ideas.md"}}}      (Esc: "error":{"code":-32002,…} instead)
+← {"jsonrpc":"2.0","method":"ui.set","params":{"call":"c1","markdown":"Saved to **ideas.md**."}}
+← {"jsonrpc":"2.0","id":7,"result":{"type":"keep"}}
+```
+
+The plugin waits for QDuo's reply in the middle of a call, so it has to go on
+reading standard input meanwhile: a thread per call, as in
+[`examples/save-note-python`](examples/save-note-python/main.py). The skeleton
+`cli plugin new --runtime process` writes has one thread, which is enough only
+for a plugin that asks nothing.
 
 The process gets a clean environment: `PATH` from the user's login shell,
 `HOME`, `USER`, `SHELL`, `TMPDIR`, `LANG` and a few more passed through, and
