@@ -133,6 +133,11 @@ in `Packages/QDuoPluginKit/Sources/Conditions/TextShape.swift`.
   panel shows is judged like a selection, by a gate of its own. Each step is
   clicked, Back returns, Replace always writes to the selection, and the
   history notes what a step went on from (`after`, `afterTitle`).
+- **Plugin or built in**: what turns a text into another text is a plugin that
+  comes with QDuo (`plugins/builtin`: convert, currency, decode, extract). What
+  needs the Mac is built in: `openFile` at a line (`FileOpener.open`), `addEvent`
+  (`EventDraft` writes an .ics file and the calendar app asks; no calendar
+  permission), `qrCode`. A manifest must have a rule, so what Jev judges is built in.
 - **Jev** (`JevClient`) is asked once per popup, all sentences in one request,
   and only when no rule found anything and the pointer sets out for the popup
   (`PointerApproach`): most texts are selected to be copied. Never for what

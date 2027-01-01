@@ -1225,3 +1225,19 @@
 "suggest.builtin.simplified" = "选中的是简体中文。";
 "suggest.builtin.chinese" = "选中的是中文。";
 "suggest.builtin.mistakes" = "一段有错别字、拼写错误或语法错误的文字。";
+
+/* Recommendation conditions (issue #41) */
+"openFile.atLine" = "用 %@ 打开第 %d 行";
+"popbar.error.noDate" = "选中的文字里没找到日期或时间。";
+"popbar.error.qrCode" = "太长了，放不进一个二维码。";
+"popbar.editor.kind.addEvent" = "加到日历";
+"popbar.editor.kind.qrCode" = "生成二维码";
+"catalog.addEvent" = "加到日历";
+"catalog.qrCode" = "二维码";
+"catalog.parcel" = "查快递";
+"catalog.flight" = "查航班";
+"template.explainError" = "解释报错";
+"suggest.builtin.appointment" = "一件有具体日期或时间、需要到时候去做或去参加的事。";
+"suggest.builtin.parcel" = "选中的是一个快递单号。";
+"suggest.builtin.flight" = "选中的是一个航班号。";
+"suggest.builtin.error" = "选中的是程序、命令或系统的报错信息。";

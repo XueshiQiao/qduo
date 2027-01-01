@@ -138,7 +138,9 @@ enum SuggestSelfTest {
         ("The battery drains faster after the latest update, and nobody knows why.", true), ("https://example.com/a?utm_source=x&id=3", true),
         ("5L2g5aW977yMUUR1bw==", true), ("│  ~/.config/qduo/config.json     │", true), ("  首尾有空白的一句话  ", true), ("1767240000", true),
         ("~/.config/qduo/config.json", true), ("~/.config/qduo/", true), ("/no/such/file.txt", false), ("let total = prices.reduce(0, +)\nprint(total)", true),
-        ("霸王别姬", true), ("上海虹桥火车站", true), ("好的，我看一下", false), ("设置", false), ("今天下午三点开会，别迟到", false),
+        ("霸王别姬", true), ("上海虹桥火车站", true), ("好的，我看一下", false), ("设置", false), ("今天下午三点开会，别迟到", true),
+        ("#FF8800", true), ("3pm PST", true), ("$2,399", true), ("0 9 * * 1", true), ("12\n30.5\n7", true), ("zsh: command not found: brew", true),
+        ("SF1234567890123", true), ("CA981", true),
     ]
 
     /// With the actions in the config and a copy of the history: what each
@@ -149,7 +151,7 @@ enum SuggestSelfTest {
         await SuggestEngine.shared.loadForSelfTest(llm: state.llm)
         // The plugins QDuo ships, in the self-test's own folder.
         PluginRuntime.shared.start(llm: state.llm, actions: state.actions)
-        for _ in 0..<200 where PluginRuntime.shared.model.plugins.filter({ $0.state == .ready }).count < 3 { try? await Task.sleep(nanoseconds: 50_000_000) }
+        for _ in 0..<200 where PluginRuntime.shared.model.plugins.filter({ $0.state == .ready }).count < 5 { try? await Task.sleep(nanoseconds: 50_000_000) }
         print("note plugins: \(PluginRuntime.shared.model.plugins.map { "\($0.id.rawValue) \($0.state)" }.joined(separator: ", "))")
         print("note habits from \(SuggestEngine.shared.habits.uses.count) runs")
         var passed = true
@@ -241,6 +243,18 @@ enum SuggestSelfTest {
         check("there is a way back", model.canGoBack, "there is none")
         session.goBack()
         check("back at the first result", model.streamingText == first && !model.canGoBack && model.next?.input == first, model.streamingText)
+        // Results that are pictures.
+        var colour = PopBarActionConfig(title: "颜色", iconSymbol: "paintpalette", kind: .plugin)
+        colour.plugin = "dev.xueshi.convert"
+        colour.pluginAction = "color"
+        for (name, action, text) in [("qr", PopBarActionConfig(title: "二维码", iconSymbol: "qrcode", kind: .qrCode), first), ("colour", colour, "#FF8800")] {
+            session.refreshSelection(text: text, url: nil, source: nil, all: state.actions.actions)
+            session.runAction(action)
+            await settle { model.pluginImage != nil && !model.streamingText.isEmpty }
+            check("a picture for \(name)", model.pluginImage != nil, model.streamingText)
+            render(AnyView(PopBarContentView(model: model).padding(20)), to: report + "/result-\(name).png")
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+        }
         session.teardown()
         return passed
     }

@@ -1226,3 +1226,19 @@
 "suggest.builtin.simplified" = "The selection is Simplified Chinese.";
 "suggest.builtin.chinese" = "The selection is Chinese.";
 "suggest.builtin.mistakes" = "A text with a spelling, typing or grammar mistake in it.";
+
+/* Recommendation conditions (issue #41) */
+"openFile.atLine" = "Open in %@ at Line %d";
+"popbar.error.noDate" = "No day or time found in the selection.";
+"popbar.error.qrCode" = "Too long for a QR code.";
+"popbar.editor.kind.addEvent" = "Add to calendar";
+"popbar.editor.kind.qrCode" = "Show as QR code";
+"catalog.addEvent" = "Add to Calendar";
+"catalog.qrCode" = "QR Code";
+"catalog.parcel" = "Track Package";
+"catalog.flight" = "Flight Status";
+"template.explainError" = "Explain Error";
+"suggest.builtin.appointment" = "Something to do or attend at a particular date or time.";
+"suggest.builtin.parcel" = "The selection is a parcel's tracking number.";
+"suggest.builtin.flight" = "The selection is a flight number.";
+"suggest.builtin.error" = "The selection is an error message from a program, a command or the system.";

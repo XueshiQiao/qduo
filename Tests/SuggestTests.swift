@@ -160,6 +160,24 @@ final class SuggestTests: XCTestCase {
         }
     }
 
+    func testParcelsFlightsAndErrors() {
+        func fits(_ action: PopBarActionConfig, _ text: String) -> Bool { verdict(BuiltinSuggest.setting(for: action, languages: ["zh-Hans"]), text) == .fits }
+        let parcel = DefaultActions.openURL("P", "x", "https://www.kuaidi100.com/chaxun?nu={text}")
+        for number in ["SF1234567890123", "YT1234567890123", "JDVB12345678901", "RR123456789CN", " 1Z999AA10123456784 "] { XCTAssertTrue(fits(parcel, number), number) }
+        for other in ["1767240000000", "4312345678901", "JDBCTEMPLATE", "SF Express", "AB123"] { XCTAssertFalse(fits(parcel, other), other) }
+        let flight = DefaultActions.openURL("F", "x", "https://www.flightaware.com/live/flight/{text}")
+        for number in ["CA981", "MU 5101", "9C8888"] { XCTAssertTrue(fits(flight, number), number) }
+        for other in ["AM 1130", "TV 2027", "CA", "ca981", "CA98123", "CA981 延误了"] { XCTAssertFalse(fits(flight, other), other) }
+        let error = DefaultActions.ai("E", "x", ActionTemplates.Prompts.explainError(languages: ["ja"]))
+        XCTAssertTrue(error.prompt.hasSuffix("Respond in Japanese."))
+        for message in ["zsh: command not found: brew", "TypeError: Cannot read properties of undefined", "error: cannot find 'x' in scope", "ls: /x: No such file or directory"] {
+            XCTAssertTrue(fits(error, message), message)
+        }
+        for other in ["I made an error in the report.", "出错的时候先重启", "let error = nil"] { XCTAssertFalse(fits(error, other), other) }
+        XCTAssertFalse(ActionCatalog.isPersonal(error))
+        XCTAssertEqual(verdict(BuiltinSuggest.setting(for: PopBarActionConfig(title: "C", iconSymbol: "x", kind: .addEvent)), "周五下午三点开会"), .needsModel)
+    }
+
     func testOwnSettingWins() {
         var json = DefaultActions.transform("J", "x", .jsonPretty)
         json.suggest = .bool(false)

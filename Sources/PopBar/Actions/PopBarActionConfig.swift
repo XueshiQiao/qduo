@@ -24,7 +24,11 @@ enum PopBarPresentation {
     /// flag is carried here rather than re-checked on disk at present time.
     case revealInFinder(URL, isDirectory: Bool)
     /// A local file, in the app macOS opens it with.
-    case openFile(URL)
+    case openFile(URL, at: PathResolver.Place?)
+    /// An appointment, as a file for the calendar app, and what it is about.
+    case event(URL, summary: String)
+    /// A web address as a QR code.
+    case qrCode(String)
     /// Text an action PRODUCED (an AI answer, a transform, a shortcut's output),
     /// as opposed to a message about it. Where it goes — the panel, in place of
     /// the selection, after it, or the clipboard — is the action's `output`, so
@@ -92,6 +96,8 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         case quickLook      // local: Quick Look the selected path (folders open in Finder)
         case revealInFinder // local: show the selected path in Finder
         case openFile       // local: open the selected path in the app macOS opens it with
+        case addEvent       // local: the appointment in the text, handed to the calendar app
+        case qrCode         // local: the selected address as a QR code
         case openURL        // local: fill `url`'s {text} with the selection and open it
         case speak          // read the selection aloud with a reader (system voice or a cloud TTS)
         case transform      // local: a `TextTransform` named by `op`
@@ -649,6 +655,7 @@ enum ActionTemplates {
                 toneGroup(),
                 DefaultActions.ai(L("template.analyze"), "graduationcap", Prompts.analyze(languages: languages)),
                 DefaultActions.ai(L("template.explainCode"), "chevron.left.forwardslash.chevron.right", Prompts.explainCode),
+                DefaultActions.ai(L("template.explainError"), "ladybug", Prompts.explainError(languages: languages)),
             ]),
             Section(id: "text", title: L("template.section.text"), actions: systemTranslateTemplates(languages) + [
                 DefaultActions.transform(L("transform.uppercase"), "textformat.size.larger", .uppercase),
@@ -768,6 +775,15 @@ enum ActionTemplates {
         risky spots. Be concise. Respond in the language the user most likely reads, \
         judging by any comments; default to English.
         """
+        static let explainErrorTask = """
+        The user's text is an error message from a program, a command or the system. Say \
+        in one sentence what went wrong, then the most likely causes, each with what to do \
+        about it, the likeliest first. Keep names, paths and commands as they are written. \
+        Be concise. Respond in
+        """
+        static func explainError(languages: [String]) -> String {
+            explainErrorTask + " " + DefaultActions.englishName(TranslateDecision.systemPreferredLanguages(from: languages).first ?? "en") + "."
+        }
         static let formal = """
         Rewrite the user's text in a formal, professional tone. Keep its language and \
         meaning. Output ONLY the rewritten text.

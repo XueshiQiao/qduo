@@ -428,7 +428,7 @@ private extension HistoryRecord {
         case .speak:           return .orange
         case .openURL:         return .blue
         case .webPreview:      return .blue
-        case .quickLook, .revealInFinder, .openFile: return .teal
+        case .quickLook, .revealInFinder, .openFile, .addEvent, .qrCode: return .teal
         case .shortcut:        return .pink
         case .script:          return Color(nsColor: .darkGray)
         case .keystroke:       return .mint

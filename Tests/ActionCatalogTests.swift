@@ -9,7 +9,7 @@ final class ActionCatalogTests: XCTestCase {
     private static let manifests: [String: PluginManifest] = {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         var found: [String: PluginManifest] = [:]
-        for name in ["dev.xueshi.calc", "dev.xueshi.extract", "dev.xueshi.decode"] {
+        for name in ["dev.xueshi.calc", "dev.xueshi.extract", "dev.xueshi.decode", "dev.xueshi.convert", "dev.xueshi.currency"] {
             guard let data = try? Data(contentsOf: root.appendingPathComponent("plugins/builtin/\(name)/qduo-plugin.json")),
                   let version = SemanticVersion("99.0.0"),
                   let manifest = ManifestReader(qduoVersion: version, ownURLSchemes: []).read(data).manifest else { continue }
@@ -41,7 +41,21 @@ final class ActionCatalogTests: XCTestCase {
     }
 
     func testTheManifestsAreRead() {
-        XCTAssertEqual(Self.manifests.count, 3)
+        XCTAssertEqual(Self.manifests.count, 5)
+    }
+
+    func testTheConversions() {
+        for (text, wanted) in [
+            ("#FF8800", "color"), ("rgba(255, 136, 0, 0.5)", "color"), ("12\n30.5\n7", "sum"), ("$12.00\n$8.50\n", "sum"),
+            ("姓名\t年龄\n小明\t12", "tableMarkdown"), ("0 9 * * 1", "cron"), ("*/5 * * * *", "cron"), ("0 9-18/3 * * MON-FRI", "cron"),
+            ("5 ft 10", "units"), ("150 lbs", "units"), ("98.6 °F", "units"), ("3pm PST", "timezone"), ("2027-07-01 10:30 ET", "timezone"),
+            ("$2,399", "currency"), ("1200 欧元", "currency"),
+        ] { XCTAssertEqual(recommended(text).first, wanted, text) }
+        XCTAssertTrue(recommended("15 10 1 * 1").contains("cron"), "it reads as a calculation too, so both are there")
+        let conversions: Set<String> = ["color", "sum", "tableMarkdown", "tableCSV", "cron", "units", "timezone", "currency"]
+        for text in ["#123", "#1234567", "第 42 号", "42", "1 2 3 4 5", "3 * 4 * 5", "5 m", "3 in", "10:30", "3pm", "2399", "¥2,399.00", "第一行\n第二行", "2027-01-08", "if a {\n\tb\n\tc\n}"] {
+            XCTAssertTrue(conversions.isDisjoint(with: recommended(text)), "\(text): \(recommended(text))")
+        }
     }
 
     func testWhatATextCallsForWithNothingAdded() {

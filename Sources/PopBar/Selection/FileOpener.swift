@@ -18,7 +18,7 @@ enum SelectedFile: Equatable {
         guard trimmed.hasPrefix("/") || trimmed.hasPrefix("~/"), trimmed.utf8.count <= 1100, !trimmed.contains("\n"),
               !Self.isOnNetwork((trimmed as NSString).expandingTildeInPath) else { self = .unknown; return }
         guard let target = PathResolver.resolve(trimmed) else { self = .missing; return }
-        self = FileOpener.isPlainFolder(target) ? .folder : .file(FileOpener(for: target.url))
+        self = FileOpener.isPlainFolder(target) ? .folder : .file(FileOpener(for: target.url, at: target.place))
     }
 
     /// Whether `action` has something to do here; says nothing about its condition.
@@ -67,18 +67,69 @@ struct FileOpener: Equatable {
     let appName: String
     /// The file is an app itself.
     var isItself = false
+    /// The line it opens at; nil when none was given or the app cannot be told.
+    var line: Int?
 
-    var title: String { String(format: L(isItself ? "openFile.launch" : "openFile.with"), appName) }
+    var title: String {
+        if let line { return String(format: L("openFile.atLine"), appName, line) }
+        return String(format: L(isItself ? "openFile.launch" : "openFile.with"), appName)
+    }
 
     /// Nil when nothing opens the file, or what opens it would run it.
-    init?(for url: URL) {
+    init?(for url: URL, at place: PathResolver.Place? = nil) {
         isItself = url.pathExtension.lowercased() == "app"
         guard let app = isItself ? url : NSWorkspace.shared.urlForApplication(toOpen: url), !Self.runsFiles(app) || isItself else { return nil }
         appPath = app.path
         let shown = FileManager.default.displayName(atPath: app.path)
         appName = shown.hasSuffix(".app") ? String(shown.dropLast(4)) : shown
+        if let place, !isItself, Bundle(url: app)?.bundleIdentifier.map({ $0 == Self.xcode || Self.address(of: url, at: place, in: $0) != nil }) == true {
+            line = place.line
+        }
         AppIconStore.load(app.path)
     }
+
+    // MARK: - At a line
+
+    private static let xcode = "com.apple.dt.Xcode"
+
+    /// The address an editor opens a file at a line with, in its own scheme.
+    static func address(of url: URL, at place: PathResolver.Place, in bundleID: String) -> URL? {
+        let codeSchemes = ["com.microsoft.VSCode": "vscode", "com.microsoft.VSCodeInsiders": "vscode-insiders", "com.vscodium": "vscodium",
+                           "com.todesktop.230313mzl4w4u92": "cursor", "com.exafunction.windsurf": "windsurf", "dev.zed.Zed": "zed"]
+        let path = url.path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? url.path
+        if let scheme = codeSchemes[bundleID] { return URL(string: "\(scheme)://file\(path):\(place.line)" + (place.column.map { ":\($0)" } ?? "")) }
+        if bundleID == "com.macromates.TextMate" { return URL(string: "txmt://open?url=file://\(path)&line=\(place.line)") }
+        return nil
+    }
+
+    /// Opens `url` as a double click in Finder would, at `place` where the app
+    /// has a way to be told. Returns at once; what it starts is not waited for.
+    static func open(_ url: URL, at place: PathResolver.Place?) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = true
+            func openWhole() {
+                NSWorkspace.shared.open(url, configuration: config) { _, error in
+                    if let error { log.error("open file: \((error as NSError).domain) \((error as NSError).code)") }
+                }
+            }
+            guard let place, let app = NSWorkspace.shared.urlForApplication(toOpen: url), let id = Bundle(url: app)?.bundleIdentifier else { return openWhole() }
+            if id == xcode {
+                let tool = Process()
+                tool.executableURL = app.appendingPathComponent("Contents/Developer/usr/bin/xed")
+                tool.arguments = ["--line", String(place.line), url.path]
+                do { try tool.run() } catch { openWhole() }
+            } else if let address = address(of: url, at: place, in: id) {
+                NSWorkspace.shared.open([address], withApplicationAt: app, configuration: config) { _, error in
+                    if error != nil { openWhole() }
+                }
+            } else {
+                openWhole()
+            }
+        }
+    }
+
+    private static let log = FileLog("PopBar.Action")
 
     /// A document that is a folder on disk (an Xcode project, an app) is not one.
     static func isPlainFolder(_ target: PathResolver.Target) -> Bool {

@@ -42,6 +42,17 @@ enum ActionRegistry {
         case .openFile:
             return openFilePresentation(text: text)
 
+        case .addEvent:
+            guard let event = EventDraft(text) else { return .error("⚠️ \(L("popbar.error.noDate"))") }
+            do { return .event(try event.write(), summary: event.summary) } catch {
+                log.error("calendar file: \((error as NSError).domain) \((error as NSError).code)")
+                return .error("⚠️ \(error.localizedDescription)")
+            }
+
+        case .qrCode:
+            let address = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return .qrCode(address)
+
         case .openURL:
             return openURLPresentation(action, text: text)
 
@@ -340,7 +351,7 @@ enum ActionRegistry {
         guard let target = PathResolver.resolve(text) else { return .error("⚠️ \(L("popbar.error.nopath"))") }
         if FileOpener.isPlainFolder(target) { return .revealInFinder(target.url, isDirectory: true) }
         guard FileOpener(for: target.url) != nil else { return .revealInFinder(target.url, isDirectory: false) }
-        return .openFile(target.url)
+        return .openFile(target.url, at: target.place)
     }
 
     /// Streaming variant for AI actions: deltas (displayed text so far) arrive via

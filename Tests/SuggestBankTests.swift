@@ -28,7 +28,7 @@ final class SuggestBankTests: XCTestCase {
     }
 
     /// What only meaning tells; a decision model answers these, not a rule.
-    static let needMeaning: Set<String> = ["explainError", "addToCalendar", "searchTitle", "openMap"]
+    static let needMeaning: Set<String> = ["addToCalendar", "searchTitle", "openMap"]
 
     static func catalog() throws -> (actions: [String: PopBarActionConfig], manifests: [String: PluginManifest]) {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -43,6 +43,7 @@ final class SuggestBankTests: XCTestCase {
             "calculate": D.calculatorAction(),
             "formatJSON": D.transform("JSON", "curlybraces", .jsonPretty),
             "explainCode": D.ai("Code", "chevron.left", ActionTemplates.Prompts.explainCode),
+            "explainError": D.ai("Error", "ladybug", ActionTemplates.Prompts.explainError(languages: ["zh-Hans"])),
             "openLink": D.openURL("Open", "link", "{text}"),
             "cleanURL": D.transform("Clean", "link", .cleanURL),
             "urlDecode": D.transform("Decode", "percent", .urlDecode),

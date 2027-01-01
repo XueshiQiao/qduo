@@ -30,7 +30,23 @@ final class FileOpenerTests: XCTestCase {
 
     func testALineNumberAfterThePathIsNotPartOfIt() throws {
         let path = try make("main.txt")
-        for ending in [":12", ":12:5", ":12:5:"] { XCTAssertEqual(SelectedFile(path + ending), SelectedFile(path), ending) }
+        for ending in [":12", ":12:5", ":12:5:"] {
+            guard case .file(let opener?) = SelectedFile(path + ending), case .file(let plain?) = SelectedFile(path) else { return XCTFail(ending) }
+            XCTAssertEqual(opener.appPath, plain.appPath)
+            XCTAssertEqual(PathResolver.resolve(path + ending)?.place, .init(line: 12, column: ending == ":12" ? nil : 5))
+        }
+        XCTAssertNil(PathResolver.resolve(path)?.place)
+        let odd = try make("a:12")
+        XCTAssertNil(PathResolver.resolve(odd)?.place, "a file that is called so")
+    }
+
+    func testAnEditorIsToldTheLine() throws {
+        let file = URL(fileURLWithPath: "/tmp/my code/main.swift"), place = PathResolver.Place(line: 12, column: 5)
+        XCTAssertEqual(FileOpener.address(of: file, at: place, in: "com.microsoft.VSCode")?.absoluteString, "vscode://file/tmp/my%20code/main.swift:12:5")
+        XCTAssertEqual(FileOpener.address(of: file, at: .init(line: 3, column: nil), in: "com.macromates.TextMate")?.absoluteString, "txmt://open?url=file:///tmp/my%20code/main.swift&line=3")
+        XCTAssertNil(FileOpener.address(of: file, at: place, in: "com.apple.TextEdit"))
+        guard case .file(let editor?) = SelectedFile(try make("notes.txt") + ":12"), editor.appName == "TextEdit" else { return }
+        XCTAssertNil(editor.line, "TextEdit cannot be told, so the button does not promise it")
     }
 
     func testWhatWouldRunIsNotOpened() throws {

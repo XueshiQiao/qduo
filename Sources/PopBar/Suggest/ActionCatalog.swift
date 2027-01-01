@@ -59,7 +59,9 @@ enum ActionCatalog {
     /// suits it, they have chosen already.
     static func isPersonal(_ action: PopBarActionConfig) -> Bool {
         switch action.kind {
-        case .ai, .systemTranslate: return true
+        // An error in English is for who reads English too.
+        case .ai: return !action.prompt.hasPrefix(ActionTemplates.Prompts.explainErrorTask)
+        case .systemTranslate: return true
         case .openURL: return ["dict", "eudic"].contains(URLTemplate.writtenScheme(of: action.url ?? "") ?? "")
         default: return false
         }
@@ -88,6 +90,11 @@ enum ActionCatalog {
             languages.first?.hasPrefix("zh") == true
                 ? DefaultActions.openURL("豆瓣", "film", "https://www.douban.com/search?q={text}")
                 : DefaultActions.openURL("IMDb", "film", "https://www.imdb.com/find/?q={text}"),
+            DefaultActions.openURL(L("catalog.parcel"), "shippingbox", languages.first?.hasPrefix("zh") == true
+                ? "https://www.kuaidi100.com/chaxun?nu={text}" : "https://t.17track.net/en#nums={text}"),
+            DefaultActions.openURL(L("catalog.flight"), "airplane", "https://www.flightaware.com/live/flight/{text}"),
+            PopBarActionConfig(title: L("catalog.addEvent"), iconSymbol: "calendar.badge.plus", kind: .addEvent),
+            PopBarActionConfig(title: L("catalog.qrCode"), iconSymbol: "qrcode", kind: .qrCode),
             PopBarActionConfig(title: L("catalog.openFile"), iconSymbol: "arrow.up.forward.app", kind: .openFile),
             PopBarActionConfig(title: L("catalog.quickLook"), iconSymbol: "eye", kind: .quickLook),
             PopBarActionConfig(title: L("catalog.finder"), iconSymbol: "folder", kind: .revealInFinder),

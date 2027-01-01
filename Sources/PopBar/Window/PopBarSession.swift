@@ -718,13 +718,24 @@ final class PopBarSession {
             // Dismiss first, as for Finder: the other app comes forward.
             if !isPinned { onDismissOutcome?() }
             NSWorkspace.shared.open(url)
-        case .openFile(let url):
+        case .openFile(let url, let place):
             // Dismiss first, as for Finder.
             if !isPinned { onDismissOutcome?() }
-            let config = NSWorkspace.OpenConfiguration()
-            config.activates = true
-            NSWorkspace.shared.open(url, configuration: config) { _, error in
-                if let error { Self.log.error("open file: \((error as NSError).domain) \((error as NSError).code)") }
+            FileOpener.open(url, at: place)
+        case .event(let file, _):
+            if !isPinned { onDismissOutcome?() }
+            FileOpener.open(file, at: nil)
+        case .qrCode(let address):
+            panel.model.resultIsFinalOutput = false
+            panel.applyPhase(.result(""))
+            let panelGen = panelGeneration, actionGen = actionGeneration
+            Task.detached { [weak self] in
+                let picture = QRCode.image(of: address)
+                await MainActor.run {
+                    guard let self, panelGen == self.panelGeneration, actionGen == self.actionGeneration else { return }
+                    self.panel.model.pluginImage = picture
+                    self.panel.applyPhase(.result(picture == nil ? "⚠️ \(L("popbar.error.qrCode"))" : address))
+                }
             }
         case .speak(let text):
             // The reading window takes the result panel's place; closing it
@@ -776,7 +787,7 @@ final class PopBarSession {
             revealInFinder(url, isDirectory: isDirectory)
         }
         switch presentation {
-        case .openExternal, .openFile, .webPreview, .quickLook, .revealInFinder: _ = stayOnResult()
+        case .openExternal, .openFile, .event, .webPreview, .quickLook, .revealInFinder: _ = stayOnResult()
         default: break
         }
     }

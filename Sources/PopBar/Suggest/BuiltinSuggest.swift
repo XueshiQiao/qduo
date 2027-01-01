@@ -56,7 +56,8 @@ enum BuiltinSuggest {
         case .pause, .settings, .inspect: return .never
         case .group, .copy, .speak, .shortcut, .script, .keystroke, .plugin: return .general
         case .quickLook, .revealInFinder, .openFile: return fits("path", Rule.path)
-        case .webPreview: return fits("link", Rule.webAddress)
+        case .webPreview, .qrCode: return fits("link", Rule.webAddress)
+        case .addEvent: return fits("appointment", nil)
         case .openURL: return openURL(action.url ?? "", home: home(languages))
         case .transform: return transform(action.op.flatMap(TextTransform.init(rawValue:)), languages: languages)
         case .systemTranslate: return foreign(to: action.targetLanguage.map(TranslateDecision.language(ofTargetID:)) ?? home(languages))
@@ -108,6 +109,8 @@ enum BuiltinSuggest {
         if isHost("douban.com", "imdb.com", "themoviedb.org", "goodreads.com") {
             return fits("title", nil)
         }
+        if isHost("kuaidi100.com", "17track.net") { return fits("parcel", Rule.parcel) }
+        if isHost("flightaware.com", "flightradar24.com", "variflight.com") { return fits("flight", Rule.flight) }
         if isHost("merriam-webster.com", "dictionary.cambridge.org", "youdao.com", "dict.cn", "etymonline.com", "vocabulary.com") {
             return word(notIn: home)
         }
@@ -144,6 +147,7 @@ enum BuiltinSuggest {
     private static func prompt(_ prompt: String, languages: [String]) -> SuggestSetting {
         typealias Prompts = ActionTemplates.Prompts
         if let target = DefaultActions.target(ofTranslatePrompt: prompt) { return foreign(to: target) }
+        if prompt.hasPrefix(Prompts.explainErrorTask) { return fits("error", Rule.errorMessage) }
         switch prompt {
         case Prompts.grammar: return fits("mistakes", nil)
         case Prompts.summarize: return fits("longText", Rule.longText)
@@ -195,6 +199,23 @@ enum BuiltinSuggest {
         static let webAddress: JSONValue = ["is": "url", "lines": ["max": 1]]
         static let trackedAddress: JSONValue = [
             "has": "url", "regex": ["pattern": #"[?&](?:utm_\w+|fbclid|gclid|msclkid|igshid|spm|si|mc_cid|mc_eid|share_\w+)="#, "flags": "i"],
+        ]
+
+        /// Numbers that say themselves whose they are. Most couriers' are only
+        /// digits, which an order number or a time in milliseconds is as well.
+        static let parcel: JSONValue = [
+            "lines": ["max": 1],
+            "regex": #"^\s*(?:SF\d{12,15}|YT\d{13}|JT\d{13}|JD[A-Z]{0,3}\d{10,15}|DPK\d{12}|[A-Z]{2}\d{9}[A-Z]{2}|1Z[0-9A-Z]{16})\s*$"#,
+        ]
+        /// The codes of airlines, without those that are common abbreviations of
+        /// something else (AM, AI, AC, TV).
+        static let flight: JSONValue = [
+            "lines": ["max": 1],
+            "regex": #"^\s*(?:CA|MU|CZ|HU|FM|MF|ZH|3U|SC|HO|9C|KN|GS|8L|G5|EU|GJ|QW|BK|CX|KA|HX|UO|CI|BR|NX|SQ|TR|TG|MH|AK|VN|VJ|PR|5J|GA|JL|NH|KE|OZ|7C|6E|UL|EK|EY|QR|TK|LH|LX|OS|BA|VS|AF|KL|IB|AZ|SK|AY|SU|LO|TP|FR|W6|UA|AA|DL|WN|B6|WS|QF|JQ|NZ|VA)\s?\d{3,4}\s*$"#,
+        ]
+        /// How programs, compilers, shells and logs report that something failed.
+        static let errorMessage: JSONValue = [
+            "regex": #"(?m)^\s*(?:Traceback \(most recent call last\)|Exception in thread|npm ERR!|fatal(?: error)?:|panic:|(?:\S+: )?error(?:\[\w+\])?:|curl: \(\d+\)|zsh: |bash: )|\b\w*(?:Error|Exception)\b(?::|\s+at\b)|\bFatal error:|\bERROR\b|^\s+at \S+.*[(:]\S+:\d+|Segmentation fault|(?i:command not found|permission denied|no such file or directory)"#,
         ]
 
         /// Spaces or empty lines around the text. One line break at the end is

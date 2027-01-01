@@ -78,7 +78,14 @@ enum HistoryRecorder {
             outcomeType = .file
             output = url.path
             extras["isDirectory"] = "false"
-        case .openFile(let url):
+        case .event(_, let summary):
+            outcomeType = .text
+            output = summary
+        case .qrCode(let address):
+            outcomeType = .link
+            output = address
+            extras["target"] = "qrCode"
+        case .openFile(let url, _):
             outcomeType = .file
             output = url.path
             extras["isDirectory"] = "false"
@@ -154,7 +161,7 @@ enum HistoryRecorder {
         case .ai, .systemTranslate:                              return .ai
         case .transform, .copy:                                  return .text
         case .speak:                                             return .speech
-        case .openURL, .openFile, .webPreview, .quickLook, .revealInFinder: return .web
+        case .openURL, .openFile, .webPreview, .quickLook, .revealInFinder, .addEvent, .qrCode: return .web
         case .shortcut, .script, .keystroke, .plugin:            return .automation
         case .pause, .inspect, .settings, .group:                return .text
         }

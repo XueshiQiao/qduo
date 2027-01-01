@@ -1,0 +1,244 @@
+{
+  "$schema": "https://qduo.app/schema/plugin-1.json",
+  "id": "dev.xueshi.convert",
+  "name": {
+    "en": "Convert",
+    "zh-Hans": "换算"
+  },
+  "version": "1.0.0",
+  "description": {
+    "en": "Adds up numbers, and converts colours, tables, cron expressions, units and time zones. Nothing leaves this Mac.",
+    "zh-Hans": "数字求和，颜色、表格、cron、单位和时区的换算，全在本机完成。"
+  },
+  "author": "QDuo",
+  "runtime": "js",
+  "main": "main.js",
+  "apiVersion": 1,
+  "actions": [
+    {
+      "id": "sum",
+      "title": {
+        "en": "Add Up",
+        "zh-Hans": "求和"
+      },
+      "icon": "symbol:sum",
+      "when": {
+        "lines": {
+          "min": 2
+        },
+        "regex": "^\\s*(?:[¥$€£₩]?[ \\t]*[+-]?(?:\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)[ \\t]*%?[ \\t]*(?:\\r?\\n\\s*|$)){2,}$"
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection is a column of numbers.",
+          "zh-Hans": "选中的是一列数字。"
+        },
+        "rule": {
+          "lines": {
+            "min": 2
+          },
+          "regex": "^\\s*(?:[¥$€£₩]?[ \\t]*[+-]?(?:\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)[ \\t]*%?[ \\t]*(?:\\r?\\n\\s*|$)){2,}$"
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "color",
+      "title": {
+        "en": "Colour",
+        "zh-Hans": "颜色换算"
+      },
+      "icon": "symbol:paintpalette",
+      "when": {
+        "regex": {
+          "pattern": "^\\s*(?:#(?:[0-9a-f]{6}|[0-9a-f]{8})|(?:rgb|hsl)a?\\(\\s*[\\d.]+(?:deg)?[\\s,]+[\\d.]+%?[\\s,]+[\\d.]+%?(?:[\\s,/]+[\\d.]+%?)?\\s*\\))\\s*$",
+          "flags": "i"
+        }
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection is a colour, such as #FF8800.",
+          "zh-Hans": "选中的是一个颜色，比如 #FF8800。"
+        },
+        "rule": {
+          "regex": {
+            "pattern": "^\\s*(?:#(?:[0-9a-f]{6}|[0-9a-f]{8})|(?:rgb|hsl)a?\\(\\s*[\\d.]+(?:deg)?[\\s,]+[\\d.]+%?[\\s,]+[\\d.]+%?(?:[\\s,/]+[\\d.]+%?)?\\s*\\))\\s*$",
+            "flags": "i"
+          }
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "tableMarkdown",
+      "title": {
+        "en": "Markdown Table",
+        "zh-Hans": "转成 Markdown 表格"
+      },
+      "icon": "symbol:tablecells",
+      "when": {
+        "lines": {
+          "min": 2
+        },
+        "regex": "^[^\\t\\n]*[^\\t\\n ][^\\t\\n]*\\t[^\\n]*(?:\\n[^\\t\\n]*\\t[^\\n]*)+\\s*$",
+        "not": {
+          "is": [
+            "code",
+            "json"
+          ]
+        }
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection is a table copied from a page or a spreadsheet.",
+          "zh-Hans": "选中的是从网页或表格里复制出来的表格。"
+        },
+        "rule": {
+          "lines": {
+            "min": 2
+          },
+          "regex": "^[^\\t\\n]*[^\\t\\n ][^\\t\\n]*\\t[^\\n]*(?:\\n[^\\t\\n]*\\t[^\\n]*)+\\s*$",
+          "not": {
+            "is": [
+              "code",
+              "json"
+            ]
+          }
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "tableCSV",
+      "title": {
+        "en": "To CSV",
+        "zh-Hans": "转成 CSV"
+      },
+      "icon": "symbol:tablecells.badge.ellipsis",
+      "when": {
+        "lines": {
+          "min": 2
+        },
+        "regex": "^[^\\t\\n]*[^\\t\\n ][^\\t\\n]*\\t[^\\n]*(?:\\n[^\\t\\n]*\\t[^\\n]*)+\\s*$",
+        "not": {
+          "is": [
+            "code",
+            "json"
+          ]
+        }
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection is a table copied from a page or a spreadsheet.",
+          "zh-Hans": "选中的是从网页或表格里复制出来的表格。"
+        },
+        "rule": {
+          "lines": {
+            "min": 2
+          },
+          "regex": "^[^\\t\\n]*[^\\t\\n ][^\\t\\n]*\\t[^\\n]*(?:\\n[^\\t\\n]*\\t[^\\n]*)+\\s*$",
+          "not": {
+            "is": [
+              "code",
+              "json"
+            ]
+          }
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "cron",
+      "title": {
+        "en": "Explain Cron",
+        "zh-Hans": "说明 cron"
+      },
+      "icon": "symbol:clock.arrow.2.circlepath",
+      "when": {
+        "lines": {
+          "max": 1
+        },
+        "regex": "^\\s*(?=[^\\n]*[*/,-])(?!\\d+\\s+\\*\\s+\\d+\\s+\\*\\s+\\d+\\s*$)(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?(?:,(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?)*\\s+(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?(?:,(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?)*\\s+(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?(?:,(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?)*\\s+(?:(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?(?:,(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?)*|(?:[A-Za-z]{3}(?:[-,][A-Za-z]{3})*))\\s+(?:(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?(?:,(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?)*|(?:[A-Za-z]{3}(?:[-,][A-Za-z]{3})*))\\s*$"
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection is a cron expression.",
+          "zh-Hans": "选中的是一条 cron 表达式。"
+        },
+        "rule": {
+          "lines": {
+            "max": 1
+          },
+          "regex": "^\\s*(?=[^\\n]*[*/,-])(?!\\d+\\s+\\*\\s+\\d+\\s+\\*\\s+\\d+\\s*$)(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?(?:,(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?)*\\s+(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?(?:,(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?)*\\s+(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?(?:,(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?)*\\s+(?:(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?(?:,(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?)*|(?:[A-Za-z]{3}(?:[-,][A-Za-z]{3})*))\\s+(?:(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?(?:,(?:\\*|\\d+(?:-\\d+)?)(?:/\\d+)?)*|(?:[A-Za-z]{3}(?:[-,][A-Za-z]{3})*))\\s*$"
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "units",
+      "title": {
+        "en": "Convert Unit",
+        "zh-Hans": "单位换算"
+      },
+      "icon": "symbol:ruler",
+      "when": {
+        "lines": {
+          "max": 1
+        },
+        "regex": {
+          "pattern": "^\\s*(?:\\d+\\s*(?:'|’|′|ft|feet|foot|英尺)\\s*(?:\\d+(?:\\.\\d+)?\\s*(?:\\\"|”|″|in(?:ch(?:es)?)?|英寸)?)?|-?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:miles?|mi|yards?|yds?|inch(?:es)?|pounds?|lbs?|ounces?|oz|fl\\.? ?oz|gallons?|gal|°\\s?f|℉|mph|acres?|sq\\.? ?(?:ft|feet)|英里|英寸|英尺|码|磅|盎司|加仑|华氏度|英亩|平方英尺))\\s*$",
+          "flags": "i"
+        }
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection is a measure in imperial units, such as 5 ft 10.",
+          "zh-Hans": "选中的是英制单位的数量，比如 5 ft 10。"
+        },
+        "rule": {
+          "lines": {
+            "max": 1
+          },
+          "regex": {
+            "pattern": "^\\s*(?:\\d+\\s*(?:'|’|′|ft|feet|foot|英尺)\\s*(?:\\d+(?:\\.\\d+)?\\s*(?:\\\"|”|″|in(?:ch(?:es)?)?|英寸)?)?|-?\\d[\\d,]*(?:\\.\\d+)?\\s*(?:miles?|mi|yards?|yds?|inch(?:es)?|pounds?|lbs?|ounces?|oz|fl\\.? ?oz|gallons?|gal|°\\s?f|℉|mph|acres?|sq\\.? ?(?:ft|feet)|英里|英寸|英尺|码|磅|盎司|加仑|华氏度|英亩|平方英尺))\\s*$",
+            "flags": "i"
+          }
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "timezone",
+      "title": {
+        "en": "To My Time",
+        "zh-Hans": "换成本地时间"
+      },
+      "icon": "symbol:globe",
+      "when": {
+        "lines": {
+          "max": 1
+        },
+        "regex": {
+          "pattern": "^\\s*(?:\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}[\\sT,]+)?(?:\\d{1,2}:\\d{2}(?::\\d{2})?\\s*(?:[ap]\\.?m\\.?)?|\\d{1,2}\\s*[ap]\\.?m\\.?)\\s*\\(?(?:(?:UTC|GMT|BST|CET|CEST|EET|EEST|MSK|IST|SGT|HKT|JST|KST|AEST|AEDT|NZST|NZDT|E[SD]?T|CDT|CT|M[SD]?T|P[SD]?T|AKST|HST)\\s*(?:[+-]\\d{1,2}(?::?\\d{2})?)?|[+-]\\d{1,2}:?\\d{2})\\)?\\s*$",
+          "flags": "i"
+        }
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection is a time in a time zone, such as 3pm PST.",
+          "zh-Hans": "选中的是带时区的时间，比如 3pm PST。"
+        },
+        "rule": {
+          "lines": {
+            "max": 1
+          },
+          "regex": {
+            "pattern": "^\\s*(?:\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}[\\sT,]+)?(?:\\d{1,2}:\\d{2}(?::\\d{2})?\\s*(?:[ap]\\.?m\\.?)?|\\d{1,2}\\s*[ap]\\.?m\\.?)\\s*\\(?(?:(?:UTC|GMT|BST|CET|CEST|EET|EEST|MSK|IST|SGT|HKT|JST|KST|AEST|AEDT|NZST|NZDT|E[SD]?T|CDT|CT|M[SD]?T|P[SD]?T|AKST|HST)\\s*(?:[+-]\\d{1,2}(?::?\\d{2})?)?|[+-]\\d{1,2}:?\\d{2})\\)?\\s*$",
+            "flags": "i"
+          }
+        }
+      },
+      "timeoutSeconds": 5
+    }
+  ]
+}

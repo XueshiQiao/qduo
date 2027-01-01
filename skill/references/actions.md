@@ -184,6 +184,8 @@ for the first time.
 { "id": "…", "title": "Open File", "iconSymbol": "arrow.up.forward.app", "kind": "openFile" }
 { "id": "…", "title": "Quick Look", "iconSymbol": "eye", "kind": "quickLook" }
 { "id": "…", "title": "Show in Finder", "iconSymbol": "folder", "kind": "revealInFinder" }
+{ "id": "…", "title": "Add to Calendar", "iconSymbol": "calendar.badge.plus", "kind": "addEvent" }
+{ "id": "…", "title": "QR Code", "iconSymbol": "qrcode", "kind": "qrCode" }
 { "id": "…", "title": "Pause", "iconSymbol": "pause.circle", "kind": "pause" }
 { "id": "…", "title": "Settings", "iconSymbol": "gearshape", "kind": "settings" }
 { "id": "…", "title": "Inspect", "iconSymbol": "scope", "kind": "inspect" }
