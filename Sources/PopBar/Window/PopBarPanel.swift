@@ -1,6 +1,17 @@
 import AppKit
 import SwiftUI
 
+extension View {
+    /// No focus ring in the popup. With "Keyboard navigation" on in System
+    /// Settings, AppKit hands the focus to the first button of a window as it
+    /// comes up, and SwiftUI draws a blue frame around it: a button looked
+    /// chosen that nobody had chosen. The popup never takes the keyboard, so
+    /// the frame means nothing there. (Before macOS 14 there is no such switch.)
+    @ViewBuilder func withoutFocusRing() -> some View {
+        if #available(macOS 14, *) { focusEffectDisabled() } else { self }
+    }
+}
+
 /// An `NSHostingView` that:
 ///  - accepts the first click even when our app isn't the active one — so a single
 ///    tap on a capsule button works without first having to activate this app (the

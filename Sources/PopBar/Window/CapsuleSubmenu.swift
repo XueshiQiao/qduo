@@ -154,6 +154,7 @@ struct CapsuleSubmenuView: View {
         .background(LiquidBarBackground(cornerRadius: 10, bordered: PopBarPreferences.capsuleBorder))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .onHover { model.onHover?($0) }
+        .withoutFocusRing()
     }
 
     /// Why the action under the pointer is recommended, and who said so. As high

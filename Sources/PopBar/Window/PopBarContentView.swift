@@ -219,7 +219,9 @@ struct PopBarContentView: View {
     private let resultWidth: CGFloat = 450
     private let resultFixedHeight: CGFloat = 130
 
-    var body: some View {
+    var body: some View { popup.withoutFocusRing() }
+
+    private var popup: some View {
         Group {
             if case .actions = model.phase, model.style.isWheel {
                 // Both wheel styles bring their own circular backdrop, so they skip the

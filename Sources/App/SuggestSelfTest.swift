@@ -227,6 +227,13 @@ enum SuggestSelfTest {
         model.next?.openGroupID = model.next?.all.first { $0.hasChildren && $0.id != ActionCatalog.moreID }?.id
         render(AnyView(PopBarContentView(model: model).padding(20)), to: report + "/next-all.png")
         try? await Task.sleep(nanoseconds: 1_200_000_000)
+        let bar = PopBarPanelModel()
+        bar.style = .capsule
+        bar.actions = state.actions.actions
+        let rings = [focusRings(in: AnyView(PopBarContentView(model: model))), focusRings(in: AnyView(PopBarContentView(model: bar))),
+                     focusRings(in: AnyView(CapsuleSubmenuView(items: bar.actions, model: CapsuleSubmenuModel())))]
+        // The plain button shows that the count finds them.
+        check("no focus ring in the popup", rings == [0, 0, 0] && focusRings(in: AnyView(Button("x") {}.buttonStyle(.plain))) > 0, "\(rings)")
         session.goOn(with: DefaultActions.transform("编码", "percent", .urlEncode))
         await settle { model.next != nil && model.streamingText != first }
         check("the next action gets the result", model.streamingText == "https:%2F%2Fexample.com%2Fa%3Fid%3D3", model.streamingText)
@@ -270,6 +277,17 @@ enum SuggestSelfTest {
             render(AnyView(SuggestOverviewView(actions: state.actions, llm: state.llm, onClose: {}, text: text)), to: report + "/overview-\(name).png")
         }
         render(AnyView(ActionsPage(actions: state.actions, llm: state.llm).frame(width: 700, height: 900)), to: report + "/actions-page.png")
+    }
+
+    /// How many views that draw a keyboard focus ring are in there.
+    private static func focusRings(in view: AnyView) -> Int {
+        let host = NSHostingView(rootView: view)
+        let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: 900, height: 600), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        func count(_ view: NSView) -> Int { (String(describing: type(of: view)).contains("FocusRing") ? 1 : 0) + view.subviews.map(count).reduce(0, +) }
+        return count(host)
     }
 
     private static func render(_ view: AnyView, to path: String) {
