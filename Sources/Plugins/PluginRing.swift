@@ -32,6 +32,7 @@ enum PluginRing {
         "dev.xueshi.decode",
         "dev.xueshi.extract",
         "dev.xueshi.markdown",
+        "dev.xueshi.text",
     ]
 
     /// For a switched-on plugin: which of its actions to add to the ring now,
