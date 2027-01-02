@@ -31,6 +31,7 @@ enum PluginRing {
         "dev.xueshi.currency",
         "dev.xueshi.decode",
         "dev.xueshi.extract",
+        "dev.xueshi.markdown",
         "dev.xueshi.text",
     ]
 
