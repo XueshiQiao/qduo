@@ -26,7 +26,12 @@ enum PluginRing {
     }
 
     /// The calculator is not among them: it has been on the ring since 26.12.40.
-    static let comesWithQDuo: Set<String> = ["dev.xueshi.extract", "dev.xueshi.decode", "dev.xueshi.convert", "dev.xueshi.currency"]
+    static let comesWithQDuo: Set<String> = [
+        "dev.xueshi.convert",
+        "dev.xueshi.currency",
+        "dev.xueshi.decode",
+        "dev.xueshi.extract",
+    ]
 
     /// For a switched-on plugin: which of its actions to add to the ring now,
     /// and the action ids to remember as placed (`plugins.<id>.placed`).

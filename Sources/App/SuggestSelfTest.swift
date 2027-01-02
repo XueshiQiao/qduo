@@ -258,7 +258,8 @@ enum SuggestSelfTest {
         await SuggestEngine.shared.loadForSelfTest(llm: state.llm)
         // The plugins QDuo ships, in the self-test's own folder.
         PluginRuntime.shared.start(llm: state.llm, actions: state.actions)
-        for _ in 0..<200 where PluginRuntime.shared.model.plugins.filter({ $0.state == .ready }).count < 5 { try? await Task.sleep(nanoseconds: 50_000_000) }
+        let shippedCount = PluginRing.comesWithQDuo.count + 1 // and the calculator
+        for _ in 0..<200 where PluginRuntime.shared.model.plugins.filter({ $0.state == .ready }).count < shippedCount { try? await Task.sleep(nanoseconds: 50_000_000) }
         print("note plugins: \(PluginRuntime.shared.model.plugins.map { "\($0.id.rawValue) \($0.state)" }.joined(separator: ", "))")
         print("note habits from \(SuggestEngine.shared.habits.uses.count) runs")
         var passed = true

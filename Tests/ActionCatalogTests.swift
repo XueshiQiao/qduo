@@ -5,44 +5,10 @@ import Conditions
 
 /// What is recommended to somebody who added nothing: everything QDuo can do
 /// takes part, and only when the text clearly calls for it (`ActionCatalog`).
-final class ActionCatalogTests: XCTestCase {
-
-    private static let manifests: [String: PluginManifest] = {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        var found: [String: PluginManifest] = [:]
-        for name in ["dev.xueshi.calc", "dev.xueshi.extract", "dev.xueshi.decode", "dev.xueshi.convert", "dev.xueshi.currency"] {
-            guard let data = try? Data(contentsOf: root.appendingPathComponent("plugins/builtin/\(name)/qduo-plugin.json")),
-                  let version = SemanticVersion("99.0.0"),
-                  let manifest = ManifestReader(qduoVersion: version, ownURLSchemes: []).read(data).manifest else { continue }
-            found[name] = manifest
-        }
-        return found
-    }()
-    private let chinese = ["zh-Hans"]
-
-    private func missing(_ own: [PopBarActionConfig] = [], switchedOff: Set<String> = [], hasModel: Bool = true) -> [PopBarActionConfig] {
-        ActionCatalog.missing(from: own, manifests: Self.manifests, switchedOff: switchedOff, languages: chinese, hasModel: hasModel)
-    }
-
-    /// What kind of thing an action does, to name it in a test.
-    private func name(_ action: PopBarActionConfig) -> String {
-        action.pluginAction ?? action.op ?? URLTemplate.writtenScheme(of: action.url ?? "") ?? (action.kind == .ai ? "ai" : action.kind.rawValue)
-    }
-
-    private func recommended(_ text: String, own: [PopBarActionConfig] = [], hasModel: Bool = true, languages: [String] = ["zh-Hans"],
-                             isEditable: Bool? = nil) -> [String] {
-        let clock = { ProcessInfo.processInfo.systemUptime }
-        let evaluator = ConditionEvaluator(now: clock, regex: TimedRegexMatcher(now: clock, onFirstTimeout: { _ in }))
-        let facts = AppSelectionFacts(text: text, appBundleID: nil, linkHint: false, isEditable: isEditable)
-        let offered = WhenFilter.filter(ActionCatalog.recommendable(missing(own, hasModel: hasModel), manifests: Self.manifests, languages: languages),
-                                        manifests: Self.manifests, facts: facts, evaluator: evaluator, runner: { _ in nil }, deadline: clock() + 2)
-        let found = SuggestRing.candidates(in: own, offered: offered, manifests: Self.manifests, languages: languages, facts: facts,
-                                           evaluator: evaluator, deadline: clock() + 2)
-        return SuggestRanker.suggestion(from: found, in: .init(textClass: TextClass.name(of: facts))).actions.map(name)
-    }
+final class ActionCatalogTests: CatalogTestCase {
 
     func testTheManifestsAreRead() {
-        XCTAssertEqual(Self.manifests.count, 5)
+        XCTAssertEqual(Self.manifests.count, PluginRing.comesWithQDuo.count + 1, "the calculator too")
     }
 
     /// Forgotten once: eight actions nobody had asked for were on the ring.
