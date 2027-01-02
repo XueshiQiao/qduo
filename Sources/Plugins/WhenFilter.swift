@@ -22,6 +22,8 @@ final class AppSelectionFacts: SelectionFacts {
     private lazy var foundScripts: Set<TextScript> = Self.scripts(in: text)
     private lazy var link: Bool = linkHint || Self.detect(.link, in: text, whole: false)
     private var parts: [TakenPart: (part: SelectionPart, facts: AppSelectionFacts)?] = [:]
+    /// Of letters, digits and signs without a space; no Chinese, which has none.
+    private lazy var longestWord: Int = text.split { $0.isWhitespace || !$0.isASCII }.map(\.count).max() ?? 0
 
     /// `linkHint`: the selection came with links (rich text, a web address).
     /// `isEditable`: whether the selection can be rewritten where it is; nil when
@@ -38,12 +40,15 @@ final class AppSelectionFacts: SelectionFacts {
     var hasLink: Bool { link }
 
     /// The one part an action takes, with what is known about it; nil when the
-    /// action gets the selection itself, and in a long text.
+    /// action gets the selection itself, and when there is much around the part.
     func part(_ taken: TakenPart?) -> (part: SelectionPart, facts: AppSelectionFacts)? {
-        guard let taken, characterCount <= PartFinder.longestRecommended else { return nil }
+        // In a longer text only a long part can be most of it: JSON, or one word.
+        guard let taken, characterCount <= PartFinder.longestAround || taken == .kind(.json)
+                || longestWord >= characterCount - PartFinder.longestAround else { return nil }
         if let known = parts[taken] { return known }
-        let found = PartFinder.part(taken, in: text).map { part in
-            (part, AppSelectionFacts(text: part.text, appBundleID: appBundleID, linkHint: false, isEditable: isEditable))
+        let found = PartFinder.part(taken, in: text).flatMap { part in
+            part.before.count + part.after.count > PartFinder.longestAround ? nil
+                : (part, AppSelectionFacts(text: part.text, appBundleID: appBundleID, linkHint: false, isEditable: isEditable))
         }
         parts[taken] = .some(found)
         return found

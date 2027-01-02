@@ -10,8 +10,8 @@ import Foundation
 /// can't handle.
 ///
 /// Two deliberate limits:
-///  - only the WHOLE trimmed selection is considered — we never hunt for a path
-///    *inside* a paragraph, which would fire on prose containing a stray `/`;
+///  - only the WHOLE trimmed text is considered. A path *inside* a sentence is
+///    `PathFinder`'s to find, before an action is run on it (`PartFinder`);
 ///  - a path is accepted ONLY when it actually exists on disk, so an action can
 ///    never open something that isn't there.
 enum PathResolver {
@@ -73,7 +73,7 @@ enum PathResolver {
     /// Handles the forms a path actually arrives in when you select one somewhere:
     /// wrapped in quotes (JSON, logs, chat), a `file://` URL (a browser address
     /// bar), or `~`-relative (docs, config files, READMEs).
-    private static func normalize(_ text: String) -> String? {
+    static func normalize(_ text: String) -> String? {
         var s = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty, s.count <= maxLength else { return nil }
         // A path never spans lines. Bailing here also rejects whole paragraphs for

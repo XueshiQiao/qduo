@@ -429,8 +429,8 @@ required; `"suggest": false` means never. The user's own `suggest` wins.
 
 An action may also have `"takes"`: the part of the selection it works on, when
 people are likely to select more than it needs. `"url"`, `"email"`, `"phone"`,
-`"date"`, `"address"`, or `{ "regex": … }` (with a group in it: what the first
-group holds). When the selection is not that itself and has exactly one,
+`"date"`, `"address"`, `"path"`, `"json"`, or `{ "regex": … }` (with a group in
+it: what the first group holds). When the selection is not that itself and has exactly one,
 `context.text` is that part, and `when` and `suggest` are asked about it too; what
 a regex found needs no other condition. So a timestamp action with
 

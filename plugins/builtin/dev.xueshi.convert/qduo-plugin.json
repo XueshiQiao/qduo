@@ -5,7 +5,7 @@
     "en": "Convert",
     "zh-Hans": "换算"
   },
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": {
     "en": "Adds up numbers; converts colours, tables, cron, units and time zones",
     "zh-Hans": "求和，以及颜色、表格、cron、单位、时区换算"
@@ -49,6 +49,9 @@
         "zh-Hans": "颜色换算"
       },
       "icon": "symbol:paintpalette",
+      "takes": {
+        "regex": "(?<![A-Za-z0-9&/#_-])(#(?:(?=[0-9A-Fa-f]*[0-9])(?=[0-9A-Fa-f]*[A-Fa-f])[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?|[A-F]{6}(?:[A-F]{2})?|([0-9A-Fa-f])\\2{5}(?:[0-9A-Fa-f]{2})?|(?<=(?i:colou?r|background|fill|stroke|border|颜色|色值|底色|背景)[^\\n#]{0,12}#)\\d{6}(?:\\d{2})?)(?![A-Za-z0-9_-])|(?i:(?:rgb|hsl)a?\\(\\s*[\\d.]+(?:deg)?[\\s,]+[\\d.]+%?[\\s,]+[\\d.]+%?(?:[\\s,/]+[\\d.]+%?)?\\s*\\)))"
+      },
       "when": {
         "regex": {
           "pattern": "^\\s*(?:#(?:[0-9a-f]{6}|[0-9a-f]{8})|(?:rgb|hsl)a?\\(\\s*[\\d.]+(?:deg)?[\\s,]+[\\d.]+%?[\\s,]+[\\d.]+%?(?:[\\s,/]+[\\d.]+%?)?\\s*\\))\\s*$",
@@ -181,6 +184,9 @@
         "zh-Hans": "单位换算"
       },
       "icon": "symbol:ruler",
+      "takes": {
+        "regex": "(?<![A-Za-z0-9.,/°$€£])(?<!\\d\\s?[-–—~～至到x×*]\\s?)([3-8]\\s?['’′]\\s?(?:1[01]|\\d)(?:\\.\\d+)?\\s?[\"”″]|\\d+\\s?(?:ft|feet|foot|英尺)\\s?\\d+(?:\\.\\d+)?\\s?(?:in(?:ch(?:es)?)?|英寸)|[3-8]\\s?(?:ft|feet|foot|英尺)\\s?(?:1[01]|\\d)(?![\\d.,]*\\d)|-?\\d++(?:,\\d{2,3})*+(?:\\.\\d++)?+\\s?(?:(?i:miles?|yards?|yds?|inch(?:es)?|pounds?|lbs?|ounces?|oz|fl\\.? ?oz|gallons?|gal|°f|℉|mph|acres?|sq\\.? ?(?:ft|feet))|mi|(?:ft(?!\\.\\s?[A-Z])|feet|foot|英尺)(?!\\s?\\d)|英里|英寸|磅(?![礴秤])|盎司|加仑|华氏度|英亩|平方英尺))(?![A-Za-z0-9²])"
+      },
       "when": {
         "lines": {
           "max": 1
@@ -214,6 +220,9 @@
         "zh-Hans": "换成本地时间"
       },
       "icon": "symbol:globe",
+      "takes": {
+        "regex": "(?<![A-Za-z0-9:.+-])(?<![\\dm]\\s?[-–—~～至到]\\s?)((?:\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}[\\sT,]+)?(?:(?:\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s?(?i:[ap]\\.?m\\.?))?|\\d{1,2}\\s?(?i:[ap]\\.?m\\.?))\\s?(?:(?:UTC|GMT|BST|CET|CEST|EET|EEST|MSK|IST|SGT|HKT|JST|KST|AEST|AEDT|NZST|NZDT|EST|EDT|CDT|MST|MDT|PST|PDT|AKST|HST)(?:\\s?[+-]\\d{1,2}(?::?\\d{2})?)?|\\((?:UTC|GMT|BST|CET|CEST|EET|EEST|MSK|IST|SGT|HKT|JST|KST|AEST|AEDT|NZST|NZDT|EST|EDT|CDT|MST|MDT|PST|PDT|AKST|HST)(?:\\s?[+-]\\d{1,2}(?::?\\d{2})?)?\\))|\\d{1,2}(?::\\d{2})?\\s?(?i:[ap]\\.?m\\.?)\\s?(?:[ECMP]T|\\([ECMP]T\\))))(?![A-Za-z0-9/])"
+      },
       "when": {
         "lines": {
           "max": 1

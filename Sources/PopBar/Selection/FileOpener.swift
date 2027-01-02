@@ -5,7 +5,8 @@ import AppKit
 ///
 ///     not a path, or one on a network volume → unknown: the disk is not asked,
 ///         since a server that is gone can keep a caller waiting for a minute
-///     nothing is there                       → missing: no path action is recommended
+///     nothing is there, or it is /home/… out
+///         of a server's log                  → missing: no path action is recommended
 ///     a plain folder                         → folder: opening it IS showing it in Finder
 ///     a file, or a folder that is a document → file, with the app that opens it
 enum SelectedFile: Equatable {
@@ -16,8 +17,8 @@ enum SelectedFile: Equatable {
     init(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.hasPrefix("/") || trimmed.hasPrefix("~/"), trimmed.utf8.count <= 1100, !trimmed.contains("\n"),
-              !Self.isOnNetwork((trimmed as NSString).expandingTildeInPath) else { self = .unknown; return }
-        guard let target = PathResolver.resolve(trimmed) else { self = .missing; return }
+              !Volumes().isOnNetwork((trimmed as NSString).expandingTildeInPath) else { self = .unknown; return }
+        guard !Volumes.isAutomounted(trimmed), let target = PathResolver.resolve(trimmed) else { self = .missing; return }
         self = FileOpener.isPlainFolder(target) ? .folder : .file(FileOpener(for: target.url, at: target.place))
     }
 
@@ -44,21 +45,33 @@ enum SelectedFile: Equatable {
             return dressed
         }
     }
+}
 
-    /// Read from the list of mounts the kernel keeps, which never waits for a server.
-    private static func isOnNetwork(_ path: String) -> Bool {
+/// Which paths are on this Mac, without asking any of them. Read from the list of
+/// mounts the kernel keeps, which never waits for a server.
+struct Volumes {
+    private let points: [(path: String, isLocal: Bool)]
+
+    init() {
         let count = getfsstat(nil, 0, MNT_NOWAIT)
-        guard count > 0 else { return false }
+        guard count > 0 else { points = []; return }
         var mounts = Array<statfs>(repeating: statfs(), count: Int(count))
         let filled = getfsstat(&mounts, Int32(MemoryLayout<statfs>.stride * mounts.count), MNT_NOWAIT)
-        var best = (length: 0, isLocal: true)
-        for mount in mounts.prefix(Int(max(filled, 0))) {
-            let point = withUnsafeBytes(of: mount.f_mntonname) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
-            guard path == point || path.hasPrefix(point == "/" ? "/" : point + "/"), point.count > best.length else { continue }
-            best = (point.count, mount.f_flags & UInt32(MNT_LOCAL) != 0)
+        points = mounts.prefix(Int(max(filled, 0))).map { mount in
+            (withUnsafeBytes(of: mount.f_mntonname) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }, mount.f_flags & UInt32(MNT_LOCAL) != 0)
         }
-        return !best.isLocal
     }
+
+    func isOnNetwork(_ path: String) -> Bool {
+        let holding = points.filter { path == $0.path || path.hasPrefix($0.path == "/" ? "/" : $0.path + "/") }
+        return holding.max { $0.path.count < $1.path.count }?.isLocal == false
+    }
+
+    /// /home and /net belong to macOS's automounter, which goes looking for a
+    /// server when asked (24 ms for a /home/… that is not there, 2027-01-02).
+    static func isAutomounted(_ path: String) -> Bool { path.hasPrefix("/home/") || path.hasPrefix("/net/") }
+
+    func mayKeepWaiting(_ path: String) -> Bool { Self.isAutomounted(path) || isOnNetwork(path) }
 }
 
 /// The app a double click in Finder would open a file with.

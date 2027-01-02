@@ -5,7 +5,7 @@
     "en": "Exchange Rates",
     "zh-Hans": "汇率"
   },
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": {
     "en": "Converts amounts at the day's rate; only the currency is sent",
     "zh-Hans": "按当日汇率换算金额，仅发送币种"
@@ -124,6 +124,9 @@
         "zh-Hans": "汇率换算"
       },
       "icon": "symbol:dollarsign.arrow.circlepath",
+      "takes": {
+        "regex": "(?<![A-Za-z0-9.,/$€£₩₹])(?<!\\d\\s?[-–—~～至到]\\s?)((?:(?:US|HK|NT|[SAC])\\$|\\$(?!\\s?\\d(?!\\d|[.,]\\d|(?:\\s?(?i:million|billion|bn)(?![A-Za-z])|(?i:[kmb])(?![A-Za-z])|\\s?(?:百万|亿|万(?!一))|千万(?![别不要]))))|[€£₩₹]|(?i:USD|HKD|TWD|SGD|AUD|EUR|GBP|JPY|KRW|CHF|THB))\\s?\\d++(?:,\\d{2,3})*+(?:\\.\\d++)?+(?:\\s?(?i:million|billion|bn)(?![A-Za-z])|(?i:[kmb])(?![A-Za-z])|\\s?(?:百万|亿|万(?!一))|千万(?![别不要]))?+(?!\\s?[-–—~～至到]\\s?[$€£]?\\d)(?!\\s?[\\\\^_$])(?!\\s?(?:thousand|trillion|hundred|[百兆]|千(?!万)))|\\d++(?:,\\d{2,3})*+(?:\\.\\d++)?+\\s?(?:百万|千万|[百千万亿])?\\s?(?:(?i:USD|HKD|TWD|SGD|AUD|EUR|GBP|JPY|KRW|CHF|THB)(?![A-Za-z])|美元(?!指数|走势|汇率|兑)|美金|港币|港元|新台币|台币|新加坡元|澳元|加元|欧元(?!区)|英镑|日元|日圆|円|韩元|韩币|瑞士法郎|印度卢比|泰铢|(?:dollars?|euros?)(?![A-Za-z])))(?![A-Za-z0-9%]|[.,]\\d)"
+      },
       "when": {
         "lines": {
           "max": 1

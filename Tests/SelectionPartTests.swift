@@ -56,7 +56,50 @@ final class SelectionPartTests: XCTestCase {
         XCTAssertEqual(part(.kind(.phone), "电话 138 0013 8000 找我"), "138 0013 8000")
         XCTAssertEqual(part(.kind(.date), "交货 2027-03-05 之前"), "2027-03-05")
         XCTAssertEqual(part(.kind(.address), "Meet at 1 Infinite Loop, Cupertino, CA 95014 tomorrow"), "1 Infinite Loop, Cupertino, CA 95014")
-        XCTAssertNil(part(.kind(.json), "x {\"a\":1}"), "cannot be taken")
+        XCTAssertNil(part(.kind(.code), "x let a = 1;"), "cannot be taken")
+    }
+
+    func testJSONAmongWords() {
+        for (text, wanted) in [
+            (#"接口返回 {"code": 0, "data": [1]} 就对了"#, #"{"code": 0, "data": [1]}"#),
+            (#"2026-12-17 10:00:00 [INFO] [worker-1] resp={"id":1,"user":{"name":"a }"}} cost=12ms"#, #"{"id":1,"user":{"name":"a }"}}"#),
+            (#"结果：[{"a":1},{"a":2}]。"#, #"[{"a":1},{"a":2}]"#), (#"it's {"a":"\"}","b":2} here"#, #"{"a":"\"}","b":2}"#),
+            ("body:\n{\n  \"a\": 1,\n  \"b\": \"中文😀\"\n}\nend", "{\n  \"a\": 1,\n  \"b\": \"中文😀\"\n}"),
+            (#"{"a":1,"b":2} trailing"#, #"{"a":1,"b":2}"#), (#"{not json {"a":1,"b":2}"#, #"{"a":1,"b":2}"#),
+        ] { XCTAssertEqual(part(.kind(.json), text), wanted, text) }
+        for text in [#"{"a":1,"b":2}"#, "see [1] and [2, 3]", "if a { b() }", #"let names = ["a", "b"]"#, #"传 {"id": 5} 就行"#, "{'a': 1, 'b': 2} 这样", "[[1,2],[3,4]] 矩阵",
+                     #"{"a":1,"b":2} 和 {"a":1,"b":3}"#, #"{"a":1,"b":{"c": 断了"#, "没有", "{", "a ["] {
+            XCTAssertNil(part(.kind(.json), text), text)
+        }
+        let started = ProcessInfo.processInfo.systemUptime
+        XCTAssertNil(part(.kind(.json), String(repeating: "{\"", count: 40_000)))
+        XCTAssertNil(part(.kind(.json), String(repeating: "[[", count: 40_000)))
+        XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - started, 1)
+    }
+
+    /// A file that is there, with the line behind it.
+    func testAPathAmongWords() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("part-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.path + "/main.swift", other = folder.path + "/my notes.txt"
+        for path in [file, other] { try Data("x".utf8).write(to: URL(fileURLWithPath: path)) }
+        func found(_ text: String) -> String? { part(.kind(.path), text) }
+        for (text, wanted) in [
+            ("看看 \(file) 这个文件", file), ("在\(file)里", file), ("\(file) 打不开", file), ("\(file):12:5: error: x", file + ":12:5"), ("at \(file):12", file + ":12"),
+            ("\(file):12:30:01 started", file), ("Saved to \(other) just now", other), ("cat \(file) > /dev/null", file), ("│ \(file)   │\n第二行", file),
+            ("/bin/rm \(file)", file), ("\(file)\n\(file)", file), ("open \(other.replacingOccurrences(of: " ", with: "\\ "))", other.replacingOccurrences(of: " ", with: "\\ ")),
+        ] { XCTAssertEqual(found(text), wanted, text) }
+        for text in [file, "“\(file)”", file + ":12", "\(file) \(other)", "#!/bin/bash\nls", "#!/usr/bin/env python3", "GET /users 200", "see /no/such/file", "and/or", "echo x > /dev/null",
+                     "/home/me/app.log 里有", "/net/server/a 里有", "没有路径", "", "/Users/me/Code/\nREADME.md"] {
+            XCTAssertNil(found(text), text)
+        }
+        // Broken by a terminal: the two lines are one path, and not one part.
+        let middle = folder.path.index(folder.path.endIndex, offsetBy: -4)
+        XCTAssertNil(found("│ \(folder.path[..<middle]) │\n│ \(folder.path[middle...])/main.swift │"))
+        XCTAssertEqual(PartFinder.part(.kind(.path), in: "a \(file) b \n c")?.replaced(by: "X"), "a X b \n c")
+        XCTAssertTrue(PartFinder.asksDisk(.kind(.path)))
+        XCTAssertFalse(PartFinder.asksDisk(.kind(.url)) || PartFinder.asksDisk(nil))
     }
 
     func testAPatternAndItsGroup() {
@@ -126,6 +169,31 @@ final class SelectionPartTests: XCTestCase {
         // Alone, as before.
         XCTAssertEqual(recommended("https://example.com", all).map(\.action.title), ["打开"])
         XCTAssertEqual(recommended("SF1234567890123", all).map(\.action.title), ["快递"])
+    }
+
+    /// How much is around the part counts, not how long the part is.
+    func testALongPartWithLittleAroundIt() {
+        let pretty = DefaultActions.transform("JSON", "x", .jsonPretty), address = "https://example.com/a?token=" + String(repeating: "a1", count: 300)
+        let answer = "{\"items\": [" + (1...60).map { "{\"id\": \($0), \"name\": \"第 \($0) 个\"}" }.joined(separator: ", ") + "]}"
+        XCTAssertEqual(recommended("看看这个 \(address) 不错", [opening, pretty]).map(\.action.title), ["打开"])
+        XCTAssertEqual(recommended("2026-12-17 INFO resp=\(answer) cost=12ms", [opening, pretty]).map(\.action.title), ["JSON"])
+        let words = String(repeating: "这是一篇文章里的一句话。", count: 20)
+        XCTAssertEqual(recommended(words + address, [opening, pretty]), [])
+        XCTAssertEqual(recommended(words + answer, [opening, pretty]), [])
+    }
+
+    func testWhichOfQDuosOwnActionsTakeAPart() {
+        let quickLook = PopBarActionConfig(title: "x", iconSymbol: "x", kind: .quickLook), preview = PopBarActionConfig(title: "预览", iconSymbol: "x", kind: .webPreview)
+        XCTAssertEqual(BuiltinSuggest.takes(quickLook), .kind(.path))
+        XCTAssertEqual(BuiltinSuggest.takes(DefaultActions.openURL("x", "x", "mailto:{text}?subject=a")), .kind(.email))
+        XCTAssertNil(BuiltinSuggest.takes(DefaultActions.openURL("x", "x", "mailto:?body={text}")), "sends the text itself")
+        XCTAssertNil(BuiltinSuggest.takes(DefaultActions.transform("x", "x", .uppercase)))
+        XCTAssertNil(BuiltinSuggest.takes(PopBarActionConfig(title: "x", iconSymbol: "x", kind: .qrCode)), "the user has not decided (2027-01-02)")
+        let mail = DefaultActions.openURL("写信", "x", "mailto:{text}"), pretty = DefaultActions.transform("JSON", "x", .jsonPretty), minify = DefaultActions.transform("压缩", "x", .jsonMinify)
+        XCTAssertEqual(recommended("联系 someone@example.com 谢谢", [mail, preview]).map(\.action.title), ["写信"])
+        XCTAssertEqual(recommended("看看https://example.com不错", [mail, preview]).map(\.action.title), ["预览"])
+        XCTAssertEqual(recommended(#"返回 {"a":1,"b":2} 了"#, [pretty, minify]).map(\.action.title), ["JSON"], "on one line already")
+        XCTAssertEqual(recommended("返回 {\"a\":1,\n\"b\":2} 了", [pretty, minify]).map(\.action.title), ["JSON", "压缩"])
     }
 
     func testNotInALongText() {

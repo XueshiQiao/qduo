@@ -224,6 +224,15 @@ final class PopBarSession {
         var before = "", after = ""
         var isPart = false
 
+        init() {}
+        /// `part` of `whole`, or all of it; `outer`: what is around `whole`.
+        init(_ part: SelectionPart?, of whole: String, in outer: Given) {
+            text = part?.text ?? whole
+            before = outer.before + (part?.before ?? "")
+            after = (part?.after ?? "") + outer.after
+            isPart = part != nil
+        }
+
         func replaced(by output: String) -> String { before + output + after }
     }
     private var given = Given()
@@ -412,7 +421,33 @@ final class PopBarSession {
                 + (self.askedAt.map { ", jev asked \(Int((ProcessInfo.processInfo.systemUptime - $0) * 1000)) ms before" } ?? ""))
         }
         if result == nil { steps = [] }
-        if !again { given = give(action, of: result) }
+        if again { return run(action, on: given, result: result, pluginData: pluginData, pluginTrigger: pluginTrigger) }
+        // A result stands for what it was made from: around it is what was around that.
+        let whole = result ?? text, outer = result == nil ? Given() : given
+        let taken = BuiltinSuggest.takes(action, manifests: PluginRuntime.shared.model.manifestsByID)
+        guard let taken, PartFinder.asksDisk(taken) else {
+            let given = Given(taken.flatMap { PartFinder.part($0, in: whole) }, of: whole, in: outer)
+            return run(action, on: given, result: result, pluginData: pluginData, pluginTrigger: pluginTrigger)
+        }
+        // The main thread does not wait for the disk.
+        actionTask?.cancel()
+        actionGeneration &+= 1
+        let popup = panelGeneration, current = actionGeneration
+        actionTask = Task { [weak self] in
+            let part = await Task.detached { PartFinder.part(taken, in: whole) }.value
+            await MainActor.run {
+                guard let self, popup == self.panelGeneration, current == self.actionGeneration else { return }
+                self.run(action, on: Given(part, of: whole, in: outer), result: result, pluginData: pluginData, pluginTrigger: pluginTrigger)
+            }
+        }
+    }
+
+    /// `given`: the text the action gets, which is the selection (or `result`) or
+    /// the one part of it that the action takes.
+    private func run(_ action: PopBarActionConfig, on given: Given, result: String?, pluginData: PluginModel.JSONValue?,
+                     pluginTrigger: PluginContext.Trigger?) {
+        self.given = given
+        if given.isPart { Self.log.info("\(action.kind.rawValue) action gets a part: \(given.text.count) chars") }
         let text = given.text
         // What was found out about the selection is about all of it.
         let isSelection = result == nil && !given.isPart
@@ -522,19 +557,6 @@ final class PopBarSession {
                 self.present(outcome, for: action, input: text)
             }
         }
-    }
-
-    /// The text `action` gets: the selection (or `result`), or the one part of it
-    /// that the action takes.
-    private func give(_ action: PopBarActionConfig, of result: String?) -> Given {
-        // A result stands for what it was made from: around it is what was around that.
-        let whole = result ?? text, outer = result == nil ? Given() : given
-        guard let taken = BuiltinSuggest.takes(action, manifests: PluginRuntime.shared.model.manifestsByID),
-              let part = PartFinder.part(taken, in: whole) else {
-            return Given(text: whole, before: outer.before, after: outer.after)
-        }
-        Self.log.info("\(action.kind.rawValue) action gets a part: \(part.text.count) of \(whole.count) chars")
-        return Given(text: part.text, before: outer.before + part.before, after: part.after + outer.after, isPart: true)
     }
 
     // MARK: - Plugin actions

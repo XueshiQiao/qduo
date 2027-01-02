@@ -65,15 +65,19 @@ gets that thing, and is recommended for it, in a sentence too:
 With this on an action that opens a ticket, "could you look at ABC-123, thanks"
 recommends it, and `{text}` is `ABC-123`.
 
-- `"url"`, `"email"`, `"phone"`, `"date"`, `"address"`: what to look for. The
-  action's `when` and `suggest` are then asked about what was found.
+- `"url"`, `"email"`, `"phone"`, `"date"`, `"address"`, `"path"`, `"json"`: what
+  to look for. The action's `when` and `suggest` are then asked about what was
+  found. `"path"` is a file or folder that is there, with its line
+  (`/a/main.swift:12`); `"json"` has two names with a value or more.
 - `{ "regex": … }`, as in `when`: what it finds suits the action without further
   conditions. With a group in it, the part is what the first group holds:
   `"ticket (\\d+)"` asks for the word and gives the number.
 - `"selection"`: always all of it, where QDuo would take a part by itself. It
-  does so for opening `{text}`, and for known parcel and flight sites.
+  does so for opening `{text}`, `mailto:{text}`, known parcel and flight sites,
+  `webPreview`, `quickLook`, `revealInFinder`, `openFile`, `jsonPretty` and
+  `jsonMinify`.
 - Only when there is exactly one: with none or several the action gets the whole
-  selection. Recommended for a part only in a selection of up to 200 characters.
+  selection. Recommended for a part only with up to 200 characters around it.
 - Replace puts the result where the part was; the words around it stay.
 - Leave it out when the action is about the whole text (translate, rewrite,
   search), and for an action that extracts.

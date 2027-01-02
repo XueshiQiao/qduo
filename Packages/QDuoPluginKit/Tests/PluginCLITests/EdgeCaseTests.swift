@@ -394,7 +394,7 @@ final class CLIEdgeCaseTests: XCTestCase {
         fs.addFile("/work/p/qduo-plugin.json", JSONValue.object([
             "id": "com.example.p", "name": "P", "version": "1.0.0", "runtime": "js", "main": "main.js", "apiVersion": 1,
             "conditions": "c.js", "actions": [["id": "go", "title": "Go", "when": ["js": "unknown"],
-                                                "suggest": ["rule": ["js": "known"]], "takes": "json"]],
+                                                "suggest": ["rule": ["js": "known"]], "takes": "code"]],
             "services": ["translators": [["id": "t", "title": "T", "languages": ["en"]]]]]).serialized())
         XCTAssertEqual(exec(["validate", "/work/p"]), .validationFailed)
         XCTAssertTrue(output.contains("no function \"unknown\""), output)

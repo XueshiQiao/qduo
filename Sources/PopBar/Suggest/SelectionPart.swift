@@ -28,9 +28,10 @@ struct SelectionPart: Equatable {
 
 enum PartFinder {
 
-    /// A part is recommended for only in a text this short, in characters: a
-    /// number somewhere in an article is not why the article was selected.
-    static let longestRecommended = 200
+    /// A part is recommended for only with this little around it, in characters:
+    /// a number somewhere in an article is not why the article was selected. The
+    /// part itself may be long, as a token, an address or JSON is.
+    static let longestAround = 200
     /// Beyond this a click does not look for a part either (UTF-16 units; the
     /// detectors take 4 ms for 5,000).
     static let longestSearched = 10_000
@@ -38,16 +39,21 @@ enum PartFinder {
     private static let patience: TimeInterval = 0.03
 
     /// The one part of `text` that is `taken`. Nil when the text itself is one,
-    /// and when there are none or several.
+    /// and when there are none or several. A path asks the disk: off the main
+    /// thread (`asksDisk`).
     static func part(_ taken: TakenPart, in text: String) -> SelectionPart? {
-        guard text.utf16.count <= longestSearched, !isOne(taken, text) else { return nil }
+        guard text.utf16.count <= (taken == .kind(.json) ? TextShape.maxJSONCharacters : longestSearched), !isOne(taken, text) else { return nil }
         let found = ranges(of: taken, in: text)
         guard let first = found.first, found.allSatisfy({ text[$0] == text[first] }) else { return nil }
         return SelectionPart(text: String(text[first]), before: String(text[..<first.lowerBound]), after: String(text[first.upperBound...]))
     }
 
+    /// Where a path ends only the disk can tell.
+    static func asksDisk(_ taken: TakenPart?) -> Bool { taken == .kind(.path) }
+
     private static func isOne(_ taken: TakenPart, _ text: String) -> Bool {
         switch taken {
+        case .kind(.path): return PathFinder.isPath(text)
         case .kind(let kind):
             return AppSelectionFacts(text: text, appBundleID: nil, linkHint: false).matches(kind, whole: true, deadline: .infinity) == true
                 && !(kind == .url && WebAddressFinder.goesOnInWords(text))
@@ -69,6 +75,8 @@ enum PartFinder {
         case .kind(.phone): return detected(.phoneNumber, in: text).map(\.1)
         case .kind(.date): return detected(.date, in: text).map(\.1)
         case .kind(.address): return detected(.address, in: text).map(\.1)
+        case .kind(.path): return PathFinder.places(in: text)
+        case .kind(.json): return JSONFinder.found(in: text)
         case .kind: return []
         case .pattern(let pattern, let caseInsensitive): return matches(pattern, caseInsensitive, in: text)
         }
@@ -115,6 +123,65 @@ enum PartFinder {
             if ProcessInfo.processInfo.systemUptime >= end { isLate = true; stop.pointee = true }
         }
         return isLate ? [] : found
+    }
+}
+
+/// The JSON written among other words: what a server answered, in a line of a log.
+///
+/// Brackets are in any text, so what is between them has to be JSON, and to have
+/// two names with a value at least: `[1]` and `{"id": 5}` need no laying out.
+enum JSONFinder {
+
+    /// Bytes looked at in all, some of them more than once.
+    private static let patience = 400_000
+
+    static func found(in text: String) -> [Range<String.Index>] {
+        let bytes = Array(text.utf8)
+        var found: [Range<String.Index>] = [], position = 0, left = patience
+        while position < bytes.count, left > 0 {
+            guard opens(at: position, in: bytes), let end = end(from: position, in: bytes, &left) else { position += 1; continue }
+            left -= end - position
+            guard let value = try? JSONSerialization.jsonObject(with: Data(bytes[position..<end])), names(in: value) > 1 else { position += 1; continue }
+            found.append(text.utf8.index(text.startIndex, offsetBy: position)..<text.utf8.index(text.startIndex, offsetBy: end))
+            position = end
+        }
+        return left > 0 ? found : []
+    }
+
+    /// `{` and a name, or `[` and another bracket.
+    private static func opens(at position: Int, in bytes: [UInt8]) -> Bool {
+        guard bytes[position] == UInt8(ascii: "{") || bytes[position] == UInt8(ascii: "[") else { return false }
+        let next = bytes[(position + 1)...].first { ![0x20, 0x09, 0x0A, 0x0D].contains($0) }
+        return bytes[position] == UInt8(ascii: "{") ? next == UInt8(ascii: "\"") : next == UInt8(ascii: "{") || next == UInt8(ascii: "[")
+    }
+
+    /// Behind the bracket that closes the one at `start`. What is in quotes does
+    /// not count.
+    private static func end(from start: Int, in bytes: [UInt8], _ left: inout Int) -> Int? {
+        var depth = 0, isQuoted = false, isEscaped = false
+        for position in start..<bytes.count {
+            left -= 1
+            guard left > 0 else { return nil }
+            let byte = bytes[position]
+            if isQuoted {
+                if isEscaped { isEscaped = false } else if byte == UInt8(ascii: "\\") { isEscaped = true } else if byte == UInt8(ascii: "\"") { isQuoted = false }
+                continue
+            }
+            switch byte {
+            case UInt8(ascii: "\""): isQuoted = true
+            case UInt8(ascii: "{"), UInt8(ascii: "["): depth += 1
+            case UInt8(ascii: "}"), UInt8(ascii: "]"):
+                depth -= 1
+                if depth == 0 { return position + 1 }
+            default: break
+            }
+        }
+        return nil
+    }
+
+    private static func names(in value: Any) -> Int {
+        if let object = value as? [String: Any] { return object.count + object.values.reduce(0) { $0 + names(in: $1) } }
+        return (value as? [Any])?.reduce(0) { $0 + names(in: $1) } ?? 0
     }
 }
 

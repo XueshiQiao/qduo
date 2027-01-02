@@ -56,6 +56,7 @@ final class FileOpenerTests: XCTestCase {
     func testTheRest() throws {
         XCTAssertEqual(SelectedFile(folder.path), .folder)
         XCTAssertEqual(SelectedFile(folder.path + "/nothing.txt"), .missing)
+        XCTAssertEqual(SelectedFile("/home/me/app.log"), .missing)
         XCTAssertEqual(SelectedFile("好的，我看一下"), .unknown)
         guard case .file(let calculator?) = SelectedFile("/System/Applications/Calculator.app") else { return XCTFail("an app is not a folder") }
         XCTAssertTrue(calculator.isItself)
@@ -86,6 +87,27 @@ final class FileOpenerTests: XCTestCase {
         XCTAssertEqual(kinds(folder.path), [.quickLook, .revealInFinder])
         XCTAssertEqual(kinds(try make("b.command")), [.quickLook, .revealInFinder])
         XCTAssertEqual(kinds("/api/v1/users"), [])
+        // Among words, and what is found out about the file is about that one.
+        func among(_ text: String) -> [PopBarActionConfig.Kind] {
+            let facts = AppSelectionFacts(text: text, appBundleID: nil, linkHint: false)
+            return SuggestRing.candidates(in: [], offered: all, manifests: [:], languages: ["zh-Hans"],
+                                          file: SelectedFile(facts.part(.kind(.path))?.part.text ?? text), facts: facts, evaluator: evaluator,
+                                          deadline: clock() + 1).filter { $0.verdict == .fits }.map(\.action.kind)
+        }
+        XCTAssertEqual(among("看看 \(try make("a.txt")) 这个"), [.openFile, .quickLook, .revealInFinder])
+        XCTAssertEqual(among("\(try make("a.txt")) 打不开"), [.openFile, .quickLook, .revealInFinder], "it begins with the path")
+        XCTAssertEqual(among("cd \(folder.path) && ls"), [.quickLook, .revealInFinder])
+        XCTAssertEqual(among("/api/v1/users 报错"), [])
+    }
+
+    /// Told from the list of mounts; nothing here is asked whether it exists.
+    func testWhichPathsAreOnThisMac() {
+        let volumes = Volumes()
+        XCTAssertFalse(volumes.isOnNetwork("/etc/hosts"))
+        XCTAssertFalse(volumes.mayKeepWaiting(NSHomeDirectory() + "/a.txt"))
+        XCTAssertTrue(volumes.mayKeepWaiting("/home/me/app.log"))
+        XCTAssertTrue(volumes.mayKeepWaiting("/net/server/a"))
+        XCTAssertFalse(volumes.mayKeepWaiting("/homestead/a"))
     }
 
     func testOneOfANameAndWhySaysSo() {

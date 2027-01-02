@@ -234,6 +234,7 @@ enum SuggestSelfTest {
     /// Made-up selections, and the kind of action that should come up for each;
     /// nil = nothing. What comes up is printed by name.
     private static let sentenceWithAddress = "看看https://example.com/docs/getting-started/installation?lang=zh-Hans不错"
+    private static let sentenceWithPath = "看看 ~/.config/qduo/config.json 这个文件"
     private static let selections: [(String, Bool)] = [
         ("serendipity", true), ("お疲れ様です。明日の会議は三時からです。", true), ("(12+3)*4", true), (#"{"a":1,"b":[2,3]}"#, true),
         ("The battery drains faster after the latest update, and nobody knows why.", true), ("https://example.com/a?utm_source=x&id=3", true),
@@ -243,6 +244,10 @@ enum SuggestSelfTest {
         ("#FF8800", true), ("3pm PST", true), ("$2,399", true), ("0 9 * * 1", true), ("12\n30.5\n7", true), ("zsh: command not found: brew", true),
         ("SF1234567890123", true), ("CA981", true),
         (sentenceWithAddress, true), ("您的快递 773012345678901 已发出", true), ("您乘坐的 CA1234 次航班延误", true), ("订单号 773012345678901", false),
+        ("联系 someone@example.com 谢谢", true), (sentenceWithPath, true), (#"2026-12-17 INFO resp={"code":0,"data":{"id":1}} cost=12ms"#, true),
+        ("官网卖 $2,399 起", true), ("color: #FF8800;", true), ("created_at=1767225600", true), ("这箱重 150 lbs 左右", true), ("会议 3pm PST 开始", true),
+        ("Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc-_1", true),
+        ("见 #123456 这个工单", false), ("电话 1234567890 找我", false), ("42 码的鞋", false), ("/home/me/app.log 里有", false),
     ]
 
     /// With the actions in the config and a copy of the history: what each
@@ -280,7 +285,7 @@ enum SuggestSelfTest {
         if await !walk(state: state, report: report) { passed = false }
         if await !late(state: state, report: report) { passed = false }
         for style in PopBarStyle.allCases {
-            for (name, text) in [("word", "serendipity"), ("one", "霸王别姬"), ("nothing", "好的，我看一下"), ("file", "~/.config/qduo/config.json"), ("code", "let total = prices.reduce(0, +)\nprint(total)"), ("part", sentenceWithAddress)] {
+            for (name, text) in [("word", "serendipity"), ("one", "霸王别姬"), ("nothing", "好的，我看一下"), ("file", "~/.config/qduo/config.json"), ("code", "let total = prices.reduce(0, +)\nprint(total)"), ("part", sentenceWithAddress), ("path", sentenceWithPath)] {
                 guard let (actions, worked) = shown[text] else { continue }
                 let model = PopBarPanelModel()
                 model.loadAppearance()
@@ -369,15 +374,37 @@ enum SuggestSelfTest {
         session.runAction(DefaultActions.transform("大写", "textformat", .uppercase))
         await settle { model.streamingText.hasPrefix("看看HTTPS") }
         check("one that takes no part gets all of it", model.streamingText == "看看\(address.uppercased())不错" && session.writtenForSelfTest("X") == "X", model.streamingText)
+        // A path is looked for in the background, and then goes the same way.
+        var loud = DefaultActions.transform("大写", "textformat", .uppercase)
+        loud.takes = "path"
+        session.refreshSelection(text: sentenceWithPath, url: nil, source: nil, all: state.actions.actions)
+        session.runAction(loud)
+        await settle { model.streamingText.hasPrefix("~/.CONFIG") }
+        check("the action gets the path alone", model.streamingText == "~/.CONFIG/QDUO/CONFIG.JSON" && session.writtenForSelfTest("X") == "看看 X 这个文件", model.streamingText)
+        var previewed: URL?
+        session.onQuickLook = { previewed = $0 }
+        session.runAction(PopBarActionConfig(title: "预览", iconSymbol: "eye", kind: .quickLook))
+        await settle { previewed != nil }
+        check("the file in the sentence is previewed", previewed?.path == NSHomeDirectory() + "/.config/qduo/config.json", previewed?.path ?? "nothing")
+        // Of two clicks the last one counts, also when the first still looks.
+        session.runAction(loud)
+        session.runAction(DefaultActions.transform("编码", "percent", .urlEncode))
+        await settle { model.streamingText.contains("%20") }
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        check("a later click wins", model.streamingText.contains("%20") && session.writtenForSelfTest("X") == "X", model.streamingText)
+        session.refreshSelection(text: #"resp={"a":1,"b":[2]} ok"#, url: nil, source: nil, all: state.actions.actions)
+        session.runAction(DefaultActions.transform("JSON", "curlybraces", .jsonPretty))
+        await settle { model.streamingText.hasPrefix("{\n") }
+        check("JSON out of a line of a log", model.streamingText.hasPrefix("{\n") && session.writtenForSelfTest("X") == "resp=X ok", model.streamingText)
         let sentence = "您的快递 SF1234567890123 已发出，详情见 https://example.com/a?id=3 ，" + String(repeating: "请注意查收。", count: 20)
-        var slowest = 0.0
+        var times: [TimeInterval] = []
         for round in 0..<10 {
             let started = ProcessInfo.processInfo.systemUptime
             guard let (_, worked) = await resolved(state.actions.actions, sentence) else { break }
-            slowest = max(slowest, ProcessInfo.processInfo.systemUptime - started)
+            times.append(ProcessInfo.processInfo.systemUptime - started)
             if round == 0 { print("note recommended: \(worked.suggestion.actions.map { "\($0.title) — \($0.suggestReason ?? "")" })") }
         }
-        print("note working out \(sentence.count) characters took at most \(Int(slowest * 1000)) ms")
+        print("note working out \(sentence.count) characters took \(times.map { String(Int($0 * 1000)) }.joined(separator: " ")) ms")
         // Results that are pictures.
         var colour = PopBarActionConfig(title: "颜色", iconSymbol: "paintpalette", kind: .plugin)
         colour.plugin = "dev.xueshi.convert"

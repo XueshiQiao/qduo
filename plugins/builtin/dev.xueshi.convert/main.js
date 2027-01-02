@@ -279,6 +279,12 @@ function convertTime(text, locale) {
   if (Number.isNaN(offset)) throw wrong()
   const at = new Date(Date.UTC(year, month - 1, day, hour, Number(m[5] || 0)) - offset * 3600e3)
   const zh = isChinese(locale)
+  if (!m[1]) {
+    // 没写日期，就不说是哪一天，只说是不是同一天：「周四 3pm PST」里的周四，这里看不到。
+    const days = Math.round((Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()) - Date.UTC(year, month - 1, day)) / 86400e3)
+    const other = days > 0 ? t(locale, "（第二天）", " (the next day)") : days < 0 ? t(locale, "（前一天）", " (the day before)") : ""
+    return t(locale, "这里的时间：", "Your time: ") + `${two(at.getHours())}:${two(at.getMinutes())}${other}\nUTC: ` + at.toISOString().slice(11, 16)
+  }
   const weekday = zh ? "周" + DAY_WORDS.zh[at.getDay()] : DAY_WORDS.en[at.getDay()].slice(0, 3)
   return [
     t(locale, "这里的时间：", "Your time: ") + `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${weekday} ${two(at.getHours())}:${two(at.getMinutes())}`,

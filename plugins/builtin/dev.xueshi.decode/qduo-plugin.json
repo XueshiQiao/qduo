@@ -5,7 +5,7 @@
     "en": "Decode",
     "zh-Hans": "解码"
   },
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": {
     "en": "Decodes Base64, JWTs, HTML entities, Unicode escapes and timestamps",
     "zh-Hans": "解码 Base64、JWT、HTML 实体、Unicode 转义和时间戳"
@@ -44,6 +44,9 @@
         "zh-Hans": "解析 JWT"
       },
       "icon": "symbol:person.text.rectangle",
+      "takes": {
+        "regex": "(?<![A-Za-z0-9_.-])(eyJ[A-Za-z0-9_-]{8,}\\.eyJ[A-Za-z0-9_-]{2,}\\.[A-Za-z0-9_-]*)"
+      },
       "when": {
         "regex": "^\\s*(?:Bearer\\s+)?eyJ[A-Za-z0-9_-]{8,}\\.eyJ[A-Za-z0-9_-]{2,}\\.[A-Za-z0-9_-]*\\s*$"
       },
@@ -107,6 +110,9 @@
         "zh-Hans": "时间戳转日期"
       },
       "icon": "symbol:clock",
+      "takes": {
+        "regex": "(?<![A-Za-z0-9.+-])(?:(?<=(?i:(?:time|date|stamp|created|updated|modified|expires?|expiry|since|until|epoch|unix)[A-Za-z_]{0,10}(?: at| on)?[\\\"'\\s=:：,(（\\[]{1,4}|(?:时间戳?|日期|有效期|过期|到期)[\\\"'\\s=:：为是(（]{0,4}|\\b(?:exp|iat|nbf|ts|t)[\\\"']?\\s?[=:]\\s?[\\\"']?))|(?<=\\[)(?=\\d+(?:\\.\\d+)?\\]))(?<!://[^\\s\\\"'<>]{0,200})(1\\d{9}(?:\\d{3})?)(?![A-Za-z0-9-]|\\s?(?:[–—~～至到]|to)\\s?\\d)"
+      },
       "when": {
         "regex": "^\\s*1\\d{9}(?:\\d{3})?\\s*$"
       },

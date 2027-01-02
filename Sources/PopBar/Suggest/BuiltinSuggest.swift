@@ -72,7 +72,8 @@ enum BuiltinSuggest {
     ///
     ///     the action's own `takes`, also "selection"      → that
     ///     a plugin action whose manifest has a `takes`    → that
-    ///     an address opened as it is, a parcel, a flight  → that, here
+    ///     an address opened as it is, a mail, a parcel, a
+    ///     flight, a file, JSON                            → that, here
     static func takes(_ action: PopBarActionConfig, manifests: [String: PluginManifest] = [:]) -> TakenPart? {
         guard !action.isUnsupported else { return nil }
         if let own = action.takes { return TakenPart.parse(own.plugin, path: "takes").0 }
@@ -84,11 +85,17 @@ enum BuiltinSuggest {
         case .openURL:
             let template = action.url ?? ""
             if URLTemplate.isSelectionOnly(template) { return .kind(.url) }
+            // Not `mailto:?body={text}`, which sends the text.
+            if template.lowercased().hasPrefix("mailto:" + URLTemplate.placeholder) { return .kind(.email) }
             switch site(of: template) {
             case .parcels: return Rule.parcelInText
             case .flights: return Rule.flightInText
             case nil: return nil
             }
+        case .webPreview: return .kind(.url)
+        case .quickLook, .revealInFinder, .openFile: return .kind(.path)
+        case .transform:
+            return [TextTransform.jsonPretty, .jsonMinify].contains(action.op.flatMap(TextTransform.init(rawValue:))) ? .kind(.json) : nil
         default: return nil
         }
     }
@@ -249,6 +256,8 @@ enum BuiltinSuggest {
         static let notLanguage: JSONValue = ["any": [
             ["is": ["url", "email", "path", "number", "phone", "math", "json", "code"]],
             ["regex": #"^\s*[\[{]\s*["'\[{]"#],
+            // A token with its header: Authorization: Bearer eyJ…
+            ["regex": #"\beyJ[\w-]{8,}\.eyJ"#],
         ]]
         /// Up to four words that all start with a capital: a name.
         static let properName: JSONValue = ["regex": #"^\s*(?:\p{Lu}[\p{L}.'’-]*[\s,]*){1,4}$"#]

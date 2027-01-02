@@ -20,9 +20,49 @@ enum PathFinder {
     private static let maxChecks = 600
 
     static func paths(in text: String, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> [String] {
+        found(in: text, exists: exists).map(\.path)
+    }
+
+    // MARK: - For an action that works on one (`TakenPart`)
+
+    /// Where in `text` a file or folder is named, with the line behind it
+    /// (`main.swift:12:5`). None when one of them goes on in the next line.
+    ///
+    /// Recommended for, so less counts than in `paths`:
+    ///
+    ///     a program or a device (/usr/bin/env, /dev/null)   → part of a command
+    ///     a folder at the very top (/users)                 → an address of a server
+    ///     on a network volume, or /home/… of a server's log → the disk is not
+    ///         asked: what is not there can keep a caller waiting
+    static func places(in text: String) -> [Range<String.Index>] {
+        guard text.contains("/") else { return [] }
+        let volumes = Volumes()
+        let found = found(in: text) { path in
+            path.dropFirst().contains("/") && !notMeant.contains(where: path.hasPrefix) && !volumes.mayKeepWaiting(path)
+                && FileManager.default.fileExists(atPath: path)
+        }
+        let written = found.compactMap(\.written)
+        return written.count == found.count ? written : []
+    }
+
+    /// All of `text` is a path, as `PathResolver` reads one. On a network volume
+    /// that is taken on trust.
+    static func isPath(_ text: String) -> Bool {
+        guard let path = PathResolver.normalize(text) else { return false }
+        return Volumes().isOnNetwork(path) || (!Volumes.isAutomounted(path) && PathResolver.resolve(text) != nil)
+    }
+
+    private static let notMeant = ["/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/", "/usr/libexec/", "/dev/"]
+    private static let lineNumber = try! NSRegularExpression(pattern: #"^(?::\d+){1,2}(?!\d|:\d)"#)
+
+    // MARK: - Looking
+
+    /// `written`: where in `text`; nil when it goes on in the next line.
+    private static func found(in text: String, exists: (String) -> Bool) -> [(path: String, written: Range<String.Index>?)] {
         guard text.utf16.count <= maxLength else { return [] }
-        let lines = text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: frame) }
-        var found: [String] = []
+        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(withoutFrame)
+        let starts = start.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range, in: text)?.lowerBound }
+        var found: [(path: String, written: Range<String.Index>?)] = []
         var checks = 0
 
         /// The path as the disk has it, when it is there.
@@ -43,23 +83,26 @@ enum PathFinder {
 
         for (index, line) in lines.enumerated() {
             var from = line.startIndex
-            while found.count < maxFound, checks < maxChecks, let start = nextStart(in: line, from: from) {
+            while found.count < maxFound, checks < maxChecks, let start = starts.first(where: { $0 >= from && $0 < line.endIndex }) {
                 let rest = String(line[start...])
-                var path: String?
+                var path: String?, written: Range<String.Index>?
                 from = line.index(after: start)
                 if let whole = longest(of: rest, beyond: 1) {
                     path = whole.path
                     from = line.index(start, offsetBy: whole.end)
+                    let number = lineNumber.firstMatch(in: text, range: NSRange(from..<line.endIndex, in: text)).flatMap { Range($0.range, in: text) }
+                    written = start..<(number?.upperBound ?? from)
                 }
                 // Joined to what follows, it may be something longer: a folder's
                 // name at the end of a line exists by itself, too.
                 for joined in continuations(of: rest, after: index, in: lines) {
                     guard let whole = longest(of: joined, beyond: rest.count) else { continue }
                     path = whole.path
+                    written = nil
                     from = line.endIndex
                     break
                 }
-                if let path, !found.contains(path) { found.append(path) }
+                if let path, !found.contains(where: { $0.path == path }) { found.append((path, written)) }
             }
         }
         return found
@@ -68,19 +111,16 @@ enum PathFinder {
     // MARK: - Pieces
 
     /// Spaces, and the lines terminals draw around things.
-    private static let frame = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "│┃║▏▕|╎┆┊"))
+    private static func withoutFrame(_ line: Substring) -> Substring {
+        func isFrame(_ character: Character) -> Bool { character.isWhitespace || "│┃║▏▕|╎┆┊".contains(character) }
+        guard let last = line.lastIndex(where: { !isFrame($0) }) else { return line.prefix(0) }
+        return line[...last].drop(while: isFrame)
+    }
 
     /// Not the slash in `and/or`, in a date or in an address.
     private static let start = try! NSRegularExpression(pattern: #"(?<![A-Za-z0-9/._~-])(?:file:///|~/|/(?![/\s]))"#)
 
-    private static func nextStart(in line: String, from: String.Index) -> String.Index? {
-        guard from < line.endIndex else { return nil }
-        // The whole line, so that the look behind sees what is before `from`.
-        return start.matches(in: line, range: NSRange(line.startIndex..., in: line)).lazy
-            .compactMap { Range($0.range, in: line)?.lowerBound }.first { $0 >= from }
-    }
-
-    private static func continuations(of rest: String, after index: Int, in lines: [String]) -> [String] {
+    private static func continuations(of rest: String, after index: Int, in lines: [Substring]) -> [String] {
         guard index + 1 < lines.count, !lines[index + 1].isEmpty else { return [] }
         let next = lines[index + 1]
         var out = [rest + next, rest + " " + next]

@@ -8,8 +8,8 @@ import PluginModel
 ///     the selection → the one part the action takes → its conditions → the action
 ///
 /// Forms:
-///  - `"url"`, `"email"`, `"phone"`, `"date"`, `"address"`: what to look for.
-///    Whether it suits the action is still up to its conditions;
+///  - `"url"`, `"email"`, `"phone"`, `"date"`, `"address"`, `"path"`, `"json"`:
+///    what to look for. Whether it suits the action is still up to its conditions;
 ///  - `{"regex": …}`, as in `when`: what to look for and the condition in one.
 ///    With a group in it, the part is what the first group holds, so that the
 ///    words around it can be asked for;
@@ -19,7 +19,7 @@ public enum TakenPart: Hashable, Sendable {
     case pattern(String, caseInsensitive: Bool)
 
     /// The kinds that can be told from the words around them.
-    public static let kinds: [TextKind] = [.url, .email, .phone, .date, .address]
+    public static let kinds: [TextKind] = [.url, .email, .phone, .date, .address, .path, .json]
     public static let wholeSelection = "selection"
 
     /// Nil without an issue: the selection as it is.

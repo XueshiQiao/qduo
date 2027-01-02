@@ -52,7 +52,8 @@ final class WhenGate {
                 return BlockingConditionRunner(client: client, plugin: id, clientQueue: runtime.queue, timeLimit: Self.budget)
             }
             let allowed = WhenFilter.filter(actions, manifests: manifests, facts: facts, evaluator: evaluator, runner: runner, deadline: deadline)
-            let file = SelectedFile(text)
+            // The path in a sentence, where there is one.
+            let file = SelectedFile(facts.part(.kind(.path))?.part.text ?? text)
             let shown = file.dressing(allowed)
             let worked = request.map { request -> SuggestWorked in
                 // What is not in the list has a `when` all the same.
