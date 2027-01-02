@@ -144,6 +144,14 @@ enum ResultForm: Equatable {
     case json
 
     init(of action: PopBarActionConfig, text: String) {
+        // Plain text results from the Markdown plugin are Markdown source or
+        // stripped text, so Copy and Replace must keep every mark verbatim.
+        // Formatted rich-text output uses `{ type: "markdown" }`, which goes
+        // straight to `.result` and keeps `.markdown`.
+        if action.kind == .plugin, action.plugin == "dev.xueshi.markdown" {
+            self = .plain
+            return
+        }
         guard action.kind == .transform else { self.init(reading: text); return }
         switch action.op.flatMap(TextTransform.init(rawValue:)) {
         case .jsonPretty, .jsonMinify: self = .json

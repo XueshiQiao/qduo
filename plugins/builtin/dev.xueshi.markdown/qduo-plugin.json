@@ -7,8 +7,8 @@
   },
   "version": "1.0.0",
   "description": {
-    "en": "Formats Markdown as rich text or HTML",
-    "zh-Hans": "把 Markdown 转成带格式的文字或 HTML"
+    "en": "Formats Markdown as rich text or HTML, and converts HTML to Markdown or plain text",
+    "zh-Hans": "把 Markdown 转成带格式的文字或 HTML，以及把 HTML 转成 Markdown 或纯文字"
   },
   "author": "QDuo",
   "runtime": "js",
@@ -264,6 +264,284 @@
       "icon": "symbol:doc.on.doc",
       "buttonOnly": true,
       "suggest": false,
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "htmlToMarkdown",
+      "title": {
+        "en": "HTML to Markdown",
+        "zh-Hans": "HTML 转 Markdown"
+      },
+      "icon": "symbol:doc.text",
+      "when": {
+        "all": [
+          {
+            "not": {
+              "any": [
+                {
+                  "is": "json"
+                },
+                {
+                  "regex": "(?i)^\\s*<\\?xml\\b"
+                },
+                {
+                  "regex": "(?i)<!DOCTYPE\\s+(?!html\\b)[A-Za-z]"
+                },
+                {
+                  "regex": "(?i)<plist\\b[\\s\\S]*?</plist>"
+                },
+                {
+                  "regex": "(?i)<dict>\\s*<key>"
+                },
+                {
+                  "regex": "(?i)^\\s*<svg\\b[\\s\\S]*?</svg>\\s*$"
+                },
+                {
+                  "regex": "\\b(?:className|htmlFor|dangerouslySetInnerHTML)\\s*="
+                },
+                {
+                  "regex": "<[A-Za-z][A-Za-z0-9.:-]*\\s+[^<>]{0,400}(?:[A-Za-z0-9_-]\\s*=\\s*\\{|\\{\\.\\.\\.)"
+                },
+                {
+                  "regex": "<[A-Z][a-z][A-Za-z0-9_.]*(?:\\s|/|>)"
+                },
+                {
+                  "regex": "<>[\\s\\S]*?</>"
+                },
+                {
+                  "regex": "^(?:\\s*(?://[^\\n]*\\n|/\\*[\\s\\S]*?\\*/\\s*))?(?:import\\s+[^\\n]*\\bfrom\\s+['\"]|export\\s+(?:default\\s+)?(?:function|const|class|interface|type)\\b|(?:const|let|var)\\s+[A-Za-z_$][\\w$]*\\s*=|function\\s+[A-Za-z_$][\\w$]*\\s*\\(|return\\s*\\()"
+                },
+                {
+                  "regex": ">\\{[A-Za-z_$][\\w$.()]*\\}</"
+                },
+                {
+                  "regex": ">\\{[^}\\n]*=>[^}\\n]*\\}"
+                }
+              ]
+            }
+          },
+          {
+            "any": [
+              {
+                "regex": "(?i)(?<![A-Za-z0-9_])<(html|head|body|div|span|p|h[1-6]|a|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|th|td|caption|pre|code|blockquote|strong|b|em|i|u|s|del|ins|mark|small|sub|sup|section|article|header|footer|nav|main|aside|figure|figcaption|details|summary|form|label|button|select|option|textarea|iframe|video|audio|picture|canvas|abbr|cite|q|time|address|font|center)(?:\\s[^<>]{0,400})?>[\\s\\S]*?</\\1\\s*>"
+              },
+              {
+                "regex": "(?i)(?<![A-Za-z0-9_])<(?:p|div|li|tr|td|th|h[1-6]|blockquote|pre|ul|ol|table|section|article)(?:\\s[^<>]{0,400})?>[\\s\\S]*?(?<![A-Za-z0-9_])<(?:p|div|li|tr|td|th|h[1-6]|blockquote|pre|ul|ol|table|section|article)(?:\\s[^<>]{0,400})?>"
+              },
+              {
+                "regex": "(?i)(?:<!DOCTYPE\\s+html\\b|(?<![A-Za-z0-9_])<img\\s+[^<>]{0,400}\\bsrc\\s*=\\s*[\"'][^\"']+[\"'][^<>]{0,200}/?>)"
+              }
+            ]
+          }
+        ]
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection is HTML",
+          "zh-Hans": "选中文字为 HTML"
+        },
+        "rule": {
+          "all": [
+            {
+              "not": {
+                "any": [
+                  {
+                    "is": "json"
+                  },
+                  {
+                    "regex": "(?i)^\\s*<\\?xml\\b"
+                  },
+                  {
+                    "regex": "(?i)<!DOCTYPE\\s+(?!html\\b)[A-Za-z]"
+                  },
+                  {
+                    "regex": "(?i)<plist\\b[\\s\\S]*?</plist>"
+                  },
+                  {
+                    "regex": "(?i)<dict>\\s*<key>"
+                  },
+                  {
+                    "regex": "(?i)^\\s*<svg\\b[\\s\\S]*?</svg>\\s*$"
+                  },
+                  {
+                    "regex": "\\b(?:className|htmlFor|dangerouslySetInnerHTML)\\s*="
+                  },
+                  {
+                    "regex": "<[A-Za-z][A-Za-z0-9.:-]*\\s+[^<>]{0,400}(?:[A-Za-z0-9_-]\\s*=\\s*\\{|\\{\\.\\.\\.)"
+                  },
+                  {
+                    "regex": "<[A-Z][a-z][A-Za-z0-9_.]*(?:\\s|/|>)"
+                  },
+                  {
+                    "regex": "<>[\\s\\S]*?</>"
+                  },
+                  {
+                    "regex": "^(?:\\s*(?://[^\\n]*\\n|/\\*[\\s\\S]*?\\*/\\s*))?(?:import\\s+[^\\n]*\\bfrom\\s+['\"]|export\\s+(?:default\\s+)?(?:function|const|class|interface|type)\\b|(?:const|let|var)\\s+[A-Za-z_$][\\w$]*\\s*=|function\\s+[A-Za-z_$][\\w$]*\\s*\\(|return\\s*\\()"
+                  },
+                  {
+                    "regex": ">\\{[A-Za-z_$][\\w$.()]*\\}</"
+                  },
+                  {
+                    "regex": ">\\{[^}\\n]*=>[^}\\n]*\\}"
+                  }
+                ]
+              }
+            },
+            {
+              "any": [
+                {
+                  "regex": "(?i)(?<![A-Za-z0-9_])<(html|head|body|div|span|p|h[1-6]|a|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|th|td|caption|pre|code|blockquote|strong|b|em|i|u|s|del|ins|mark|small|sub|sup|section|article|header|footer|nav|main|aside|figure|figcaption|details|summary|form|label|button|select|option|textarea|iframe|video|audio|picture|canvas|abbr|cite|q|time|address|font|center)(?:\\s[^<>]{0,400})?>[\\s\\S]*?</\\1\\s*>"
+                },
+                {
+                  "regex": "(?i)(?<![A-Za-z0-9_])<(?:p|div|li|tr|td|th|h[1-6]|blockquote|pre|ul|ol|table|section|article)(?:\\s[^<>]{0,400})?>[\\s\\S]*?(?<![A-Za-z0-9_])<(?:p|div|li|tr|td|th|h[1-6]|blockquote|pre|ul|ol|table|section|article)(?:\\s[^<>]{0,400})?>"
+                },
+                {
+                  "regex": "(?i)(?:<!DOCTYPE\\s+html\\b|(?<![A-Za-z0-9_])<img\\s+[^<>]{0,400}\\bsrc\\s*=\\s*[\"'][^\"']+[\"'][^<>]{0,200}/?>)"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "htmlToText",
+      "title": {
+        "en": "Strip HTML Tags",
+        "zh-Hans": "HTML 去标签"
+      },
+      "icon": "symbol:doc.plaintext",
+      "when": {
+        "all": [
+          {
+            "not": {
+              "any": [
+                {
+                  "is": "json"
+                },
+                {
+                  "regex": "(?i)^\\s*<\\?xml\\b"
+                },
+                {
+                  "regex": "(?i)<!DOCTYPE\\s+(?!html\\b)[A-Za-z]"
+                },
+                {
+                  "regex": "(?i)<plist\\b[\\s\\S]*?</plist>"
+                },
+                {
+                  "regex": "(?i)<dict>\\s*<key>"
+                },
+                {
+                  "regex": "(?i)^\\s*<svg\\b[\\s\\S]*?</svg>\\s*$"
+                },
+                {
+                  "regex": "\\b(?:className|htmlFor|dangerouslySetInnerHTML)\\s*="
+                },
+                {
+                  "regex": "<[A-Za-z][A-Za-z0-9.:-]*\\s+[^<>]{0,400}(?:[A-Za-z0-9_-]\\s*=\\s*\\{|\\{\\.\\.\\.)"
+                },
+                {
+                  "regex": "<[A-Z][a-z][A-Za-z0-9_.]*(?:\\s|/|>)"
+                },
+                {
+                  "regex": "<>[\\s\\S]*?</>"
+                },
+                {
+                  "regex": "^(?:\\s*(?://[^\\n]*\\n|/\\*[\\s\\S]*?\\*/\\s*))?(?:import\\s+[^\\n]*\\bfrom\\s+['\"]|export\\s+(?:default\\s+)?(?:function|const|class|interface|type)\\b|(?:const|let|var)\\s+[A-Za-z_$][\\w$]*\\s*=|function\\s+[A-Za-z_$][\\w$]*\\s*\\(|return\\s*\\()"
+                },
+                {
+                  "regex": ">\\{[A-Za-z_$][\\w$.()]*\\}</"
+                },
+                {
+                  "regex": ">\\{[^}\\n]*=>[^}\\n]*\\}"
+                }
+              ]
+            }
+          },
+          {
+            "any": [
+              {
+                "regex": "(?i)(?<![A-Za-z0-9_])<(html|head|body|div|span|p|h[1-6]|a|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|th|td|caption|pre|code|blockquote|strong|b|em|i|u|s|del|ins|mark|small|sub|sup|section|article|header|footer|nav|main|aside|figure|figcaption|details|summary|form|label|button|select|option|textarea|iframe|video|audio|picture|canvas|abbr|cite|q|time|address|font|center)(?:\\s[^<>]{0,400})?>[\\s\\S]*?</\\1\\s*>"
+              },
+              {
+                "regex": "(?i)(?<![A-Za-z0-9_])<(?:p|div|li|tr|td|th|h[1-6]|blockquote|pre|ul|ol|table|section|article)(?:\\s[^<>]{0,400})?>[\\s\\S]*?(?<![A-Za-z0-9_])<(?:p|div|li|tr|td|th|h[1-6]|blockquote|pre|ul|ol|table|section|article)(?:\\s[^<>]{0,400})?>"
+              },
+              {
+                "regex": "(?i)(?:<!DOCTYPE\\s+html\\b|(?<![A-Za-z0-9_])<img\\s+[^<>]{0,400}\\bsrc\\s*=\\s*[\"'][^\"']+[\"'][^<>]{0,200}/?>)"
+              }
+            ]
+          }
+        ]
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection is HTML",
+          "zh-Hans": "选中文字为 HTML"
+        },
+        "rule": {
+          "all": [
+            {
+              "not": {
+                "any": [
+                  {
+                    "is": "json"
+                  },
+                  {
+                    "regex": "(?i)^\\s*<\\?xml\\b"
+                  },
+                  {
+                    "regex": "(?i)<!DOCTYPE\\s+(?!html\\b)[A-Za-z]"
+                  },
+                  {
+                    "regex": "(?i)<plist\\b[\\s\\S]*?</plist>"
+                  },
+                  {
+                    "regex": "(?i)<dict>\\s*<key>"
+                  },
+                  {
+                    "regex": "(?i)^\\s*<svg\\b[\\s\\S]*?</svg>\\s*$"
+                  },
+                  {
+                    "regex": "\\b(?:className|htmlFor|dangerouslySetInnerHTML)\\s*="
+                  },
+                  {
+                    "regex": "<[A-Za-z][A-Za-z0-9.:-]*\\s+[^<>]{0,400}(?:[A-Za-z0-9_-]\\s*=\\s*\\{|\\{\\.\\.\\.)"
+                  },
+                  {
+                    "regex": "<[A-Z][a-z][A-Za-z0-9_.]*(?:\\s|/|>)"
+                  },
+                  {
+                    "regex": "<>[\\s\\S]*?</>"
+                  },
+                  {
+                    "regex": "^(?:\\s*(?://[^\\n]*\\n|/\\*[\\s\\S]*?\\*/\\s*))?(?:import\\s+[^\\n]*\\bfrom\\s+['\"]|export\\s+(?:default\\s+)?(?:function|const|class|interface|type)\\b|(?:const|let|var)\\s+[A-Za-z_$][\\w$]*\\s*=|function\\s+[A-Za-z_$][\\w$]*\\s*\\(|return\\s*\\()"
+                  },
+                  {
+                    "regex": ">\\{[A-Za-z_$][\\w$.()]*\\}</"
+                  },
+                  {
+                    "regex": ">\\{[^}\\n]*=>[^}\\n]*\\}"
+                  }
+                ]
+              }
+            },
+            {
+              "any": [
+                {
+                  "regex": "(?i)(?<![A-Za-z0-9_])<(html|head|body|div|span|p|h[1-6]|a|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|th|td|caption|pre|code|blockquote|strong|b|em|i|u|s|del|ins|mark|small|sub|sup|section|article|header|footer|nav|main|aside|figure|figcaption|details|summary|form|label|button|select|option|textarea|iframe|video|audio|picture|canvas|abbr|cite|q|time|address|font|center)(?:\\s[^<>]{0,400})?>[\\s\\S]*?</\\1\\s*>"
+                },
+                {
+                  "regex": "(?i)(?<![A-Za-z0-9_])<(?:p|div|li|tr|td|th|h[1-6]|blockquote|pre|ul|ol|table|section|article)(?:\\s[^<>]{0,400})?>[\\s\\S]*?(?<![A-Za-z0-9_])<(?:p|div|li|tr|td|th|h[1-6]|blockquote|pre|ul|ol|table|section|article)(?:\\s[^<>]{0,400})?>"
+                },
+                {
+                  "regex": "(?i)(?:<!DOCTYPE\\s+html\\b|(?<![A-Za-z0-9_])<img\\s+[^<>]{0,400}\\bsrc\\s*=\\s*[\"'][^\"']+[\"'][^<>]{0,200}/?>)"
+                }
+              ]
+            }
+          ]
+        }
+      },
       "timeoutSeconds": 5
     }
   ]
