@@ -186,6 +186,10 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
     /// applies when it is absent. Kept raw, so a form this build does not know
     /// is written back unchanged.
     var suggest: JSONValue?
+    /// The part of the selection the action works on (any kind), in the form
+    /// `TakenPart` reads: "url", a pattern, or "selection" for all of it. Read it
+    /// through `BuiltinSuggest.takes(_:)`, which knows what applies when it is absent.
+    var takes: JSONValue?
 
     /// Where this action's produced text goes. `count` is a report about the
     /// selection, never a stand-in for it, so it always goes to the panel.
@@ -292,7 +296,7 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         case url, openIn, op, shortcut, script, keys, output, reader, targetLanguage, secondLanguage, engine
         case marksGroup = "group"
         case urlName
-        case plugin, when, suggest
+        case plugin, when, suggest, takes
         case pluginAction = "action"
     }
     private static let knownKeys = Set(CodingKeys.allCases.map(\.stringValue))
@@ -329,6 +333,7 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         pluginAction = try? c.decodeIfPresent(String.self, forKey: .pluginAction)
         when = try? c.decodeIfPresent(JSONValue.self, forKey: .when)
         suggest = try? c.decodeIfPresent(JSONValue.self, forKey: .suggest)
+        takes = try? c.decodeIfPresent(JSONValue.self, forKey: .takes)
         // Flatten anything deeper than one level (see `children`). Decoding is
         // deliberately lenient here for the same reason every other field is: a
         // malformed children array must not throw away the whole action list.
@@ -395,6 +400,7 @@ struct PopBarActionConfig: Codable, Identifiable, Equatable {
         try c.encodeIfPresent(pluginAction, forKey: key(.pluginAction))
         try c.encodeIfPresent(when, forKey: key(.when))
         try c.encodeIfPresent(suggest, forKey: key(.suggest))
+        try c.encodeIfPresent(takes, forKey: key(.takes))
         // Only written when there is something to write, so an action that never
         // had children does not grow an empty array.
         if !children.isEmpty { try c.encode(children, forKey: key(.children)) }
@@ -971,7 +977,7 @@ enum URLTemplate {
     /// A web page with a host and no user name. `https://bank.com@evil.com`
     /// opens evil.com: an address written by somebody else does not get to
     /// dress its host up that way.
-    private static func isOpenable(_ url: URL) -> Bool {
+    static func isOpenable(_ url: URL) -> Bool {
         isWeb(url) && !(url.host ?? "").isEmpty && url.user == nil
     }
 

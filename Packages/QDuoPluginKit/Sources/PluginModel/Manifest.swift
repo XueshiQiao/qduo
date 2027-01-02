@@ -42,6 +42,9 @@ public struct PluginManifest: Equatable, Sendable {
         /// When QDuo may recommend the action: `{"text": …, "rule": …}`, or false
         /// for never. The rule is a `when` tree without `js`.
         public var suggest: JSONValue?
+        /// The part of the selection the action works on, as written;
+        /// `Conditions.TakenPart.parse` reads it. Nil: the selection as it is.
+        public var takes: JSONValue?
         public var timeoutSeconds: Int?
         public var longRunning: Bool
         /// Reached only from a button the plugin put under a result
@@ -517,10 +520,12 @@ struct ManifestWalk {
             var when = a["when"]
             if when == .null { when = nil }
             let suggest = readSuggest(a["suggest"], at: "\(path).suggest")
-            _ = warnUnknown(a, known: ["id", "title", "icon", "when", "suggest", "timeoutSeconds", "longRunning", "buttonOnly"],
+            var takes = a["takes"]
+            if takes == .null { takes = nil }
+            _ = warnUnknown(a, known: ["id", "title", "icon", "when", "suggest", "takes", "timeoutSeconds", "longRunning", "buttonOnly"],
                             prefix: "\(path).")
             if !Array(issues[before...]).hasErrors, let id, let title {
-                out.append(.init(id: id, title: title, icon: icon, when: when, suggest: suggest, timeoutSeconds: timeout,
+                out.append(.init(id: id, title: title, icon: icon, when: when, suggest: suggest, takes: takes, timeoutSeconds: timeout,
                                  longRunning: longRunning, buttonOnly: buttonOnly))
             }
         }

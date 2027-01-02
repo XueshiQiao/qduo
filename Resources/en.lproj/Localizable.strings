@@ -823,6 +823,7 @@
 "configChange.name.status" = "Status";
 "configChange.name.compareView" = "A comparison opens showing";
 "configChange.name.urlName" = "Name other apps run this action by";
+"configChange.name.takes" = "Works on";
 "configChange.sensitive" = "The changes marked in red change where your text or an API key is sent, or what runs on this Mac. Make sure this is what you want.";
 "configChange.backupNote" = "The current config is backed up first; your AI assistant can roll back to it afterwards.";
 "configChange.cancel" = "Cancel";
@@ -1015,6 +1016,7 @@
 /* Recommendation conditions (issue #41) */
 "suggest.builtin.path" = "The selection is the path of a file or folder on this Mac";
 "suggest.builtin.link" = "The selection is a web address";
+"suggest.builtin.oneLink" = "The selection is a web address, or contains one";
 "suggest.builtin.word" = "The selection is a word or phrase not in %@";
 "suggest.builtin.email" = "The selection is an email address";
 "suggest.builtin.phone" = "The selection is a phone number";
@@ -1197,6 +1199,7 @@
 "openFile.with" = "Open with %@";
 "openFile.launch" = "Open %@";
 "suggest.why.rule" = "%@ (rule)";
+"suggest.why.part" = "Uses “%@” from the selection (by rule)";
 "suggest.why.jev" = "%@ (Jev, %d%%)";
 
 /* Recommendation conditions (issue #41) */
@@ -1219,8 +1222,8 @@
 "catalog.flight" = "Flight Status";
 "template.explainError" = "Explain Error";
 "suggest.builtin.appointment" = "The selection is an event with a date or time";
-"suggest.builtin.parcel" = "The selection is a tracking number";
-"suggest.builtin.flight" = "The selection is a flight number";
+"suggest.builtin.parcel" = "The selection is a tracking number, or contains one";
+"suggest.builtin.flight" = "The selection is a flight number, or contains one";
 "suggest.builtin.error" = "The selection is an error message";
 "plugins.page.agent" = "Add and manage plugins with an AI agent";
 "plugins.page.agent.detail" = "Copy the instructions, paste them into an AI agent such as Claude Code or Codex, and say what you need. It writes and installs the plugin; QDuo asks you before installing.";

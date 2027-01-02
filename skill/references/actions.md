@@ -18,6 +18,7 @@ Fields every action may have:
 | `urlName` | Lets other apps run it via `qduo://run/<urlName>?text=…`. Only when the user asks. |
 | `when` | Show the action only for some selections. Syntax: `references/plugins.md`. |
 | `suggest` | When the action is worth recommending (below). |
+| `takes` | The part of the selection it works on, when that is not all of it (below). |
 | `schemaVersion` | Written by the app. Leave it alone; omit it on new actions. |
 
 The app writes a few fields on its own (`schemaVersion`, sometimes an empty
@@ -51,6 +52,31 @@ an action; `when` does that.
   an address, translating with `systemTranslate`: those have a built-in one.
 - When writing a new `ai`, `openURL`, `shortcut` or `script` action made for a
   particular kind of text, add one.
+
+## takes — working on a part of the selection
+
+People select a few words too many. With `takes`, an action made for one thing
+gets that thing, and is recommended for it, in a sentence too:
+
+```json
+"takes": { "regex": "\\b[A-Z]{2,5}-\\d+\\b" }
+```
+
+With this on an action that opens a ticket, "could you look at ABC-123, thanks"
+recommends it, and `{text}` is `ABC-123`.
+
+- `"url"`, `"email"`, `"phone"`, `"date"`, `"address"`: what to look for. The
+  action's `when` and `suggest` are then asked about what was found.
+- `{ "regex": … }`, as in `when`: what it finds suits the action without further
+  conditions. With a group in it, the part is what the first group holds:
+  `"ticket (\\d+)"` asks for the word and gives the number.
+- `"selection"`: always all of it, where QDuo would take a part by itself. It
+  does so for opening `{text}`, and for known parcel and flight sites.
+- Only when there is exactly one: with none or several the action gets the whole
+  selection. Recommended for a part only in a selection of up to 200 characters.
+- Replace puts the result where the part was; the words around it stay.
+- Leave it out when the action is about the whole text (translate, rewrite,
+  search), and for an action that extracts.
 
 ## ai — send the text to a model
 

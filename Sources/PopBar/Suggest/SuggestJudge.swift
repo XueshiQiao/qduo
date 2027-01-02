@@ -20,7 +20,8 @@ enum SuggestVerdict: Equatable {
 
 enum SuggestJudge {
 
-    static func verdict(_ setting: SuggestSetting, facts: SelectionFacts, evaluator: ConditionEvaluator,
+    /// `taken`: the part of the selection the action works on (`BuiltinSuggest.takes`).
+    static func verdict(_ setting: SuggestSetting, taking taken: TakenPart? = nil, facts: AppSelectionFacts, evaluator: ConditionEvaluator,
                         deadline: TimeInterval) -> SuggestVerdict {
         switch setting {
         case .general: return .general
@@ -28,7 +29,7 @@ enum SuggestJudge {
         case .fits(let suggest):
             guard let rule = suggest.rule else { return .needsModel }
             guard let condition = parsed(rule) else { return .cannotTell }
-            switch evaluator.evaluate(condition, facts: facts, js: nil, deadline: deadline) {
+            switch facts.answer(taking: taken, { evaluator.evaluate(condition, facts: $0, js: nil, deadline: deadline) }) {
             case .yes: return .fits
             case .no: return .doesNotFit
             case .unknown: return .cannotTell

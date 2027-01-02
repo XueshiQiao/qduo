@@ -1,5 +1,6 @@
 import Foundation
 import PluginModel
+import Conditions
 
 /// When QDuo's own actions are worth recommending. Known from what an action
 /// is, so nothing has to be written, asked or stored: an action added years ago
@@ -65,6 +66,49 @@ enum BuiltinSuggest {
         }
     }
 
+    // MARK: - What the action works on
+
+    /// The part of a selection an action takes; nil for all of it.
+    ///
+    ///     the action's own `takes`, also "selection"      → that
+    ///     a plugin action whose manifest has a `takes`    → that
+    ///     an address opened as it is, a parcel, a flight  → that, here
+    static func takes(_ action: PopBarActionConfig, manifests: [String: PluginManifest] = [:]) -> TakenPart? {
+        guard !action.isUnsupported else { return nil }
+        if let own = action.takes { return TakenPart.parse(own.plugin, path: "takes").0 }
+        switch action.kind {
+        case .plugin:
+            guard let id = action.plugin, let name = action.pluginAction,
+                  let declared = manifests[id]?.actions.first(where: { $0.id == name })?.takes else { return nil }
+            return TakenPart.parse(declared, path: "takes").0
+        case .openURL:
+            let template = action.url ?? ""
+            if URLTemplate.isSelectionOnly(template) { return .kind(.url) }
+            switch site(of: template) {
+            case .parcels: return Rule.parcelInText
+            case .flights: return Rule.flightInText
+            case nil: return nil
+            }
+        default: return nil
+        }
+    }
+
+    /// Sites that look up one sort of number.
+    private enum Site { case parcels, flights }
+
+    private static func site(of template: String) -> Site? {
+        let host = host(of: template)
+        if isHost(host, "kuaidi100.com", "17track.net") { return .parcels }
+        if isHost(host, "flightaware.com", "flightradar24.com", "variflight.com") { return .flights }
+        return nil
+    }
+
+    private static func host(of template: String) -> String {
+        URL(string: template.components(separatedBy: URLTemplate.placeholder)[0])?.host?.lowercased() ?? ""
+    }
+
+    private static func isHost(_ host: String, _ names: String...) -> Bool { names.contains { host == $0 || host.hasSuffix("." + $0) } }
+
     private static func fits(_ name: String, _ rule: JSONValue?) -> SuggestSetting {
         var suggest = ActionSuggest(text: L("suggest.builtin.\(name)"), rule: rule, source: .builtin)
         if rule == nil { suggest.question = questions[name] }
@@ -108,7 +152,7 @@ enum BuiltinSuggest {
     // MARK: - By kind
 
     private static func openURL(_ template: String, home: String) -> SuggestSetting {
-        if URLTemplate.isSelectionOnly(template) { return fits("link", Rule.webAddress) }
+        if URLTemplate.isSelectionOnly(template) { return fits("oneLink", Rule.webAddress) }
         switch URLTemplate.writtenScheme(of: template) {
         case "dict", "eudic": return word(notIn: home)
         case "mailto": return fits("email", ["is": "email"])
@@ -116,17 +160,19 @@ enum BuiltinSuggest {
         case "maps": return fits("place", nil)
         default: break
         }
-        let host = URL(string: template.components(separatedBy: URLTemplate.placeholder)[0])?.host?.lowercased() ?? ""
-        func isHost(_ names: String...) -> Bool { names.contains { host == $0 || host.hasSuffix("." + $0) } }
-        if isHost("douban.com", "imdb.com", "themoviedb.org", "goodreads.com") {
+        switch site(of: template) {
+        case .parcels: return fits("parcel", Rule.parcel)
+        case .flights: return fits("flight", Rule.flight)
+        case nil: break
+        }
+        let host = host(of: template)
+        if isHost(host, "douban.com", "imdb.com", "themoviedb.org", "goodreads.com") {
             return fits("title", nil)
         }
-        if isHost("kuaidi100.com", "17track.net") { return fits("parcel", Rule.parcel) }
-        if isHost("flightaware.com", "flightradar24.com", "variflight.com") { return fits("flight", Rule.flight) }
-        if isHost("merriam-webster.com", "dictionary.cambridge.org", "youdao.com", "dict.cn", "etymonline.com", "vocabulary.com") {
+        if isHost(host, "merriam-webster.com", "dictionary.cambridge.org", "youdao.com", "dict.cn", "etymonline.com", "vocabulary.com") {
             return word(notIn: home)
         }
-        if isHost("maps.google.com", "maps.apple.com", "amap.com", "map.baidu.com") { return fits("place", nil) }
+        if isHost(host, "maps.google.com", "maps.apple.com", "amap.com", "map.baidu.com") { return fits("place", nil) }
         return .general
     }
 
@@ -215,16 +261,25 @@ enum BuiltinSuggest {
 
         /// Numbers that say themselves whose they are. Most couriers' are only
         /// digits, which an order number or a time in milliseconds is as well.
-        static let parcel: JSONValue = [
-            "lines": ["max": 1],
-            "regex": #"^\s*(?:SF\d{12,15}|YT\d{13}|JT\d{13}|JD[A-Z]{0,3}\d{10,15}|DPK\d{12}|[A-Z]{2}\d{9}[A-Z]{2}|1Z[0-9A-Z]{16})\s*$"#,
-        ]
+        private static let parcelCode = #"(?:SF\d{12,15}|YT\d{13}|JT\d{13}|JD[A-Z]{0,3}\d{10,15}|DPK\d{12}|[A-Z]{2}\d{9}[A-Z]{2}|1Z[0-9A-Z]{16})"#
+        static let parcel: JSONValue = ["lines": ["max": 1], "regex": .string(#"^\s*"# + parcelCode + #"\s*$"#)]
+        /// Among words, digits alone are one too when the words right before them
+        /// say so: 您的快递 773012345678901 已发出. Not 订单号.
+        static let parcelInText = TakenPart.pattern(
+            #"(?<![A-Za-z0-9])("# + parcelCode
+                + #"|(?<=(?:快递|快件|运单|物流|包裹|(?<!订)单号|中通|圆通|申通|韵达|极兔|顺丰|邮政|(?i:EMS|parcel|package|tracking))[^\d\n]{0,15})\d{12,15})(?![A-Za-z0-9])"#,
+            caseInsensitive: false)
         /// The codes of airlines, without those that are common abbreviations of
         /// something else (AM, AI, AC, TV).
-        static let flight: JSONValue = [
-            "lines": ["max": 1],
-            "regex": #"^\s*(?:CA|MU|CZ|HU|FM|MF|ZH|3U|SC|HO|9C|KN|GS|8L|G5|EU|GJ|QW|BK|CX|KA|HX|UO|CI|BR|NX|SQ|TR|TG|MH|AK|VN|VJ|PR|5J|GA|JL|NH|KE|OZ|7C|6E|UL|EK|EY|QR|TK|LH|LX|OS|BA|VS|AF|KL|IB|AZ|SK|AY|SU|LO|TP|FR|W6|UA|AA|DL|WN|B6|WS|QF|JQ|NZ|VA)\s?\d{3,4}\s*$"#,
-        ]
+        private static let flightCode = #"(?:CA|MU|CZ|HU|FM|MF|ZH|3U|SC|HO|9C|KN|GS|8L|G5|EU|GJ|QW|BK|CX|KA|HX|UO|CI|BR|NX|SQ|TR|TG|MH|AK|VN|VJ|PR|5J|GA|JL|NH|KE|OZ|7C|6E|UL|EK|EY|QR|TK|LH|LX|OS|BA|VS|AF|KL|IB|AZ|SK|AY|SU|LO|TP|FR|W6|UA|AA|DL|WN|B6|WS|QF|JQ|NZ|VA)\s?\d{3,4}"#
+        static let flight: JSONValue = ["lines": ["max": 1], "regex": .string(#"^\s*"# + flightCode + #"\s*$"#)]
+        /// Among words, `PR 1234` is a pull request and `CI 2027` a year: the text
+        /// has to speak of flying as well.
+        static let flightInText: TakenPart = {
+            let flying = #"(?:航班|班机|航空|起飞|飞往|飞抵|降落|登机|值机|机场|机票|延误|(?i:\b(?:flight|airline|airport|boarding|depart|arriv|terminal)))"#
+            return .pattern(#"(?<![A-Za-z0-9])("# + flightCode + #")(?![A-Za-z0-9])(?:(?=[\s\S]{0,200}"# + flying + #")|(?<="# + flying + #"[\s\S]{0,200}))"#,
+                            caseInsensitive: false)
+        }()
         /// How programs, compilers, shells and logs report that something failed.
         static let errorMessage: JSONValue = [
             "regex": #"(?m)^\s*(?:Traceback \(most recent call last\)|Exception in thread|npm ERR!|fatal(?: error)?:|panic:|(?:\S+: )?error(?:\[\w+\])?:|curl: \(\d+\)|zsh: |bash: )|\b\w*(?:Error|Exception)\b(?::|\s+at\b)|\bFatal error:|\bERROR\b|^\s+at \S+.*[(:]\S+:\d+|Segmentation fault|(?i:command not found|permission denied|no such file or directory)"#,

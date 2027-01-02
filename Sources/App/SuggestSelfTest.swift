@@ -233,6 +233,7 @@ enum SuggestSelfTest {
 
     /// Made-up selections, and the kind of action that should come up for each;
     /// nil = nothing. What comes up is printed by name.
+    private static let sentenceWithAddress = "看看https://example.com/docs/getting-started/installation?lang=zh-Hans不错"
     private static let selections: [(String, Bool)] = [
         ("serendipity", true), ("お疲れ様です。明日の会議は三時からです。", true), ("(12+3)*4", true), (#"{"a":1,"b":[2,3]}"#, true),
         ("The battery drains faster after the latest update, and nobody knows why.", true), ("https://example.com/a?utm_source=x&id=3", true),
@@ -241,6 +242,7 @@ enum SuggestSelfTest {
         ("霸王别姬", true), ("上海虹桥火车站", true), ("好的，我看一下", false), ("设置", false), ("今天下午三点开会，别迟到", true),
         ("#FF8800", true), ("3pm PST", true), ("$2,399", true), ("0 9 * * 1", true), ("12\n30.5\n7", true), ("zsh: command not found: brew", true),
         ("SF1234567890123", true), ("CA981", true),
+        (sentenceWithAddress, true), ("您的快递 773012345678901 已发出", true), ("您乘坐的 CA1234 次航班延误", true), ("订单号 773012345678901", false),
     ]
 
     /// With the actions in the config and a copy of the history: what each
@@ -278,7 +280,7 @@ enum SuggestSelfTest {
         if await !walk(state: state, report: report) { passed = false }
         if await !late(state: state, report: report) { passed = false }
         for style in PopBarStyle.allCases {
-            for (name, text) in [("word", "serendipity"), ("one", "霸王别姬"), ("nothing", "好的，我看一下"), ("file", "~/.config/qduo/config.json"), ("code", "let total = prices.reduce(0, +)\nprint(total)")] {
+            for (name, text) in [("word", "serendipity"), ("one", "霸王别姬"), ("nothing", "好的，我看一下"), ("file", "~/.config/qduo/config.json"), ("code", "let total = prices.reduce(0, +)\nprint(total)"), ("part", sentenceWithAddress)] {
                 guard let (actions, worked) = shown[text] else { continue }
                 let model = PopBarPanelModel()
                 model.loadAppearance()
@@ -347,6 +349,35 @@ enum SuggestSelfTest {
         check("there is a way back", model.canGoBack, "there is none")
         session.goBack()
         check("back at the first result", model.streamingText == first && !model.canGoBack && model.next?.input == first, model.streamingText)
+        // An action that takes an address, on a sentence with one in it.
+        var cleaning = DefaultActions.transform("去掉参数", "link", .cleanURL)
+        cleaning.takes = "url"
+        session.refreshSelection(text: "看看\(address)不错", url: nil, source: nil, all: state.actions.actions)
+        session.runAction(cleaning)
+        await settle { model.next != nil && model.streamingText == first }
+        check("the action gets the address alone", model.streamingText == first, model.streamingText)
+        check("replacing keeps the words around it", session.writtenForSelfTest(first) == "看看\(first)不错", session.writtenForSelfTest(first))
+        session.goOn(with: DefaultActions.transform("大写", "textformat", .uppercase))
+        await settle { model.next != nil && model.streamingText != first }
+        check("so does a step further", session.writtenForSelfTest("X") == "看看X不错" && model.streamingText == first.uppercased(), session.writtenForSelfTest("X"))
+        session.goBack()
+        check("and back again", session.writtenForSelfTest("X") == "看看X不错", session.writtenForSelfTest("X"))
+        // A plugin's button runs something else on the same text.
+        session.runPluginButton(DefaultActions.transform("大写", "textformat", .uppercase), action: "more", data: nil)
+        await settle { model.streamingText == address.uppercased() }
+        check("a button gets the same address", model.streamingText == address.uppercased() && session.writtenForSelfTest("X") == "看看X不错", model.streamingText)
+        session.runAction(DefaultActions.transform("大写", "textformat", .uppercase))
+        await settle { model.streamingText.hasPrefix("看看HTTPS") }
+        check("one that takes no part gets all of it", model.streamingText == "看看\(address.uppercased())不错" && session.writtenForSelfTest("X") == "X", model.streamingText)
+        let sentence = "您的快递 SF1234567890123 已发出，详情见 https://example.com/a?id=3 ，" + String(repeating: "请注意查收。", count: 20)
+        var slowest = 0.0
+        for round in 0..<10 {
+            let started = ProcessInfo.processInfo.systemUptime
+            guard let (_, worked) = await resolved(state.actions.actions, sentence) else { break }
+            slowest = max(slowest, ProcessInfo.processInfo.systemUptime - started)
+            if round == 0 { print("note recommended: \(worked.suggestion.actions.map { "\($0.title) — \($0.suggestReason ?? "")" })") }
+        }
+        print("note working out \(sentence.count) characters took at most \(Int(slowest * 1000)) ms")
         // Results that are pictures.
         var colour = PopBarActionConfig(title: "颜色", iconSymbol: "paintpalette", kind: .plugin)
         colour.plugin = "dev.xueshi.convert"

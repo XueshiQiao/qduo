@@ -51,7 +51,7 @@ enum SuggestRing {
     /// The rest of the first ring is in sight already — not under a result
     /// (`isForResult`), where it counts as well, except Copy: the panel has that.
     static func candidates(in shown: [PopBarActionConfig], offered: [PopBarActionConfig] = [], manifests: [String: PluginManifest],
-                           languages: [String], isForResult: Bool = false, file: SelectedFile = .unknown, facts: SelectionFacts,
+                           languages: [String], isForResult: Bool = false, file: SelectedFile = .unknown, facts: AppSelectionFacts,
                            evaluator: ConditionEvaluator, deadline: TimeInterval) -> [SuggestCandidate] {
         let own = isForResult
             ? NextSteps.usable(shown).flatMap { [$0] + $0.children }.filter { $0.kind != .group && $0.kind != .copy }
@@ -59,12 +59,14 @@ enum SuggestRing {
             : shown.flatMap { moves($0, manifests: manifests) ? [$0] : $0.children }
         func candidate(_ action: PopBarActionConfig, isOffered: Bool) -> SuggestCandidate {
             let setting = BuiltinSuggest.setting(for: action, manifests: manifests, languages: languages)
+            let taken = BuiltinSuggest.takes(action, manifests: manifests)
             let verdict = file.allows(action)
-                ? SuggestJudge.verdict(setting, facts: facts, evaluator: evaluator, deadline: deadline) : .doesNotFit
+                ? SuggestJudge.verdict(setting, taking: taken, facts: facts, evaluator: evaluator, deadline: deadline) : .doesNotFit
             var isSpecific = false, reason: String?
             if verdict == .fits, case .fits(let suggest) = setting, let rule = suggest.rule {
                 isSpecific = SuggestBreadth.isSpecific(rule, evaluator: evaluator)
-                reason = String(format: L("suggest.why.rule"), suggest.text)
+                reason = facts.part(taken).map { String(format: L("suggest.why.part"), $0.part.text.shortened(to: 40)) }
+                    ?? String(format: L("suggest.why.rule"), suggest.text)
             }
             return SuggestCandidate(action: action, verdict: verdict, isSpecific: isSpecific, isOffered: isOffered, reason: reason)
         }
@@ -162,5 +164,12 @@ extension PopBarActionConfig {
         action.standsForID = nil
         action.children = []
         return action
+    }
+}
+
+extension String {
+    /// With "…" in the middle: the end of an address says as much as its beginning.
+    func shortened(to length: Int) -> String {
+        count <= length ? self : prefix(length * 2 / 3) + "…" + suffix(length / 3 - 1)
     }
 }

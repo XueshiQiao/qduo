@@ -212,8 +212,24 @@ final class PopBarSession {
         let ticket: HistoryTicket?
         let offer: NextOffer?
         let worked: SuggestWorked?
+        let given: Given
     }
     private var steps: [Step] = []
+
+    /// What the action of the showing result was given (`PartFinder`).
+    private struct Given {
+        var text = ""
+        /// The selection around it, when it is a part of one. Replace puts the
+        /// result between them, so that it never takes what the action did not see.
+        var before = "", after = ""
+        var isPart = false
+
+        func replaced(by output: String) -> String { before + output + after }
+    }
+    private var given = Given()
+    #if DEBUG
+    func writtenForSelfTest(_ output: String) -> String { given.replaced(by: output) }
+    #endif
     /// The text the showing result was made from, when that was a result itself.
     /// Nil: the selection. Replace always writes to the selection.
     private var stepInput: String?
@@ -295,7 +311,7 @@ final class PopBarSession {
         let model = panel.model
         steps.append(Step(input: stepInput, action: stepAction, text: model.streamingText, form: model.resultForm,
                           isFinal: model.resultIsFinalOutput, comparison: model.comparison, image: model.pluginImage,
-                          buttons: model.pluginButtons, ticket: historyTicket, offer: offer, worked: nextWorked))
+                          buttons: model.pluginButtons, ticket: historyTicket, offer: offer, worked: nextWorked, given: given))
         runAction(action, on: offer.input)
     }
 
@@ -319,6 +335,7 @@ final class PopBarSession {
         stepInput = step.input
         stepAction = step.action
         nextWorked = step.worked
+        given = step.given
         model.next = step.offer
         model.canGoBack = !steps.isEmpty
         panel.applyPhase(.result(step.text))
@@ -385,7 +402,8 @@ final class PopBarSession {
     /// never cancelled by a selection or action in another window.
     ///
     /// `result`: run on this, a result, instead of the selection.
-    func runAction(_ picked: PopBarActionConfig, on result: String? = nil, pluginData: PluginModel.JSONValue? = nil,
+    /// `again`: on the very text the showing result was made from.
+    func runAction(_ picked: PopBarActionConfig, on result: String? = nil, again: Bool = false, pluginData: PluginModel.JSONValue? = nil,
                    pluginTrigger: PluginContext.Trigger? = nil) {
         let action = picked.toRun
         if let worked {
@@ -394,8 +412,11 @@ final class PopBarSession {
                 + (self.askedAt.map { ", jev asked \(Int((ProcessInfo.processInfo.systemUptime - $0) * 1000)) ms before" } ?? ""))
         }
         if result == nil { steps = [] }
-        let text = result ?? self.text
-        let url = result == nil ? self.url : result.flatMap(URLTemplate.webAddress(in:))
+        if !again { given = give(action, of: result) }
+        let text = given.text
+        // What was found out about the selection is about all of it.
+        let isSelection = result == nil && !given.isPart
+        let url = isSelection ? self.url : URLTemplate.webAddress(in: text)
         let after = steps.last.map { HistoryStep(ticket: $0.ticket, title: $0.action?.title ?? "") }
         stepInput = result
         stepAction = action
@@ -425,7 +446,7 @@ final class PopBarSession {
         let startedAt = Date()
 
         if action.kind == .plugin {
-            runPlugin(action, text: text, url: url, linked: result == nil ? self.linked : nil, data: pluginData, trigger: pluginTrigger,
+            runPlugin(action, text: text, url: url, linked: isSelection ? self.linked : nil, data: pluginData, trigger: pluginTrigger,
                       isCurrent: isCurrent, startedAt: startedAt, origin: origin, after: after)
             return
         }
@@ -465,7 +486,7 @@ final class PopBarSession {
         let streamed = StreamedText()
         // Only a result read in the panel keeps the selection's links: one that is
         // written into a document, copied or compared gets the plain text, as before.
-        let linked = action.outputMode == .panel && result == nil ? self.linked : nil
+        let linked = action.outputMode == .panel && isSelection ? self.linked : nil
         var sent = action
         if let linked, !linked.urls.isEmpty { sent.prompt += LinkedText.promptNote }
         let sentText = linked?.markdown ?? text
@@ -501,6 +522,19 @@ final class PopBarSession {
                 self.present(outcome, for: action, input: text)
             }
         }
+    }
+
+    /// The text `action` gets: the selection (or `result`), or the one part of it
+    /// that the action takes.
+    private func give(_ action: PopBarActionConfig, of result: String?) -> Given {
+        // A result stands for what it was made from: around it is what was around that.
+        let whole = result ?? text, outer = result == nil ? Given() : given
+        guard let taken = BuiltinSuggest.takes(action, manifests: PluginRuntime.shared.model.manifestsByID),
+              let part = PartFinder.part(taken, in: whole) else {
+            return Given(text: whole, before: outer.before, after: outer.after)
+        }
+        Self.log.info("\(action.kind.rawValue) action gets a part: \(part.text.count) of \(whole.count) chars")
+        return Given(text: part.text, before: outer.before + part.before, after: part.after + outer.after, isPart: true)
     }
 
     // MARK: - Plugin actions
@@ -653,7 +687,7 @@ final class PopBarSession {
     func runPluginButton(_ base: PopBarActionConfig, action: String, data: PluginModel.JSONValue?) {
         var next = base
         next.pluginAction = action
-        runAction(next, on: stepInput, pluginData: data, pluginTrigger: .button)
+        runAction(next, on: stepInput, again: true, pluginData: data, pluginTrigger: .button)
     }
 
     /// For a plugin effect that needs this window (preview, Quick Look, Finder).
@@ -895,7 +929,8 @@ final class PopBarSession {
     }
 
     private func write(_ output: String, mode: ReplaceWriter.Mode, source: SelectionSource) {
-        let result = ReplaceWriter.write(output, mode: mode, original: text, source: source)
+        let written = mode == .replace ? given.replaced(by: output) : output
+        let result = ReplaceWriter.write(written, mode: mode, original: text, source: source)
         switch result {
         case .replaced: markDelivered(.replaced)
         case .pasted: markDelivered(.pasted)

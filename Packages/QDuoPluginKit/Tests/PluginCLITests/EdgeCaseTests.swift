@@ -394,12 +394,13 @@ final class CLIEdgeCaseTests: XCTestCase {
         fs.addFile("/work/p/qduo-plugin.json", JSONValue.object([
             "id": "com.example.p", "name": "P", "version": "1.0.0", "runtime": "js", "main": "main.js", "apiVersion": 1,
             "conditions": "c.js", "actions": [["id": "go", "title": "Go", "when": ["js": "unknown"],
-                                                "suggest": ["rule": ["js": "known"]]]],
+                                                "suggest": ["rule": ["js": "known"]], "takes": "json"]],
             "services": ["translators": [["id": "t", "title": "T", "languages": ["en"]]]]]).serialized())
         XCTAssertEqual(exec(["validate", "/work/p"]), .validationFailed)
         XCTAssertTrue(output.contains("no function \"unknown\""), output)
         // A plugin's function is not run to recommend, whether it exists or not.
         XCTAssertTrue(output.contains("actions[0].suggest.rule.js"), output)
+        XCTAssertTrue(output.contains("actions[0].takes"), output)
         XCTAssertTrue(output.contains("translator \"t\""), output)
     }
 

@@ -165,6 +165,7 @@ enum ConfigChangeNames {
         "action": Name(label: "popbar.editor.pluginAction"),
         "when": Name(label: "popbar.editor.when"),
         "suggest": Name(label: "suggest.header"),
+        "takes": Name(label: "configChange.name.takes"),
     ]
 
     /// The fields of a speech reader, as the reader editor labels them.
@@ -185,7 +186,7 @@ enum ConfigChangeNames {
     /// would only make the list longer.
     static let fieldsShownWhenAdded = ["kind", "prompt", "script", "url", "openIn", "op", "shortcut", "keys",
                                        "engine", "targetLanguage", "secondLanguage", "reader", "output",
-                                       "modelOverride", "urlName", "plugin", "action", "when", "suggest",
+                                       "modelOverride", "urlName", "plugin", "action", "when", "suggest", "takes",
                                        // a reader's
                                        "model", "voice", "region", "baseURL", "endpoint"]
 

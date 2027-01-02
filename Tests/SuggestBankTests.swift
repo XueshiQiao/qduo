@@ -69,7 +69,8 @@ final class SuggestBankTests: XCTestCase {
         for question in try questions(half) {
             let facts = AppSelectionFacts(text: question.text, appBundleID: nil, linkHint: false, isEditable: false)
             let offered = Set(actions.filter { _, action in
-                SuggestJudge.verdict(BuiltinSuggest.setting(for: action, manifests: manifests, languages: ["zh-Hans"]), facts: facts,
+                SuggestJudge.verdict(BuiltinSuggest.setting(for: action, manifests: manifests, languages: ["zh-Hans"]),
+                                     taking: BuiltinSuggest.takes(action, manifests: manifests), facts: facts,
                                      evaluator: evaluator, deadline: clock() + 1) == .fits
             }.keys)
             let fine = Set(question.suits).union(question.acceptable)

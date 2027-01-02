@@ -236,6 +236,10 @@ the selection, e.g. `"suggest": { "text": "One or two English words", "rule":
 { "lang": "en", "length": { "max": 30 } } }`. It never hides the action. Most
 built-in kinds have one by themselves; see `references/actions.md`.
 
+**When an action needs only a part of the selection**: `takes`, e.g. `"takes":
+"url"`. The address in a sentence is then what the action gets, and what it is
+recommended for; see `references/actions.md`.
+
 **Not possible**: more than two rings (groups inside groups), and actions
 that run on a schedule. Every action works on text: a selection, text read off
 the screen with the OCR hotkey, or the `text` of a `qduo://run/…` URL.

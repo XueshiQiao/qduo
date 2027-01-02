@@ -21,6 +21,7 @@ final class AppSelectionFacts: SelectionFacts {
     }()
     private lazy var foundScripts: Set<TextScript> = Self.scripts(in: text)
     private lazy var link: Bool = linkHint || Self.detect(.link, in: text, whole: false)
+    private var parts: [TakenPart: (part: SelectionPart, facts: AppSelectionFacts)?] = [:]
 
     /// `linkHint`: the selection came with links (rich text, a web address).
     /// `isEditable`: whether the selection can be rewritten where it is; nil when
@@ -35,6 +36,27 @@ final class AppSelectionFacts: SelectionFacts {
     }
 
     var hasLink: Bool { link }
+
+    /// The one part an action takes, with what is known about it; nil when the
+    /// action gets the selection itself, and in a long text.
+    func part(_ taken: TakenPart?) -> (part: SelectionPart, facts: AppSelectionFacts)? {
+        guard let taken, characterCount <= PartFinder.longestRecommended else { return nil }
+        if let known = parts[taken] { return known }
+        let found = PartFinder.part(taken, in: text).map { part in
+            (part, AppSelectionFacts(text: part.text, appBundleID: appBundleID, linkHint: false, isEditable: isEditable))
+        }
+        parts[taken] = .some(found)
+        return found
+    }
+
+    /// What `condition` says about the selection and, when that is no, about the
+    /// part the action takes. What a pattern found needs no other condition.
+    func answer(taking taken: TakenPart?, _ condition: (AppSelectionFacts) -> Tri) -> Tri {
+        let answer = condition(self)
+        guard answer == .no, let found = part(taken) else { return answer }
+        if case .pattern? = taken { return .yes }
+        return condition(found.facts)
+    }
 
     func isLanguage(_ wanted: String, deadline: TimeInterval) -> Bool? {
         guard let language else { return nil }
@@ -121,6 +143,8 @@ final class AppSelectionFacts: SelectionFacts {
 ///         no condition → shown
 ///         a condition that does not parse → shown (the config check reports it)
 ///         evaluate it: no → hidden (with its children); yes or unknown → shown
+///         no, but the action takes a part of the selection, and there is one
+///                      → evaluate it about that part (a pattern found it: shown)
 ///     a group left with no children, that runs nothing itself → hidden
 ///
 /// Runs on a background thread with one deadline for everything (30 ms after
@@ -141,7 +165,7 @@ enum WhenFilter {
         actions.contains { condition(of: $0, manifests: manifests) != nil || needsEvaluation($0.children, manifests: manifests) }
     }
 
-    static func filter(_ actions: [PopBarActionConfig], manifests: Manifests, facts: SelectionFacts,
+    static func filter(_ actions: [PopBarActionConfig], manifests: Manifests, facts: AppSelectionFacts,
                        evaluator: ConditionEvaluator, runner: (String) -> JSConditionRunner?,
                        deadline: TimeInterval) -> [PopBarActionConfig] {
         actions.compactMap { action in
@@ -149,7 +173,10 @@ enum WhenFilter {
                 let (parsed, _) = ConditionParser(allowJS: action.kind == .plugin).parse(value.plugin, path: "when")
                 if let parsed {
                     let js = action.kind == .plugin ? action.plugin.flatMap(runner) : nil
-                    if evaluator.evaluate(parsed, facts: facts, js: js, deadline: deadline) == .no { return nil }
+                    let answer = facts.answer(taking: BuiltinSuggest.takes(action, manifests: manifests)) {
+                        evaluator.evaluate(parsed, facts: $0, js: js, deadline: deadline)
+                    }
+                    if answer == .no { return nil }
                 }
             }
             guard !action.children.isEmpty else { return action }
@@ -161,4 +188,3 @@ enum WhenFilter {
         }
     }
 }
-

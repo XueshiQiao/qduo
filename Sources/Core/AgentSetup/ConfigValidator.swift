@@ -274,6 +274,13 @@ enum ConfigValidator {
                 }
             }
 
+            if let takes = object["takes"] {
+                for issue in TakenPart.parse(takes.plugin, path: "\(path).takes").1 {
+                    issues.append(ConfigIssue(severity: issue.severity == .error ? .error : .warning,
+                                              path: issue.path, message: issue.code.text(issue.arguments)))
+                }
+            }
+
             if let suggest = object["suggest"]?.objectValue {
                 let rule = suggest["rule"].flatMap { $0.isNull ? nil : $0 }
                 if let rule {
@@ -282,7 +289,7 @@ enum ConfigValidator {
                         issues.append(ConfigIssue(severity: issue.severity == .error ? .error : .warning,
                                                   path: issue.path, message: issue.code.text(issue.arguments)))
                     }
-                    if condition != nil { issues += Self.brokenExamples(ActionSuggest(suggest), path: "\(path).suggest.examples") }
+                    if condition != nil { issues += Self.brokenExamples(ActionSuggest(suggest), taking: Self.taken(by: object), path: "\(path).suggest.examples") }
                 } else if (suggest["text"]?.stringValue ?? "").isEmpty == false {
                     issues.append(ConfigIssue(severity: .note, path: "\(path).suggest",
                                               message: "has a sentence and no rule, so the action is not recommended for now"))
@@ -323,16 +330,23 @@ enum ConfigValidator {
         }
     }
 
+    private static func taken(by action: [String: JSONValue]) -> TakenPart? {
+        guard let data = try? JSONEncoder().encode(JSONValue.object(action)),
+              let read = try? JSONDecoder().decode(PopBarActionConfig.self, from: data) else { return nil }
+        return BuiltinSuggest.takes(read)
+    }
+
     /// The examples a rule was given and answers the other way: the rule does not
     /// say what its author meant.
-    private static func brokenExamples(_ suggest: ActionSuggest, path: String) -> [ConfigIssue] {
+    private static func brokenExamples(_ suggest: ActionSuggest, taking taken: TakenPart?, path: String) -> [ConfigIssue] {
         guard let condition = suggest.rule.flatMap(SuggestJudge.parsed) else { return [] }
         let clock = { ProcessInfo.processInfo.systemUptime }
         let evaluator = ConditionEvaluator(now: clock, regex: TimedRegexMatcher(now: clock, onFirstTimeout: { _ in }))
         func check(_ texts: [String], _ key: String, _ wanted: Tri) -> [ConfigIssue] {
             texts.prefix(20).enumerated().compactMap { index, text in
                 let facts = AppSelectionFacts(text: text, appBundleID: nil, linkHint: false, isEditable: true)
-                guard evaluator.evaluate(condition, facts: facts, js: nil, deadline: clock() + 0.5) != wanted else { return nil }
+                let answer = facts.answer(taking: taken) { evaluator.evaluate(condition, facts: $0, js: nil, deadline: clock() + 0.5) }
+                guard answer != wanted else { return nil }
                 return ConfigIssue(severity: .warning, path: "\(path).\(key)[\(index)]",
                                    message: "the rule does not say \(key) to this example")
             }

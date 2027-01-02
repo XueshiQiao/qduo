@@ -822,6 +822,7 @@
 "configChange.name.status" = "运行状态";
 "configChange.name.compareView" = "对比结果默认显示";
 "configChange.name.urlName" = "从其他 app 调用时用的动作名";
+"configChange.name.takes" = "处理范围";
 "configChange.sensitive" = "标红的改动会改变文字或 API Key 发往哪里，或者在这台 Mac 上运行什么。请确认这是你想要的。";
 "configChange.backupNote" = "修改之前会先备份现在的配置，之后可以在 AI 助手里让它回滚。";
 "configChange.cancel" = "取消";
@@ -1014,6 +1015,7 @@
 /* Recommendation conditions (issue #41) */
 "suggest.builtin.path" = "选中文字为本机文件或文件夹的路径";
 "suggest.builtin.link" = "选中文字为网址";
+"suggest.builtin.oneLink" = "选中文字为网址，或包含一个网址";
 "suggest.builtin.word" = "选中文字为非%@的单词或词组";
 "suggest.builtin.email" = "选中文字为邮箱地址";
 "suggest.builtin.phone" = "选中文字为电话号码";
@@ -1196,6 +1198,7 @@
 "openFile.with" = "用 %@ 打开";
 "openFile.launch" = "打开 %@";
 "suggest.why.rule" = "%@（规则判断）";
+"suggest.why.part" = "将使用其中的「%@」（规则判断）";
 "suggest.why.jev" = "%@（Jev 判断，%d%%）";
 
 /* Recommendation conditions (issue #41) */
@@ -1218,8 +1221,8 @@
 "catalog.flight" = "查航班";
 "template.explainError" = "解释报错";
 "suggest.builtin.appointment" = "选中文字为包含日期或时间的日程";
-"suggest.builtin.parcel" = "选中文字为快递单号";
-"suggest.builtin.flight" = "选中文字为航班号";
+"suggest.builtin.parcel" = "选中文字为快递单号，或包含一个快递单号";
+"suggest.builtin.flight" = "选中文字为航班号，或包含一个航班号";
 "suggest.builtin.error" = "选中文字为报错信息";
 "plugins.page.agent" = "通过 AI Agent 添加和管理插件";
 "plugins.page.agent.detail" = "复制指令，粘贴到 Claude Code、Codex 等 AI Agent，并说明需要的功能。插件由它编写和安装，安装前会请你确认。";

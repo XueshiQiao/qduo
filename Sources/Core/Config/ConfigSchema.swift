@@ -355,6 +355,9 @@ enum ConfigSchema {
                 "source": { "type": "string" },
                 "madeFrom": { "type": "string" }
               } },
+            "takes": {
+              "description": "The part of the selection the action works on (any kind), when the selection is not that itself and has exactly one: with \\"url\\", \\"see https://example.com for more\\" gives the action https://example.com. when and suggest are then asked about that part too (in a selection of up to 200 characters), and Replace puts the result where the part was. \\"url\\", \\"email\\", \\"phone\\", \\"date\\", \\"address\\"; or {\\"regex\\": a pattern, or {\\"pattern\\", \\"flags\\": \\"i\\"}}: what it finds suits the action without further conditions, and with a group in it the part is the first group; or \\"selection\\" for always all of it. Absent = what the action's kind or plugin says: an address for opening {text}, the number for known parcel and flight sites, otherwise the whole selection.",
+              "type": ["string", "object"] },
             "output": { "type": "string", "enum": ["panel", "compare", "replace", "append", "copy"],
               "description": "For ai, transform, shortcut, script, systemTranslate and plugin: where the result goes. panel (default) shows it in the popup, which offers a Replace button; compare shows the selection above the result with the changes marked, then Replace; replace puts it in place of the selection; append puts it after the selection; copy puts it on the clipboard." },
             "targetLanguage": { "type": "string",

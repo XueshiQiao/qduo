@@ -427,6 +427,21 @@ An action may also have `"suggest": { "text": "…" or {"en": "…", "zh-Hans": 
 "rule": <a tree as above, without js> }`: when QDuo may recommend it. `rule` is
 required; `"suggest": false` means never. The user's own `suggest` wins.
 
+An action may also have `"takes"`: the part of the selection it works on, when
+people are likely to select more than it needs. `"url"`, `"email"`, `"phone"`,
+`"date"`, `"address"`, or `{ "regex": … }` (with a group in it: what the first
+group holds). When the selection is not that itself and has exactly one,
+`context.text` is that part, and `when` and `suggest` are asked about it too; what
+a regex found needs no other condition. So a timestamp action with
+
+```json
+"takes": { "regex": "(?<!\\d)1\\d{9}(?!\\d)" }
+```
+
+is recommended for `created at 1767225600 by me` and gets `1767225600`. A plugin
+that wants the text around it must not use `takes`. `cli plugin run` passes
+`--text` as it is: give it the part. The user's own `takes` on the action wins.
+
 A ring action may carry its own `when` (any kind of action may); a plugin
 action without one uses the manifest's.
 

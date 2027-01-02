@@ -10,7 +10,7 @@ enum PluginContextFacts {
     /// says so), http and https only, no duplicates, at most 50:
     ///
     ///     the whole selection, if it is one address (URLTemplate.webAddress)
-    ///     then every web address the system's link detector finds in the text
+    ///     then every web address written in the text (WebAddressFinder)
     ///     then the links the selection carried (rich text: a link's target)
     static func webAddresses(in text: String, linked: [URL]) -> [String] {
         var out: [String] = []
@@ -26,11 +26,8 @@ enum PluginContextFacts {
             if !out.contains(address), out.count < 50 { out.append(address) }
         }
         add(URLTemplate.webAddress(in: text), written: Substring(URLTemplate.unwrapped(text)))
-        if text.utf16.count <= 1_000_000,
-           let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
-            for match in detector.matches(in: text, options: [], range: NSRange(text.startIndex..., in: text)) {
-                add(match.url, written: Range(match.range, in: text).map { text[$0] })
-            }
+        if text.utf16.count <= 1_000_000 {
+            for (range, url) in WebAddressFinder.found(in: text) { add(url, written: text[range]) }
         }
         linked.forEach { add($0) }
         return out

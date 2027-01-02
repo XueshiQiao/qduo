@@ -38,7 +38,7 @@ struct SuggestSection: View {
             case .own: ownCondition
             case .never: EmptyView()
             }
-            if let rule = ruleInForce { RuleTryField(rule: rule, yes: L("suggest.try.yes"), no: L("suggest.try.no"), text: tryText) }
+            if let rule = ruleInForce { RuleTryField(rule: rule, takes: takes, yes: L("suggest.try.yes"), no: L("suggest.try.no"), text: tryText) }
         } header: {
             Text(L("suggest.header"))
         } footer: {
@@ -47,6 +47,8 @@ struct SuggestSection: View {
         .onAppear(perform: load)
         .onDisappear { writing?.cancel() }
     }
+
+    private var takes: TakenPart? { BuiltinSuggest.takes(action, manifests: plugins.manifestsByID) }
 
     /// The rule the try field runs: the one being edited, or the inherited one.
     private var ruleInForce: JSONValue? {
@@ -196,7 +198,8 @@ struct WhenSection: View {
                 if let when = action.when {
                     Text(WhenWording.sentence(when) ?? "").font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    RuleTryField(rule: when, yes: L("when.try.yes"), no: L("when.try.no"))
+                    RuleTryField(rule: when, takes: BuiltinSuggest.takes(action, manifests: PluginRuntime.shared.model.manifestsByID),
+                                 yes: L("when.try.yes"), no: L("when.try.no"))
                 }
             }
         } header: {
@@ -216,6 +219,8 @@ struct WhenSection: View {
 /// Paste a text, see what the rule says to it and which test decided.
 struct RuleTryField: View {
     let rule: JSONValue
+    /// The part of a selection the action works on.
+    let takes: TakenPart?
     let yes: String
     let no: String
 
@@ -251,7 +256,7 @@ struct RuleTryField: View {
             // Judged off the main thread, once the typing pauses.
             try? await Task.sleep(nanoseconds: 120_000_000)
             guard !Task.isCancelled else { return }
-            let answer = await Self.judge(rule, text)
+            let answer = await Self.judge(rule, takes, text)
             if !Task.isCancelled { result = answer }
         }
     }
@@ -264,14 +269,15 @@ struct RuleTryField: View {
         }
     }
 
-    private static func judge(_ rule: JSONValue, _ text: String) async -> Result {
+    private static func judge(_ rule: JSONValue, _ takes: TakenPart?, _ text: String) async -> Result {
         await Task.detached {
             let clock = { ProcessInfo.processInfo.systemUptime }
             let evaluator = ConditionEvaluator(now: clock, regex: TimedRegexMatcher(now: clock, onFirstTimeout: { _ in }))
             // Typed here, so it can be rewritten: a rule asking for that is met.
             let facts = AppSelectionFacts(text: text, appBundleID: nil, linkHint: false, isEditable: true)
-            return Result(verdict: SuggestJudge.verdict(.fits(ActionSuggest(rule: rule)), facts: facts, evaluator: evaluator, deadline: clock() + 0.5),
-                          steps: SuggestJudge.steps(rule, facts: facts, evaluator: evaluator, deadline: clock() + 0.5))
+            return Result(verdict: SuggestJudge.verdict(.fits(ActionSuggest(rule: rule)), taking: takes, facts: facts, evaluator: evaluator, deadline: clock() + 0.5),
+                          // About the text that decided.
+                          steps: SuggestJudge.steps(rule, facts: facts.part(takes)?.facts ?? facts, evaluator: evaluator, deadline: clock() + 0.5))
         }.value
     }
 }

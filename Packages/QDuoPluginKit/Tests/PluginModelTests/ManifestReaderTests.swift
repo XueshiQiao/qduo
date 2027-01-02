@@ -65,6 +65,18 @@ final class ManifestReaderTests: XCTestCase {
         XCTAssertEqual(errors(["rule": ["is": "math"], "why": 1]), [ValidationIssue(.warning, "actions[0].suggest.why", .unknownField, ["why"])])
     }
 
+    /// Kept as written: what it means is checked where `when` is.
+    func testTakes() {
+        func taken(_ value: JSONValue) -> ManifestReader.Outcome {
+            var doc = base()
+            doc["actions"] = [["id": "go", "title": "Go", "takes": value]]
+            return read(doc)
+        }
+        XCTAssertEqual(taken("url").issues, [])
+        XCTAssertEqual(taken("url").manifest?.actions[0].takes, "url")
+        XCTAssertNil(taken(nil).manifest?.actions[0].takes)
+    }
+
     // MARK: The valid manifest
 
     func testValidManifestReadsEveryField() throws {

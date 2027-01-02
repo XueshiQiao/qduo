@@ -27,6 +27,8 @@ enum SuggestOverview {
         let groupTitle: String
         let section: Section
         let setting: SuggestSetting
+        /// The part of a selection it works on; nil for all of it.
+        var takes: TakenPart?
         /// The action was changed after its condition was written.
         let isStale: Bool
         var id: String { action.id }
@@ -43,7 +45,7 @@ enum SuggestOverview {
         }.map { action, group in
             let setting = BuiltinSuggest.setting(for: action, manifests: manifests, languages: languages)
             return Row(action: action, groupTitle: group, section: section(setting, isMissing: isMissing(action)),
-                       setting: setting, isStale: action.suggestIsStale)
+                       setting: setting, takes: BuiltinSuggest.takes(action, manifests: manifests), isStale: action.suggestIsStale)
         }
     }
 
@@ -69,7 +71,7 @@ enum SuggestOverview {
             // As if it were selected somewhere it can be rewritten.
             let facts = AppSelectionFacts(text: text, appBundleID: nil, linkHint: false, isEditable: true)
             return rows.filter {
-                SuggestJudge.verdict($0.setting, facts: facts, evaluator: evaluator, deadline: clock() + 0.3) == .fits
+                SuggestJudge.verdict($0.setting, taking: $0.takes, facts: facts, evaluator: evaluator, deadline: clock() + 0.3) == .fits
             }.map(\.id)
         }.value
     }

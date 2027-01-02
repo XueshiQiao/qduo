@@ -99,6 +99,7 @@ struct FolderCheck {
             if let rule = action.suggest?.objectValue?["rule"] {
                 issues += ConditionParser(allowJS: false).parse(rule, path: "actions[\(i)].suggest.rule").1
             }
+            if let takes = action.takes { issues += TakenPart.parse(takes, path: "actions[\(i)].takes").1 }
         }
     }
 
