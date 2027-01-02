@@ -1,6 +1,7 @@
-// QDuo 自带的「文字处理」插件：中文标点替换。全在本机完成。
+// QDuo 自带的「文字处理」插件：中文标点替换、全角转半角。全在本机完成。
 //
 // 试一下：<QDuo> cli plugin run . punctuation --text '你好,世界.'
+// 试一下：<QDuo> cli plugin run . halfwidth --text 'ＡＢＣ１２３'
 
 const PUNCTUATION_MAP = {
   ",": "，",
@@ -184,9 +185,16 @@ function toChinesePunctuation(sourceText) {
   return restoreSpans(convertedText)
 }
 
+function toHalfwidthAlphanumeric(sourceText) {
+  return sourceText.replace(/[\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A]/g, (fullwidthChar) =>
+    String.fromCharCode(fullwidthChar.charCodeAt(0) - 0xfee0)
+  )
+}
+
 /** @type {import("./qduo").Plugin} */
 module.exports = {
   actions: {
     punctuation: async (input) => toChinesePunctuation(input.text),
+    halfwidth: async (input) => toHalfwidthAlphanumeric(input.text),
   },
 }

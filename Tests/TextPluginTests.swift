@@ -120,4 +120,60 @@ final class TextPluginTests: CatalogTestCase {
             XCTAssertEqual(try runTextPlugin("toChinesePunctuation", inputText: inputText), expectedOutput, inputText)
         }
     }
+
+    // MARK: - A05: Fullwidth letters and digits to halfwidth
+
+    func testHalfwidthRecommended() {
+        let shouldRecommend = [
+            "ＡＢＣ１２３",
+            "ａｂｃ",
+            "２０２７年",
+            "型号：ＡＢ１２",
+            "价格：１００元，打９折！",
+            "账号ｘｙ９９",
+            "Ａ１",
+        ]
+        for sampleText in shouldRecommend {
+            XCTAssertTrue(recommended(sampleText).contains("halfwidth"),
+                          "Expected halfwidth for \(sampleText), got \(recommended(sampleText))")
+        }
+    }
+
+    func testHalfwidthNotRecommended() {
+        let shouldNotRecommend = [
+            // Required negative examples
+            "你好，世界。",
+            "カタカナ",
+            "Ａ",
+            "选Ａ项",
+            "第１章",
+            // Extra edge cases
+            "选项Ａ、选项Ｂ",
+            "ａ，ｂ，ｃ",
+            "ABC123",
+            "（你好）！：；？",
+            "カタカナ１つ",
+            "价格　３元",
+        ]
+        for sampleText in shouldNotRecommend {
+            XCTAssertFalse(recommended(sampleText).contains("halfwidth"),
+                           "Did not expect halfwidth for \(sampleText), got \(recommended(sampleText))")
+        }
+    }
+
+    func testHalfwidthConversion() throws {
+        let conversionCases: [(String, String)] = [
+            ("ＡＢＣ１２３", "ABC123"),
+            ("ａｂｃｘｙｚ０９", "abcxyz09"),
+            ("型号：ＡＢ１２（测试）！", "型号：AB12（测试）！"),
+            ("价格：１００元，打９折！", "价格：100元，打9折！"),
+            ("カタカナＡＢ１２", "カタカナAB12"),
+            ("你好，世界。", "你好，世界。"),
+            ("カタカナ", "カタカナ"),
+            ("全角空格　ＡＢ", "全角空格　AB"),
+        ]
+        for (inputText, expectedOutput) in conversionCases {
+            XCTAssertEqual(try runTextPlugin("toHalfwidthAlphanumeric", inputText: inputText), expectedOutput, inputText)
+        }
+    }
 }

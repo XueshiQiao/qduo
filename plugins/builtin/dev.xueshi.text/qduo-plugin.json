@@ -7,8 +7,8 @@
   },
   "version": "1.0.0",
   "description": {
-    "en": "Replaces English punctuation in Chinese text with Chinese punctuation",
-    "zh-Hans": "把中文里的英文标点换成中文标点"
+    "en": "Replaces English punctuation in Chinese text and converts fullwidth letters and digits to halfwidth",
+    "zh-Hans": "把中文里的英文标点换成中文标点，以及全角字母数字转半角"
   },
   "author": "QDuo",
   "runtime": "js",
@@ -72,6 +72,27 @@
             ]
           },
           "regex": "(?<!://[^\\s]{0,200})(?:(?<=[\\p{Han}）》】])(?:[,?!;]|\\.(?![A-Za-z0-9.])|:(?!//))|(?<=[\\p{L}\\p{N})）\"”'’%])(?<!&(?:#\\d{1,6}|#[xX][0-9a-fA-F]{1,5}|[A-Za-z]{2,10}))(?:[,?!;]|:(?!//))(?=\\p{Han})|“[^”\\r\\n]*\\p{Han}[^”\\r\\n]*”(?:[,?!;]|\\.(?![A-Za-z0-9.])|:(?!//))|(?<!\\])\\((?!https?://)[^()\\r\\n]*\\p{Han}[^()\\r\\n]*\\)|(?<![A-Za-z0-9=\\\\])\"(?=\\S)[^\"\\r\\n]*\\p{Han}[^\"\\r\\n]*(?<=\\S)\"(?![A-Za-z0-9])|(?<![A-Za-z0-9=\\\\])'(?=\\S)[^'\\r\\n]*\\p{Han}[^'\\r\\n]*(?<=\\S)'(?![A-Za-z0-9]))"
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "halfwidth",
+      "title": {
+        "en": "To Halfwidth",
+        "zh-Hans": "全角转半角"
+      },
+      "icon": "symbol:textformat.abc",
+      "when": {
+        "regex": "[\\uFF10-\\uFF19\\uFF21-\\uFF3A\\uFF41-\\uFF5A]{2}"
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection contains fullwidth letters or digits",
+          "zh-Hans": "选中文字包含全角字母或数字"
+        },
+        "rule": {
+          "regex": "[\\uFF10-\\uFF19\\uFF21-\\uFF3A\\uFF41-\\uFF5A]{2}"
         }
       },
       "timeoutSeconds": 5
