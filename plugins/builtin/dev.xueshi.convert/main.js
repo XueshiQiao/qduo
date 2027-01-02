@@ -1,4 +1,4 @@
-// QDuo 自带的「换算」插件：数字求和、颜色、表格、cron、单位、时区。全在本机完成。
+// QDuo 自带的「换算」插件：数字求和、颜色、表格、cron、单位、时区、日期。全在本机完成。
 //
 // 试一下：<QDuo> cli plugin run . cron --text "0 9 * * 1"
 
@@ -292,6 +292,116 @@ function convertTime(text, locale) {
   ].join("\n")
 }
 
+// ---- 日期 ----
+
+const MONTH_SHORT_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+const ENGLISH_MONTH_PATTERN = "Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?"
+
+function validCalendarDate(yearNum, monthNum, dayNum) {
+  if (!(yearNum >= 1000 && yearNum <= 2999 && monthNum >= 1 && monthNum <= 12 && dayNum >= 1 && dayNum <= 31)) return false
+  const checkDate = new Date(Date.UTC(yearNum, monthNum - 1, dayNum))
+  return checkDate.getUTCFullYear() === yearNum && checkDate.getUTCMonth() === monthNum - 1 && checkDate.getUTCDate() === dayNum
+}
+
+function monthIndexOfWord(monthWord) {
+  const shortKey = monthWord.slice(0, 3).toUpperCase()
+  const foundIndex = MONTHS.indexOf(shortKey)
+  return foundIndex >= 0 ? foundIndex + 1 : 0
+}
+
+function parseDateCandidates(rawText) {
+  const cleanText = rawText.normalize("NFKC").trim()
+  const ymdMatch = /^([12]\d{3})([-/.])(\d{1,2})\2(\d{1,2})$/.exec(cleanText)
+  if (ymdMatch) {
+    const [yearNum, monthNum, dayNum] = [Number(ymdMatch[1]), Number(ymdMatch[3]), Number(ymdMatch[4])]
+    return validCalendarDate(yearNum, monthNum, dayNum) ? [{ year: yearNum, month: monthNum, day: dayNum }] : null
+  }
+  const zhMatch = /^([12]\d{3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*[日号號]$/.exec(cleanText)
+  if (zhMatch) {
+    const [yearNum, monthNum, dayNum] = [Number(zhMatch[1]), Number(zhMatch[2]), Number(zhMatch[3])]
+    return validCalendarDate(yearNum, monthNum, dayNum) ? [{ year: yearNum, month: monthNum, day: dayNum }] : null
+  }
+  const slashMatch = /^(\d{1,2})([/.-])(\d{1,2})\2([12]\d{3})$/.exec(cleanText)
+  if (slashMatch) {
+    const [firstNum, secondNum, yearNum] = [Number(slashMatch[1]), Number(slashMatch[3]), Number(slashMatch[4])]
+    const mdyValid = validCalendarDate(yearNum, firstNum, secondNum)
+    const dmyValid = validCalendarDate(yearNum, secondNum, firstNum)
+    if (!mdyValid && !dmyValid) return null
+    if (mdyValid && dmyValid && firstNum !== secondNum) {
+      return [
+        {
+          year: yearNum, month: firstNum, day: secondNum,
+          labelZh: `按 月/日/年（${firstNum} 月 ${secondNum} 日）`,
+          labelEn: `As MM/DD/YYYY (${MONTH_SHORT_NAMES[firstNum - 1]} ${secondNum})`,
+        },
+        {
+          year: yearNum, month: secondNum, day: firstNum,
+          labelZh: `按 日/月/年（${secondNum} 月 ${firstNum} 日）`,
+          labelEn: `As DD/MM/YYYY (${MONTH_SHORT_NAMES[secondNum - 1]} ${firstNum})`,
+        },
+      ]
+    }
+    return mdyValid
+      ? [{ year: yearNum, month: firstNum, day: secondNum }]
+      : [{ year: yearNum, month: secondNum, day: firstNum }]
+  }
+  const mdyWordMatch = new RegExp(`^(${ENGLISH_MONTH_PATTERN})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,\\s*|\\s+)([12]\\d{3})$`, "i").exec(cleanText)
+  if (mdyWordMatch) {
+    const [monthNum, dayNum, yearNum] = [monthIndexOfWord(mdyWordMatch[1]), Number(mdyWordMatch[2]), Number(mdyWordMatch[3])]
+    return validCalendarDate(yearNum, monthNum, dayNum) ? [{ year: yearNum, month: monthNum, day: dayNum }] : null
+  }
+  const dmyWordMatch = new RegExp(`^(\\d{1,2})(?:st|nd|rd|th)?\\s+(${ENGLISH_MONTH_PATTERN})\\.?(?:,\\s*|\\s+)([12]\\d{3})$`, "i").exec(cleanText)
+  if (dmyWordMatch) {
+    const [dayNum, monthNum, yearNum] = [Number(dmyWordMatch[1]), monthIndexOfWord(dmyWordMatch[2]), Number(dmyWordMatch[3])]
+    return validCalendarDate(yearNum, monthNum, dayNum) ? [{ year: yearNum, month: monthNum, day: dayNum }] : null
+  }
+  return null
+}
+
+function isoWeekOf(yearNum, monthNum, dayNum) {
+  const targetUtc = new Date(Date.UTC(yearNum, monthNum - 1, dayNum))
+  const isoWeekday = targetUtc.getUTCDay() || 7
+  targetUtc.setUTCDate(targetUtc.getUTCDate() + 4 - isoWeekday)
+  const isoYear = targetUtc.getUTCFullYear()
+  const yearStart = new Date(Date.UTC(isoYear, 0, 1))
+  const weekNumber = Math.ceil(((targetUtc - yearStart) / 86400e3 + 1) / 7)
+  return { isoYear, weekNumber }
+}
+
+function dayOffsetLabel(dayDiff, locale) {
+  if (dayDiff === 0) return t(locale, "今天", "Today")
+  if (dayDiff === 1) return t(locale, "1 天后（明天）", "In 1 day (tomorrow)")
+  if (dayDiff === -1) return t(locale, "1 天前（昨天）", "1 day ago (yesterday)")
+  return dayDiff > 0 ? t(locale, `${dayDiff} 天后`, `In ${dayDiff} days`) : t(locale, `${-dayDiff} 天前`, `${-dayDiff} days ago`)
+}
+
+function formatDateCandidate(dateItem, locale, referenceNow) {
+  const zhMode = isChinese(locale)
+  const targetUtc = Date.UTC(dateItem.year, dateItem.month - 1, dateItem.day)
+  const todayUtc = Date.UTC(referenceNow.getFullYear(), referenceNow.getMonth(), referenceNow.getDate())
+  const dayDiff = Math.round((targetUtc - todayUtc) / 86400e3)
+  const dayIndex = new Date(targetUtc).getUTCDay()
+  const weekdayLabel = zhMode ? "星期" + DAY_WORDS.zh[dayIndex] : DAY_WORDS.en[dayIndex]
+  const offsetLabel = dayOffsetLabel(dayDiff, locale)
+  const { isoYear, weekNumber } = isoWeekOf(dateItem.year, dateItem.month, dateItem.day)
+  const weekLabel = isoYear === dateItem.year
+    ? t(locale, `第 ${weekNumber} 周`, `Week ${weekNumber}`)
+    : t(locale, `${isoYear} 年第 ${weekNumber} 周`, `Week ${weekNumber} of ${isoYear}`)
+  const outputLines = []
+  if (dateItem.labelZh) outputLines.push(zhMode ? dateItem.labelZh + "：" : dateItem.labelEn + ":")
+  outputLines.push(`${weekdayLabel} · ${offsetLabel} · ${weekLabel}`)
+  outputLines.push(`${dateItem.year}-${two(dateItem.month)}-${two(dateItem.day)}`)
+  outputLines.push(`${dateItem.year}年${dateItem.month}月${dateItem.day}日`)
+  outputLines.push(`${MONTH_SHORT_NAMES[dateItem.month - 1]} ${dateItem.day}, ${dateItem.year}`)
+  return outputLines.join("\n")
+}
+
+function convertDate(rawText, locale, referenceNow = new Date()) {
+  const candidates = parseDateCandidates(rawText)
+  if (!candidates) throw new Error(t(locale, "看不懂这个日期", "This is not a valid date"))
+  return candidates.map((dateItem) => formatDateCandidate(dateItem, locale, referenceNow)).join("\n\n")
+}
+
 /** @type {import("./qduo").Plugin} */
 module.exports = {
   actions: {
@@ -302,5 +412,6 @@ module.exports = {
     cron: async (input) => explainCron(input.text, input.locale),
     units: async (input) => convertUnits(input.text, input.locale),
     timezone: async (input) => convertTime(input.text, input.locale),
+    date: async (input) => convertDate(input.text, input.locale),
   },
 }
