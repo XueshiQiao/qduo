@@ -31,6 +31,7 @@ enum PluginRing {
         "dev.xueshi.currency",
         "dev.xueshi.decode",
         "dev.xueshi.extract",
+        "dev.xueshi.markdown",
     ]
 
     /// For a switched-on plugin: which of its actions to add to the ring now,
