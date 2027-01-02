@@ -5,10 +5,10 @@
     "en": "Convert",
     "zh-Hans": "换算"
   },
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": {
-    "en": "Adds up numbers; converts colours, tables, cron, units, time zones and dates",
-    "zh-Hans": "求和，以及颜色、表格、cron、单位、时区、日期换算"
+    "en": "Adds up numbers; converts colours, tables, cron, units, time zones, dates and numbers",
+    "zh-Hans": "求和，以及颜色、表格、cron、单位、时区、日期、数字换算"
   },
   "author": "QDuo",
   "runtime": "js",
@@ -334,6 +334,33 @@
               }
             }
           ]
+        }
+      },
+      "timeoutSeconds": 5
+    },
+    {
+      "id": "number",
+      "title": {
+        "en": "Number Formats",
+        "zh-Hans": "数字换写法"
+      },
+      "icon": "symbol:textformat.123",
+      "when": {
+        "lines": {
+          "max": 1
+        },
+        "regex": "^\\s*-?(?:[1-9]\\d{4,8}|[2-9]\\d{9}|(?:1[0-2]\\d{9}|[2-9]\\d{10})|[1-9]\\d{4,15}\\.\\d{1,10}|(?:[1-9]\\d{1,2}(?:,\\d{3}){1,4}|[1-9](?:,\\d{3}){2,5})(?:\\.\\d{1,10})?)\\s*$"
+      },
+      "suggest": {
+        "text": {
+          "en": "The selection is a large number, such as 12345678",
+          "zh-Hans": "选中文字为大数字，如 12345678"
+        },
+        "rule": {
+          "lines": {
+            "max": 1
+          },
+          "regex": "^\\s*-?(?:[1-9]\\d{4,8}|[2-9]\\d{9}|(?:1[0-2]\\d{9}|[2-9]\\d{10})|[1-9]\\d{4,15}\\.\\d{1,10}|(?:[1-9]\\d{1,2}(?:,\\d{3}){1,4}|[1-9](?:,\\d{3}){2,5})(?:\\.\\d{1,10})?)\\s*$"
         }
       },
       "timeoutSeconds": 5

@@ -1,4 +1,4 @@
-// QDuo 自带的「换算」插件：数字求和、颜色、表格、cron、单位、时区、日期。全在本机完成。
+// QDuo 自带的「换算」插件：数字求和、颜色、表格、cron、单位、时区、日期、数字换写法。全在本机完成。
 //
 // 试一下：<QDuo> cli plugin run . cron --text "0 9 * * 1"
 
@@ -402,6 +402,166 @@ function convertDate(rawText, locale, referenceNow = new Date()) {
   return candidates.map((dateItem) => formatDateCandidate(dateItem, locale, referenceNow)).join("\n\n")
 }
 
+// ---- 数字换写法 ----
+
+const UPPER_DIGITS = "零壹贰叁肆伍陆柒捌玖"
+const UPPER_UNITS = ["", "拾", "佰", "仟"]
+
+function groupWithCommas(digitText) {
+  return digitText.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+}
+
+function readFourUpper(fourText) {
+  const paddedText = fourText.padStart(4, "0")
+  let builtText = ""
+  let needZero = false
+  for (let idx = 0; idx < 4; idx++) {
+    const digitVal = Number(paddedText[idx])
+    if (digitVal === 0) {
+      if (builtText) needZero = true
+    } else {
+      if (needZero) {
+        builtText += "零"
+        needZero = false
+      }
+      builtText += UPPER_DIGITS[digitVal] + UPPER_UNITS[3 - idx]
+    }
+  }
+  return builtText
+}
+
+function readEightUpper(eightText) {
+  const paddedText = eightText.padStart(8, "0")
+  const wanText = paddedText.slice(0, 4)
+  const lowText = paddedText.slice(4)
+  const wanUpper = readFourUpper(wanText)
+  const lowUpper = readFourUpper(lowText)
+  if (!wanUpper) return lowUpper
+  if (!lowUpper) return wanUpper + "万"
+  return wanUpper + "万" + (lowText.startsWith("0") ? "零" : "") + lowUpper
+}
+
+function chineseUpperInteger(intDigits) {
+  if (/^0+$/.test(intDigits)) return ""
+  if (intDigits.length <= 8) return readEightUpper(intDigits)
+  const splitPos = intDigits.length - 8
+  const yiText = intDigits.slice(0, splitPos)
+  const lowText = intDigits.slice(splitPos)
+  const yiUpper = readEightUpper(yiText)
+  const lowUpper = readEightUpper(lowText)
+  if (!lowUpper) return yiUpper + "亿"
+  return yiUpper + "亿" + (lowText.startsWith("0") ? "零" : "") + lowUpper
+}
+
+function formatChineseCurrency(isNegative, intDigits, fracDigits) {
+  const trimmedFrac = fracDigits.replace(/0+$/, "")
+  const wasRounded = trimmedFrac.length > 2
+  const paddedFrac = (fracDigits + "000").slice(0, 3)
+  let totalCents = BigInt(intDigits) * 100n + BigInt(paddedFrac.slice(0, 2))
+  if (Number(paddedFrac[2]) >= 5) totalCents += 1n
+  const roundedInt = (totalCents / 100n).toString()
+  if (roundedInt.length > 16) return null
+  const jiaoDigit = Number((totalCents % 100n) / 10n)
+  const fenDigit = Number(totalCents % 10n)
+  if (totalCents === 0n) return { text: "零元整", rounded: wasRounded }
+  const signPrefix = isNegative ? "负" : ""
+  const intUpper = chineseUpperInteger(roundedInt)
+  let resultText = ""
+  if (jiaoDigit === 0 && fenDigit === 0) {
+    resultText = `${signPrefix}${intUpper}元整`
+  } else if (jiaoDigit > 0 && fenDigit === 0) {
+    resultText = `${signPrefix}${intUpper ? intUpper + "元" : ""}${UPPER_DIGITS[jiaoDigit]}角整`
+  } else if (jiaoDigit === 0 && fenDigit > 0) {
+    resultText = `${signPrefix}${intUpper ? intUpper + "元零" : ""}${UPPER_DIGITS[fenDigit]}分`
+  } else {
+    resultText = `${signPrefix}${intUpper ? intUpper + "元" : ""}${UPPER_DIGITS[jiaoDigit]}角${UPPER_DIGITS[fenDigit]}分`
+  }
+  return { text: resultText, rounded: wasRounded }
+}
+
+function readEightPlain(eightText) {
+  const paddedText = eightText.padStart(8, "0")
+  const wanText = paddedText.slice(0, 4)
+  const lowText = paddedText.slice(4)
+  const wanNum = wanText.replace(/^0+/, "")
+  const lowNum = lowText.replace(/^0+/, "")
+  if (!wanNum) return lowNum
+  if (!lowNum) return wanNum + "万"
+  return wanNum + "万" + (lowText.startsWith("0") ? "零" : "") + lowNum
+}
+
+function exactSegmentedWanYi(isNegative, intDigits, fracDigits) {
+  let builtText = ""
+  if (intDigits.length <= 8) {
+    builtText = readEightPlain(intDigits)
+  } else {
+    const splitPos = intDigits.length - 8
+    const yiText = intDigits.slice(0, splitPos)
+    const lowText = intDigits.slice(splitPos)
+    const yiPlain = readEightPlain(yiText)
+    const lowPlain = readEightPlain(lowText)
+    builtText = !lowPlain ? yiPlain + "亿" : yiPlain + "亿" + (lowText.startsWith("0") ? "零" : "") + lowPlain
+  }
+  const cleanFrac = fracDigits.replace(/0+$/, "")
+  const lowFour = intDigits.slice(-4)
+  if (cleanFrac) {
+    if (/^0+$/.test(lowFour)) return null
+    builtText += "." + cleanFrac
+  }
+  return (isNegative ? "-" : "") + builtText
+}
+
+function formatWanYiReading(isNegative, intDigits, fracDigits, locale) {
+  let shiftDigits = 0
+  let unitLabel = ""
+  if (intDigits.length >= 13) {
+    shiftDigits = 12
+    unitLabel = "万亿"
+  } else if (intDigits.length >= 9) {
+    shiftDigits = 8
+    unitLabel = "亿"
+  } else if (intDigits.length >= 5) {
+    shiftDigits = 4
+    unitLabel = "万"
+  } else {
+    return (isNegative ? "-" : "") + groupWithCommas(intDigits) + (fracDigits ? "." + fracDigits : "")
+  }
+  const scaledInt = intDigits.slice(0, intDigits.length - shiftDigits)
+  const scaledFrac = (intDigits.slice(intDigits.length - shiftDigits) + fracDigits).replace(/0+$/, "")
+  const signPrefix = isNegative ? "-" : ""
+  if (scaledFrac.length <= 2) {
+    return `${signPrefix}${groupWithCommas(scaledInt)}${scaledFrac ? "." + scaledFrac : ""} ${unitLabel}`
+  }
+  const hundredths = BigInt(scaledInt) * 100n + BigInt(scaledFrac.slice(0, 2)) + (Number(scaledFrac[2]) >= 5 ? 1n : 0n)
+  const approxInt = (hundredths / 100n).toString()
+  const approxFrac = (hundredths % 100n).toString().padStart(2, "0").replace(/0+$/, "")
+  const approxText = `${signPrefix}${groupWithCommas(approxInt)}${approxFrac ? "." + approxFrac : ""} ${unitLabel}`
+  const exactPart = exactSegmentedWanYi(isNegative, intDigits, fracDigits)
+    || `${signPrefix}${groupWithCommas(scaledInt)}.${scaledFrac} ${unitLabel}`
+  return isChinese(locale) ? `约 ${approxText}（${exactPart}）` : `≈ ${approxText} (${exactPart})`
+}
+
+function convertNumber(rawText, locale) {
+  const cleanText = rawText.normalize("NFKC").trim().replace(/,/g, "")
+  const numMatch = /^(-)?(\d+)(?:\.(\d+))?$/.exec(cleanText)
+  if (!numMatch) throw new Error(t(locale, "这不是一个有效的数字", "This is not a valid number"))
+  const isNegative = Boolean(numMatch[1])
+  const intDigits = numMatch[2].replace(/^0+(?=\d)/, "")
+  const fracDigits = numMatch[3] || ""
+  const commaText = (isNegative ? "-" : "") + groupWithCommas(intDigits) + (fracDigits ? "." + fracDigits : "")
+  const wanYiText = formatWanYiReading(isNegative, intDigits, fracDigits, locale)
+  const currencyResult = formatChineseCurrency(isNegative, intDigits, fracDigits)
+  const outputRows = [
+    [t(locale, "千分位", "Commas"), commaText],
+    [t(locale, "按万/亿", "Wan / Yi"), wanYiText],
+  ]
+  if (currencyResult) {
+    const roundedNote = currencyResult.rounded ? t(locale, "（四舍五入到分）", " (rounded to fen)") : ""
+    outputRows.push([t(locale, "大写金额", "Chinese RMB"), currencyResult.text + roundedNote])
+  }
+  return outputRows.map(([labelText, valueText]) => labelText + t(locale, "：", ": ") + valueText).join("\n")
+}
+
 /** @type {import("./qduo").Plugin} */
 module.exports = {
   actions: {
@@ -413,5 +573,6 @@ module.exports = {
     units: async (input) => convertUnits(input.text, input.locale),
     timezone: async (input) => convertTime(input.text, input.locale),
     date: async (input) => convertDate(input.text, input.locale),
+    number: async (input) => convertNumber(input.text, input.locale),
   },
 }

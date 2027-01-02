@@ -136,4 +136,98 @@ final class ConvertPluginTests: CatalogTestCase {
         XCTAssertFalse(sameOut.contains("按 月/日/年"), sameOut)
         XCTAssertTrue(sameOut.contains("2027-05-05"), sameOut)
     }
+
+    // MARK: - A07 Number Formats
+
+    func testNumberRecommended() {
+        let validNumbers = [
+            "10000",
+            "12345",
+            "12345678",
+            "1234567.89",
+            "-1234567.89",
+            "100000000",
+            "2000000000",
+            "10000000000",
+            "12,345",
+            "12,345,678",
+            "1,234,567.89",
+            "1000000000.50",
+        ]
+        for text in validNumbers {
+            XCTAssertTrue(recommended(text).contains("number"), "\(text): \(recommended(text))")
+        }
+    }
+
+    func testNumberNotRecommended() {
+        let nonNumbers = [
+            // Required negatives from specification
+            "2027",
+            "1999",
+            "9999",
+            "13800138000",
+            "13900000000",
+            "1767225600",
+            "1767240000",
+            "1767225600000",
+            "123456789012",
+            "773012345678901",
+            "12345678901234",
+            "007",
+            // Additional boundary cases and numbers inside sentences
+            "0012345",
+            "01012345678",
+            "42",
+            "2,399",
+            "¥2,399.00",
+            "$12345",
+            "今年营收 12345678 元",
+            "订单号 12345678",
+            "12345\n67890",
+            "+13800138000",
+        ]
+        for text in nonNumbers {
+            XCTAssertFalse(recommended(text).contains("number"), "\(text): \(recommended(text))")
+        }
+    }
+
+    func testNumberConversionOutput() throws {
+        let bigInt = try evalConvertJS("convertNumber(testInputText, testInputLocale)", text: "12345678", locale: "zh-Hans").toString() ?? ""
+        XCTAssertTrue(bigInt.contains("12,345,678"), bigInt)
+        XCTAssertTrue(bigInt.contains("约 1,234.57 万（1234万5678）"), bigInt)
+        XCTAssertTrue(bigInt.contains("壹仟贰佰叁拾肆万伍仟陆佰柒拾捌元整"), bigInt)
+
+        let decimal = try evalConvertJS("convertNumber(testInputText, testInputLocale)", text: "1234567.89", locale: "zh-Hans").toString() ?? ""
+        XCTAssertTrue(decimal.contains("1,234,567.89"), decimal)
+        XCTAssertTrue(decimal.contains("约 123.46 万（123万4567.89）"), decimal)
+        XCTAssertTrue(decimal.contains("壹佰贰拾叁万肆仟伍佰陆拾柒元捌角玖分"), decimal)
+
+        let exactWan = try evalConvertJS("convertNumber(testInputText, testInputLocale)", text: "50000", locale: "zh-Hans").toString() ?? ""
+        XCTAssertTrue(exactWan.contains("50,000"), exactWan)
+        XCTAssertTrue(exactWan.contains("按万/亿：5 万"), exactWan)
+        XCTAssertTrue(exactWan.contains("伍万元整"), exactWan)
+
+        let jiaoOnly = try evalConvertJS("convertNumber(testInputText, testInputLocale)", text: "12345.5", locale: "zh-Hans").toString() ?? ""
+        XCTAssertTrue(jiaoOnly.contains("壹万贰仟叁佰肆拾伍元伍角整"), jiaoOnly)
+
+        let fenOnly = try evalConvertJS("convertNumber(testInputText, testInputLocale)", text: "12345.05", locale: "zh-Hans").toString() ?? ""
+        XCTAssertTrue(fenOnly.contains("壹万贰仟叁佰肆拾伍元零伍分"), fenOnly)
+
+        let zeroGap = try evalConvertJS("convertNumber(testInputText, testInputLocale)", text: "100000001", locale: "zh-Hans").toString() ?? ""
+        XCTAssertTrue(zeroGap.contains("100,000,001"), zeroGap)
+        XCTAssertTrue(zeroGap.contains("约 1 亿（1亿零1）"), zeroGap)
+        XCTAssertTrue(zeroGap.contains("壹亿零壹元整"), zeroGap)
+
+        let rounded = try evalConvertJS("convertNumber(testInputText, testInputLocale)", text: "12345.999", locale: "zh-Hans").toString() ?? ""
+        XCTAssertTrue(rounded.contains("壹万贰仟叁佰肆拾陆元整（四舍五入到分）"), rounded)
+
+        let negative = try evalConvertJS("convertNumber(testInputText, testInputLocale)", text: "-1234567.89", locale: "zh-Hans").toString() ?? ""
+        XCTAssertTrue(negative.contains("-1,234,567.89"), negative)
+        XCTAssertTrue(negative.contains("负壹佰贰拾叁万肆仟伍佰陆拾柒元捌角玖分"), negative)
+
+        let enOut = try evalConvertJS("convertNumber(testInputText, testInputLocale)", text: "150000000", locale: "en").toString() ?? ""
+        XCTAssertTrue(enOut.contains("Commas: 150,000,000"), enOut)
+        XCTAssertTrue(enOut.contains("Wan / Yi: 1.5 亿"), enOut)
+        XCTAssertTrue(enOut.contains("Chinese RMB: 壹亿伍仟万元整"), enOut)
+    }
 }
