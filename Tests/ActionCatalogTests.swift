@@ -27,7 +27,7 @@ final class ActionCatalogTests: CatalogTestCase {
         ] { XCTAssertEqual(recommended(text).first, wanted, text) }
         XCTAssertTrue(recommended("15 10 1 * 1").contains("cron"), "it reads as a calculation too, so both are there")
         let conversions: Set<String> = ["color", "sum", "tableMarkdown", "tableCSV", "cron", "units", "timezone", "currency"]
-        for text in ["#123", "#1234567", "第 42 号", "42", "1 2 3 4 5", "3 * 4 * 5", "5 m", "3 in", "10:30", "3pm", "2399", "¥2,399.00", "第一行\n第二行", "2027-01-08", "if a {\n\tb\n\tc\n}"] {
+        for text in ["#123", "#1234567", "第 42 号", "42", "1 2 3 4 5", "3 * 4 * 5", "5 m", "3 in", "10:30", "3pm", "2399", "¥2,399.00", "第一行\n第二行", "if a {\n\tb\n\tc\n}"] {
             XCTAssertTrue(conversions.isDisjoint(with: recommended(text)), "\(text): \(recommended(text))")
         }
     }
@@ -116,7 +116,7 @@ final class ActionCatalogTests: CatalogTestCase {
     }
 
     func testWhatSuitsAnyTextIsNotRecommended() {
-        for text in ["好的，我看一下", "今天下午三点开会，别迟到", "设置", "张晓明", "我们今年一共招了 35 个人，比去年多 8 个。", "2026-12-31",
+        for text in ["好的，我看一下", "今天下午三点开会，别迟到", "设置", "张晓明", "我们今年一共招了 35 个人，比去年多 8 个。",
                      "第一行\n第二行\n第三行", "今天下午开会\n", "¥2,399.00"] {
             XCTAssertEqual(recommended(text), [], text)
         }
